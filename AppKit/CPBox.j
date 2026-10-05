@@ -645,6 +645,11 @@ CPBelowBottom = 6;
         [super setValue:aValue forKey:aKey];
 }
 
+- (BOOL)_separatorBoxIsHorizontal
+{
+    return CGRectGetHeight([self bounds]) === 5.0;
+}
+
 - (void)drawRect:(CGRect)rect
 {
     if ([self isCSSBased] && (_boxType !== CPBoxCustom))
@@ -656,10 +661,10 @@ CPBelowBottom = 6;
     {
         // NSBox does not include a horizontal flag for the separator type. We have to determine
         // the type of separator to draw by the width and height of the frame.
-        if (CGRectGetWidth(bounds) === 5.0)
-            return [self _drawVerticalSeparatorInRect:bounds];
-        else if (CGRectGetHeight(bounds) === 5.0)
+        if ([self _separatorBoxIsHorizontal])
             return [self _drawHorizontalSeparatorInRect:bounds];
+        else
+            return [self _drawVerticalSeparatorInRect:bounds];
     }
 
     if (_transparent)
