@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.Cocoa.XIB" version="3.0" toolsVersion="24765" targetRuntime="MacOSX.Cocoa" propertyAccessControl="none" useAutolayout="YES">
+    <dependencies>
+        <plugIn identifier="com.apple.InterfaceBuilder.CocoaPlugin" version="24765"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <objects>
+        <customObject id="-2" userLabel="File's Owner" customClass="NSApplication">
+            <connections>
+                <outlet property="delegate" destination="450" id="451"/>
+            </connections>
+        </customObject>
+        <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
+        <customObject id="-3" userLabel="Application" customClass="NSObject"/>
+        <window title="Window" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" animationBehavior="default" id="371">
+            <windowStyleMask key="styleMask" titled="YES" closable="YES" miniaturizable="YES" resizable="YES"/>
+            <windowPositionMask key="initialPositionMask" leftStrut="YES" bottomStrut="YES"/>
+            <rect key="contentRect" x="335" y="390" width="835" height="462"/>
+            <rect key="screenRect" x="0.0" y="0.0" width="1680" height="1027"/>
+            <view key="contentView" identifier="mainView" autoresizesSubviews="NO" id="372" customClass="ConstraintView">
+                <rect key="frame" x="0.0" y="0.0" width="835" height="462"/>
+                <autoresizingMask key="autoresizingMask"/>
+                <subviews>
+                    <customView identifier="redColor" autoresizesSubviews="NO" translatesAutoresizingMaskIntoConstraints="NO" id="466" customClass="ColorView">
+                        <rect key="frame" x="89" y="105" width="317" height="276"/>
+                        <subviews>
+                            <customView identifier="blueColor" autoresizesSubviews="NO" translatesAutoresizingMaskIntoConstraints="NO" id="akP-9M-Gwq" userLabel="Blue" customClass="ColorView" colorLabel="IBBuiltInLabel-Blue">
+                                <rect key="frame" x="54" y="72" width="209" height="131"/>
+                                <accessibility description="Blue"/>
+                            </customView>
+                        </subviews>
+                        <constraints>
+                            <constraint firstItem="akP-9M-Gwq" firstAttribute="centerY" secondItem="466" secondAttribute="centerY" id="Ey1-2T-IDR"/>
+                            <constraint firstItem="akP-9M-Gwq" firstAttribute="leading" secondItem="466" secondAttribute="leading" constant="54" id="N5o-gM-PAB"/>
+                            <constraint firstItem="akP-9M-Gwq" firstAttribute="top" secondItem="466" secondAttribute="top" constant="73" id="ae5-pL-1Bc"/>
+                            <constraint firstItem="akP-9M-Gwq" firstAttribute="centerX" secondItem="466" secondAttribute="centerX" id="kcO-0g-M8o"/>
+                        </constraints>
+                    </customView>
+                    <customView identifier="greenColor" autoresizesSubviews="NO" translatesAutoresizingMaskIntoConstraints="NO" id="474" customClass="ColorView">
+                        <rect key="frame" x="418" y="105" width="317" height="276"/>
+                    </customView>
+                    <textField identifier="label" autoresizesSubviews="NO" verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="ieH-ju-h4U">
+                        <rect key="frame" x="7" y="24" width="38" height="17"/>
+                        <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Label" id="bNb-0v-tmj">
+                            <font key="font" metaFont="system"/>
+                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+                        </textFieldCell>
+                    </textField>
+                    <popUpButton identifier="popup" horizontalHuggingPriority="1000" verticalHuggingPriority="750" horizontalCompressionResistancePriority="1000" translatesAutoresizingMaskIntoConstraints="NO" id="kCB-aE-Hkx" customClass="CPPopUpButtonBaseline">
+                        <rect key="frame" x="60" y="17" width="180" height="26"/>
+                        <popUpButtonCell key="cell" type="push" title="Item 1" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" imageScaling="proportionallyDown" inset="2" selectedItem="WhC-rU-yx4" id="AAI-8T-SKc">
+                            <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
+                            <font key="font" metaFont="message"/>
+                            <menu key="menu" title="OtherViews" id="RZJ-Xy-NJc">
+                                <items>
+                                    <menuItem title="Item 1" state="on" id="WhC-rU-yx4"/>
+                                    <menuItem title="Item 2 has a bigger title" id="iAq-IG-ag0"/>
+                                    <menuItem title="Item 3" id="mjP-lq-tGU"/>
+                                </items>
+                            </menu>
+                        </popUpButtonCell>
+                    </popUpButton>
+                    <textField identifier="myBaseline" autoresizesSubviews="NO" horizontalHuggingPriority="750" verticalHuggingPriority="1000" horizontalCompressionResistancePriority="1000" translatesAutoresizingMaskIntoConstraints="NO" id="foX-FB-pji">
+                        <rect key="frame" x="243" y="23" width="255" height="17"/>
+                        <constraints>
+                            <constraint firstAttribute="width" constant="251" id="4ar-VX-348"/>
+                        </constraints>
+                        <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="My baseline is V aligned with the popup" id="UmS-cU-tzd">
+                            <font key="font" metaFont="system"/>
+                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+                        </textFieldCell>
+                    </textField>
+                    <textField identifier="mask" autoresizesSubviews="NO" verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="IoX-eA-ZjS">
+                        <rect key="frame" x="688" y="416" width="47" height="22"/>
+                        <constraints>
+                            <constraint firstAttribute="width" constant="47" id="GLS-eu-h05"/>
+                        </constraints>
+                        <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" placeholderString="mask" drawsBackground="YES" id="YLl-BO-7cc">
+                            <font key="font" metaFont="system"/>
+                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+                            <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+                        </textFieldCell>
+                    </textField>
+                    <button identifier="button" verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="dnG-iP-F79">
+                        <rect key="frame" x="516" y="410" width="170" height="32"/>
+                        <buttonCell key="cell" type="push" title="Add view with mask:" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Is7-8b-kgB">
+                            <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+                            <font key="font" metaFont="system"/>
+                        </buttonCell>
+                        <constraints>
+                            <constraint firstAttribute="width" constant="158" id="VhB-8s-Bkx"/>
+                        </constraints>
+                        <connections>
+                            <action selector="addView:" target="450" id="lIX-Sy-eOu"/>
+                        </connections>
+                    </button>
+                </subviews>
+                <constraints>
+                    <constraint firstItem="466" firstAttribute="leading" secondItem="372" secondAttribute="leading" constant="89" id="469"/>
+                    <constraint firstItem="466" firstAttribute="top" secondItem="372" secondAttribute="top" constant="81" id="470"/>
+                    <constraint firstAttribute="bottom" secondItem="466" secondAttribute="bottom" constant="105" id="472"/>
+                    <constraint firstItem="474" firstAttribute="top" secondItem="466" secondAttribute="top" id="475"/>
+                    <constraint firstAttribute="trailing" secondItem="474" secondAttribute="trailing" constant="100" id="476"/>
+                    <constraint firstItem="474" firstAttribute="bottom" secondItem="466" secondAttribute="bottom" id="477"/>
+                    <constraint firstItem="474" firstAttribute="leading" secondItem="466" secondAttribute="trailing" constant="12" id="483"/>
+                    <constraint firstItem="dnG-iP-F79" firstAttribute="baseline" secondItem="IoX-eA-ZjS" secondAttribute="baseline" constant="-2" id="6G8-NN-cnL"/>
+                    <constraint firstItem="474" firstAttribute="width" secondItem="466" secondAttribute="width" id="BdA-J2-bTJ"/>
+                    <constraint firstItem="kCB-aE-Hkx" firstAttribute="baseline" secondItem="foX-FB-pji" secondAttribute="baseline" id="FAo-fk-2Vu"/>
+                    <constraint firstItem="kCB-aE-Hkx" firstAttribute="leading" secondItem="ieH-ju-h4U" secondAttribute="trailing" constant="19" id="JjL-KA-4sB"/>
+                    <constraint firstAttribute="trailing" secondItem="IoX-eA-ZjS" secondAttribute="trailing" constant="100" id="ZBN-eX-DWl"/>
+                    <constraint firstAttribute="bottom" secondItem="ieH-ju-h4U" secondAttribute="bottom" constant="24" id="dMe-KV-oMg"/>
+                    <constraint firstItem="IoX-eA-ZjS" firstAttribute="leading" secondItem="dnG-iP-F79" secondAttribute="trailing" constant="8" id="nfI-lR-z4X"/>
+                    <constraint firstItem="foX-FB-pji" firstAttribute="leading" secondItem="kCB-aE-Hkx" secondAttribute="trailing" constant="8" symbolic="YES" id="uRa-qC-RSM"/>
+                    <constraint firstItem="ieH-ju-h4U" firstAttribute="leading" secondItem="372" secondAttribute="leading" constant="9" id="uiz-LR-gbR"/>
+                    <constraint firstItem="kCB-aE-Hkx" firstAttribute="top" secondItem="ieH-ju-h4U" secondAttribute="top" id="za8-Nq-RAo"/>
+                    <constraint firstItem="dnG-iP-F79" firstAttribute="top" secondItem="372" secondAttribute="top" constant="24" id="zsO-Vn-iPh"/>
+                </constraints>
+            </view>
+            <point key="canvasLocation" x="194.5" y="168"/>
+        </window>
+        <customObject id="450" customClass="AppController">
+            <connections>
+                <outlet property="greenView" destination="474" id="uEX-9b-3fb"/>
+                <outlet property="maskField" destination="IoX-eA-ZjS" id="nN1-Z6-snc"/>
+                <outlet property="theWindow" destination="371" id="459"/>
+            </connections>
+        </customObject>
+    </objects>
+</document>
