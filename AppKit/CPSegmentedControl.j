@@ -904,6 +904,26 @@
 }
 
 @end
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPSegmentedControl (ConstraintBasedLayout)
+
++ (CGSize)_defaultHuggingPriorities
+{
+    return CGSizeMake(CPLayoutPriorityDefaultHigh, CPLayoutPriorityDefaultHigh);
+}
+
+- (CGSize)intrinsicContentSize
+{
+    if (!_cell)
+        return CGSizeMake(CPViewNoIntrinsicMetric, CPViewNoIntrinsicMetric);
+
+    var size = [_cell cellSize];
+
+    return CGSizeMake(size.width, size.height);
+}
+
+@end
 
 var CPSegmentedControlCellKey = @"CPSegmentedControlCellKey";
 

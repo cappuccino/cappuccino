@@ -415,6 +415,21 @@ var _CPColorWellDidBecomeExclusiveNotification = @"_CPColorWellDidBecomeExclusiv
 }
 
 @end
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPColorWell (ConstraintBasedLayout)
+
++ (CGSize)_defaultHuggingPriorities
+{
+    return CGSizeMake(CPLayoutPriorityDefaultLow, CPLayoutPriorityDefaultLow);
+}
+
+- (CGSize)intrinsicContentSize
+{
+    return CGSizeMake(CPViewNoIntrinsicMetric, CPViewNoIntrinsicMetric);
+}
+
+@end
 
 @implementation CPColorWellValueBinder : CPBinder
 {

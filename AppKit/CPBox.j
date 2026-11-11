@@ -252,6 +252,9 @@ CPBelowBottom = 6;
     _boxType = aBoxType;
 
     [self refreshDisplay];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 - (void)setTransparent:(BOOL)shouldBeTransparent
@@ -294,7 +297,7 @@ CPBelowBottom = 6;
     {
         return;
     }
-    
+
     if ((_boxType !== CPBoxCustom) || (_borderType !== CPLineBorder))
     {
         CPLog.warn("CPBox setBorderColor: the box must be of type CPBoxCustom AND border of type CPLineBorder in order to use setBorderColor. Property is ignored.");
@@ -320,7 +323,7 @@ CPBelowBottom = 6;
     {
         return;
     }
-    
+
     if ((_boxType !== CPBoxCustom) || (_borderType !== CPLineBorder))
     {
         CPLog.warn("CPBox setBorderWidth: the box must be of type CPBoxCustom AND border of type CPLineBorder in order to use setBorderWidth. Property is ignored.");
@@ -346,7 +349,7 @@ CPBelowBottom = 6;
     {
         return;
     }
-    
+
     if ((_boxType !== CPBoxCustom) || (_borderType !== CPLineBorder))
     {
         CPLog.warn("CPBox setCornerRadius: the box must be of type CPBoxCustom AND border of type CPLineBorder in order to use setCornerRadius. Property is ignored.");
@@ -381,7 +384,7 @@ CPBelowBottom = 6;
     {
         return;
     }
-    
+
     if ((_boxType !== CPBoxCustom) || (_borderType !== CPLineBorder))
     {
         CPLog.warn("CPBox setFillColor: the box must be of type CPBoxCustom AND border of type CPLineBorder in order to use setFillColor. Property is ignored.");
@@ -455,6 +458,9 @@ CPBelowBottom = 6;
     _title = aTitle;
 
     [self _manageTitlePositioning];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 - (void)setTitlePosition:(int)aTitlePotisition
@@ -465,6 +471,9 @@ CPBelowBottom = 6;
     _titlePosition = aTitlePotisition;
 
     [self _manageTitlePositioning];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 - (CPFont)titleFont
@@ -484,6 +493,28 @@ CPBelowBottom = 6;
         [self setValue:aFont forThemeAttribute:@"title-font"];
 
     [_titleView setFont:aFont];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
+}
+
+- (CPColor)titleColor
+{
+    if ([self hasThemeAttribute:@"title-color"])
+        return [self valueForThemeAttribute:@"title-color"];
+    else
+        return [_titleView textColor];
+}
+
+- (void)setTitleColor:(CPColor)aColor
+{
+    if ([aColor isEqual:[self titleColor]])
+        return;
+
+    if ([self hasThemeAttribute:@"title-color"])
+        [self setValue:aColor forThemeAttribute:@"title-color"];
+
+    [_titleView setTextColor:aColor];
 }
 
 - (CPColor)titleColor
@@ -839,7 +870,41 @@ CPBelowBottom = 6;
 @end
 
 // MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPBox (ConstraintBasedLayout)
 
+- (CGSize)intrinsicContentSize
+{
+    if (_boxType == CPBoxSeparator)
+    {
+        var borderWidth = [self borderWidth];
+        return ([self _separatorBoxIsHorizontal]) ? CGSizeMake(CPViewNoIntrinsicMetric, borderWidth) : CGSizeMake(borderWidth, CPViewNoIntrinsicMetric);
+    }
+
+    if (_titlePosition == CPNoTitle || _boxType == CPBoxCustom)
+        return CGSizeMake(CPViewNoIntrinsicMetric, CPViewNoIntrinsicMetric);
+
+    return [CPString sizeOfString:_title withFont:[self titleFont] forWidth:[self frameSize].width];
+}
+
++ (CGSize)_defaultHuggingPriorities
+{
+    var result = CGSizeMake(CPLayoutPriorityDefaultLow, CPLayoutPriorityDefaultLow);
+
+    if (_boxType == CPBoxSeparator)
+    {
+        if ([self _separatorBoxIsHorizontal])
+            result.height = CPLayoutPriorityDefaultHigh;
+        else
+            result.width = CPLayoutPriorityDefaultHigh;
+    }
+
+    return result;
+}
+
+@end
+
+// MARK: -
 var CPBoxTypeKey          = @"CPBoxTypeKey",
     CPBoxBorderTypeKey    = @"CPBoxBorderTypeKey",
     CPBoxTitleKey         = @"CPBoxTitleKey",

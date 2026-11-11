@@ -566,6 +566,11 @@ var CPControlBlackColor = [CPColor blackColor];
 {
     _value = anObject;
 
+// MARK: -
+// MARK: ConstraintBasedLayout
+
+    [self invalidateIntrinsicContentSize];
+
     [self setNeedsLayout];
     [self setNeedsDisplay:YES];
 }
@@ -1094,13 +1099,53 @@ var CPControlBlackColor = [CPColor blackColor];
 {
     if (_controlTrackingArea)
         [self removeTrackingArea:_controlTrackingArea];
-    
+
     _controlTrackingArea = [[CPTrackingArea alloc] initWithRect:CGRectMakeZero()
                                                         options:CPTrackingMouseEnteredAndExited | CPTrackingActiveInKeyWindow | CPTrackingInVisibleRect
                                                           owner:self
                                                        userInfo:nil];
     [self addTrackingArea:_controlTrackingArea];
     [super updateTrackingAreas];
+}
+
+@end
+
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPControl (ConstraintBasedLayout)
+
+// This will be removed when subclasses adopt the contraint based layout (vs custom layout) / validate for AutoresizingMask translation.
++ (BOOL)refusesConstraintBasedLayout
+{
+    return YES;
+}
+
++ (CGSize)_defaultHuggingPriorities
+{
+    return CGSizeMake(CPLayoutPriorityDefaultLow, CPLayoutPriorityDefaultHigh);
+}
+
++ (CGSize)_defaultCompressionPriorities
+{
+    return CGSizeMake(CPLayoutPriorityDefaultHigh, CPLayoutPriorityDefaultHigh);
+}
+
+- (CGSize)intrinsicContentSize
+{
+    if ([self respondsToSelector:@selector(_minimumFrameSize)])
+        return [self _minimumFrameSize];
+    else if ([self hasThemeAttribute:@"min-size"])
+        return [self currentValueForThemeAttribute:@"min-size"];
+
+    return [super intrinsicContentSize];
+}
+
+- (CGInset)alignmentRectInsets
+{
+    if ([self hasThemeAttribute:@"bezel-inset"])
+        return [self currentValueForThemeAttribute:@"bezel-inset"];
+
+    return CGInsetMakeZero();
 }
 
 @end

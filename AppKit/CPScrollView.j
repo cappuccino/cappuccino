@@ -1983,6 +1983,16 @@ Notifies the delegate when the scroll view has finished scrolling.
 @end
 
 // MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPScrollView (ConstraintBasedLayout)
+
++ (BOOL)refusesConstraintBasedLayout
+{
+    return YES;
+}
+
+@end
+#pragma mark -
 
 @implementation CPScrollView (CSSTheming)
 

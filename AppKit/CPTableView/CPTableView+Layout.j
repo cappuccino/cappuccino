@@ -594,8 +594,31 @@
 */
 - (void)tile
 {
-    [self _updateColumnRangesIfNecessary];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    if ([_window isAutolayoutEnabled])
+    {
+        // TODO: implement tile behavior for ConstraintBasedLayout
+    }
+    else
+    {
+        [self _updateColumnRangesIfNecessary];
+        [self setFrameSize:[self _minimumFrameSize]];
 
+        /*
+            The row views span the new width. They took the width in -resizeWithOldSuperviewSize:,
+            before this method changed it, so they kept the width of the table view before a
+            resize. 2026-11-24
+        */
+        [self _updateAllVisibleRowViewsFrames];
+    }
+
+    [self setNeedsLayout];
+    [self _markDrawingPassForDisplay];
+}
+
+- (CGSize)_minimumFrameSize
+{
     var width = _tableColumnRanges.length > 0 ? CPMaxRange([_tableColumnRanges lastObject]) : 0.0,
         superview = [self superview],
         height = 0;
@@ -619,17 +642,7 @@
         height = MAX(superviewSize.height, height);
     }
 
-    [self setFrameSize:CGSizeMake(width, height)];
-
-    /*
-        The row views span the new width. They took the width in -resizeWithOldSuperviewSize:,
-        before this method changed it, so they kept the width of the table view before a
-        resize. 2026-11-24
-    */
-    [self _updateAllVisibleRowViewsFrames];
-
-    [self setNeedsLayout];
-    [self _markDrawingPassForDisplay];
+    return CGSizeMake(width, height);
 }
 
 
@@ -715,6 +728,19 @@
 - (BOOL)_hasVariableRowHeights
 {
     return (_implementedDelegateMethods & CPTableViewDelegate_tableView_heightOfRow_);
+}
+
+@end
+
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPTableView (ConstraintBasedLayout)
+
+- (CGSize)intrinsicContentSize
+{
+    //var min_size = [self _minimumFrameSize];
+
+    return CGSizeMake(CPViewNoIntrinsicMetric, CPViewNoIntrinsicMetric);
 }
 
 @end

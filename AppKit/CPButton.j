@@ -360,6 +360,9 @@ CPButtonImageOffset   = 3.0;
 
     [self setNeedsLayout];
     [self setNeedsDisplay:YES];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -979,6 +982,42 @@ CPButtonImageOffset   = 3.0;
     {
         [CPTimer scheduledTimerWithTimeInterval:0.1 target:self selector:@selector(unhighlightButtonTimerDidFinish:) userInfo:nil repeats:NO];
     }
+}
+
+@end
+
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPButton (ConstraintBasedLayout)
+
+- (CGSize)_contentHuggingPriorities
+{
+    var bezelStyle = [self bezelStyle];
+
+    if (bezelStyle == CPRegularSquareBezelStyle || bezelStyle ==  CPSmallSquareBezelStyle)
+        return CGSizeMake(CPLayoutPriorityDefaultLow, CPLayoutPriorityDefaultLow);
+
+    return [super _contentHuggingPriorities];
+}
+
+- (CGSize)intrinsicContentSize
+{
+    var size = [([self title] || " ") sizeWithFont:[self currentValueForThemeAttribute:@"font"]];
+
+    var contentInset = [self currentValueForThemeAttribute:@"content-inset"],
+        minSize = [self currentValueForThemeAttribute:@"min-size"],
+        maxSize = [self currentValueForThemeAttribute:@"max-size"];
+
+    size.width = MAX(size.width + contentInset.left + contentInset.right, minSize.width);
+    size.height = MAX(size.height + contentInset.top + contentInset.bottom, minSize.height);
+
+    if (maxSize.width >= 0.0)
+        size.width = MIN(size.width, maxSize.width);
+
+    if (maxSize.height >= 0.0)
+        size.height = MIN(size.height, maxSize.height);
+
+    return size;
 }
 
 @end

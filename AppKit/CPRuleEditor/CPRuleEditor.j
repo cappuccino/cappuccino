@@ -2566,6 +2566,14 @@ TODO: implement
 
 @end
 
+@implementation CPRuleEditor (ConstraintBasedLayout)
+
+- (CGSize)intrinsicContentSize
+{
+    return CGSizeMake(CPViewNoIntrinsicMetric, _sliceHeight * [self numberOfRows]);
+}
+
+@end
 
 var CPRuleEditorAlignmentGridWidthKey       = @"CPRuleEditorAlignmentGridWidth",
     CPRuleEditorSliceHeightKey              = @"CPRuleEditorSliceHeight",

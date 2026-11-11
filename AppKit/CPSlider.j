@@ -396,7 +396,28 @@ var AFFINITY = 5;
     return _altIncrementValue;
 }
 
-- (CPInteger)isVertical
+- (void)setFrameSize:(CGSize)aSize
+{
+    [super setFrameSize:aSize];
+    [self _recalculateIsVertical];
+}
+
+- (void)_recalculateIsVertical
+{
+    // Recalculate isVertical.
+    var bounds = [self bounds],
+        width = CGRectGetWidth(bounds),
+        height = CGRectGetHeight(bounds);
+
+    _isVertical = width < height;
+
+    if (_isVertical)
+        [self setThemeState:CPThemeStateVertical];
+    else
+        [self unsetThemeState:CPThemeStateVertical];
+}
+
+- (BOOL)isVertical
 {
     return _isVertical;
 }
