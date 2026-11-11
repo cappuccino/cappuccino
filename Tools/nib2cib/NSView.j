@@ -87,6 +87,18 @@ var NSViewAutoresizingMask = 0x3F,
         */
         if ([aCoder containsValueForKey:@"NSViewShadow"])
             [self setShadow:[aCoder decodeObjectForKey:@"NSViewShadow"]];
+        if ([aCoder containsValueForKey:@"NSViewConstraints"])
+            _internalConstraints = [aCoder decodeObjectForKey:@"NSViewConstraints"];
+
+        _translatesAutoresizingMaskIntoConstraints = ![aCoder decodeBoolForKey:@"NSDoNotTranslateAutoresizingMask"];
+
+        var huggingPriorities = [aCoder decodeSizeForKey:@"NSHuggingPriority"];
+        if (huggingPriorities && !CGSizeEqualToSize(huggingPriorities, CGSizeMakeZero()))
+            _huggingPriorities = huggingPriorities;
+
+        var compressionPriorities = [aCoder decodeSizeForKey:@"NSAntiCompressionPriority"];
+        if (compressionPriorities && !CGSizeEqualToSize(compressionPriorities, CGSizeMakeZero()))
+            _compressionPriorities = compressionPriorities;
     }
 
     return self;
