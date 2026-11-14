@@ -22,7 +22,7 @@ CPLogRegister(CPLogConsole);
 
 - (void)applicationDidFinishLaunching:(CPNotification)aNotification
 {
-    theWindow = [[CPWindow alloc] initWithContentRect:CGRectMake(50, 50,1400,400) styleMask:CPResizableWindowMask|CPTitledWindowMask];
+    theWindow = [[CPWindow alloc] initWithContentRect:CGRectMake(50, 50, 800,400) styleMask:CPResizableWindowMask|CPTitledWindowMask];
     var contentView = [theWindow contentView];
     [contentView setIdentifier:@"ContentView"];
     [contentView setTranslatesAutoresizingMaskIntoConstraints:YES];
@@ -73,41 +73,41 @@ CPLogRegister(CPLogConsole);
     var prioritiesController = [CPArrayController new];
     [prioritiesController bind:@"contentArray" toObject:self withKeyPath:@"priorities" options:nil];
 
-    var huggingPopup = [[CPPopUpButton alloc] initWithFrame:CGRectMakeZero()];
-    [huggingPopup setTranslatesAutoresizingMaskIntoConstraints:NO];
-    [huggingPopup addItemsWithTitles:[@"Hugging Low", @"Hugging 500", @"Hugging High", @"Hugging Required"]];
-    [huggingPopup setTarget:self]
-    [huggingPopup setAction:@selector(setHugging:)];
-    [contentView addSubview:huggingPopup];
-    [[[huggingPopup topAnchor] constraintEqualToAnchor:[segmented bottomAnchor] constant:10] setActive:YES];
-    [[[huggingPopup leftAnchor] constraintEqualToAnchor:[segmented leftAnchor] constant:0] setActive:YES];
+    var huggingPopupH = [[CPPopUpButton alloc] initWithFrame:CGRectMakeZero()];
+    [huggingPopupH setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [huggingPopupH addItemsWithTitles:[@"H: Hugging Low", @"H: Hugging 500", @"H: Hugging High", @"H: Hugging Required"]];
+    [huggingPopupH setTarget:self]
+    [huggingPopupH setAction:@selector(setHugging:)];
+    [contentView addSubview:huggingPopupH];
+    [[[huggingPopupH topAnchor] constraintEqualToAnchor:[segmented bottomAnchor] constant:10] setActive:YES];
+    [[[huggingPopupH leftAnchor] constraintEqualToAnchor:[segmented leftAnchor] constant:0] setActive:YES];
 
     var huggingPopupV = [[CPPopUpButton alloc] initWithFrame:CGRectMakeZero()];
     [huggingPopupV setTranslatesAutoresizingMaskIntoConstraints:NO];
-    [huggingPopupV addItemsWithTitles:[@"⤵︎ Hugging Low", @"⤵︎ Hugging 500", @"⤵︎ Hugging High", @"⤵︎ Hugging Required"]];
+    [huggingPopupV addItemsWithTitles:[@"V: Hugging Low", @"V: Hugging 500", @"V: Hugging High", @"V: Hugging Required"]];
     [huggingPopupV setTarget:self]
     [huggingPopupV setAction:@selector(setHuggingV:)];
     [contentView addSubview:huggingPopupV];
-    [[[huggingPopupV topAnchor] constraintEqualToAnchor:[huggingPopup topAnchor] constant:0] setActive:YES];
-    [[[huggingPopupV leftAnchor] constraintEqualToAnchor:[huggingPopup rightAnchor] constant:10] setActive:YES];
+    [[[huggingPopupV topAnchor] constraintEqualToAnchor:[huggingPopupH topAnchor] constant:0] setActive:YES];
+    [[[huggingPopupV leftAnchor] constraintEqualToAnchor:[huggingPopupH rightAnchor] constant:10] setActive:YES];
 
-    var clippingPopup = [[CPPopUpButton alloc] initWithFrame:CGRectMakeZero()];
-    [clippingPopup setTranslatesAutoresizingMaskIntoConstraints:NO];
-    [clippingPopup addItemsWithTitles:[@"Clipping Low", @"Clipping 500", @"Clipping High", @"Clipping Required"]];
-    [clippingPopup setTarget:self]
-    [clippingPopup setAction:@selector(setClipping:)];
-    [contentView addSubview:clippingPopup];
-    [[[clippingPopup topAnchor] constraintEqualToAnchor:[huggingPopupV topAnchor] constant:0] setActive:YES];
-    [[[clippingPopup leftAnchor] constraintEqualToAnchor:[huggingPopupV rightAnchor] constant:10] setActive:YES];
+    var clippingPopupH = [[CPPopUpButton alloc] initWithFrame:CGRectMakeZero()];
+    [clippingPopupH setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [clippingPopupH addItemsWithTitles:[@"H: Clipping Low", @"H: Clipping 500", @"H: Clipping High", @"H: Clipping Required"]];
+    [clippingPopupH setTarget:self]
+    [clippingPopupH setAction:@selector(setClipping:)];
+    [contentView addSubview:clippingPopupH];
+    [[[clippingPopupH topAnchor] constraintEqualToAnchor:[huggingPopupV topAnchor] constant:0] setActive:YES];
+    [[[clippingPopupH leftAnchor] constraintEqualToAnchor:[huggingPopupV rightAnchor] constant:10] setActive:YES];
 
     var clippingPopupV = [[CPPopUpButton alloc] initWithFrame:CGRectMakeZero()];
     [clippingPopupV setTranslatesAutoresizingMaskIntoConstraints:NO];
-    [clippingPopupV addItemsWithTitles:[@"⤵︎ Clipping Low", @"⤵︎ Clipping 500", @"⤵︎ Clipping High", @"⤵︎ Clipping Required"]];
+    [clippingPopupV addItemsWithTitles:[@"V: Clipping Low", @"V: Clipping 500", @"V: Clipping High", @"V: Clipping Required"]];
     [clippingPopupV setTarget:self]
     [clippingPopupV setAction:@selector(setClippingV:)];
     [contentView addSubview:clippingPopupV];
-    [[[clippingPopupV topAnchor] constraintEqualToAnchor:[clippingPopup topAnchor] constant:0] setActive:YES];
-    [[[clippingPopupV leftAnchor] constraintEqualToAnchor:[clippingPopup rightAnchor] constant:10] setActive:YES];
+    [[[clippingPopupV topAnchor] constraintEqualToAnchor:[clippingPopupH topAnchor] constant:0] setActive:YES];
+    [[[clippingPopupV leftAnchor] constraintEqualToAnchor:[clippingPopupH rightAnchor] constant:10] setActive:YES];
 
     var alignPopup = [[CPPopUpButton alloc] initWithFrame:CGRectMakeZero()];
     [alignPopup setTranslatesAutoresizingMaskIntoConstraints:NO];
@@ -126,7 +126,7 @@ CPLogRegister(CPLogConsole);
     [testButton setTarget:self];
     [testButton setAction:@selector(test:)];
     [contentView addSubview:testButton];
-    [[[testButton topAnchor] constraintEqualToAnchor:[huggingPopup bottomAnchor] constant:10] setActive:YES];
+    [[[testButton topAnchor] constraintEqualToAnchor:[huggingPopupH bottomAnchor] constant:10] setActive:YES];
     [[[testButton leftAnchor] constraintEqualToAnchor:[segmented leftAnchor] constant:0] setActive:YES];
 
     var testButton2 = [[CPButton alloc] initWithFrame:CGRectMakeZero()];
@@ -394,7 +394,7 @@ CPLogRegister(CPLogConsole);
             CPLog.debug([aView identifier] + "\n" + [[aView constraints] description]);
         }];
 
-        CPLog.debug([[self window] _layoutEngine]);
+        [[self _layoutEngine] print];
     }
 }
 

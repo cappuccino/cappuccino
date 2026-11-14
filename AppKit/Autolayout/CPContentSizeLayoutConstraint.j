@@ -1,0 +1,234 @@
+/*
+ * CPContentSizeLayoutConstraint.j
+ * AppKit
+ *
+ * Created by Romain Brestac on April 26, 2018.
+ * Copyright 2026, Romain Brestac. All rights reserved.
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+ */
+
+@import <Foundation/_CGGeometry.j>
+@import "CPLayoutConstraint.j"
+@import "CPLayoutAnchor.j"
+
+@global kiwi
+@class CPLayoutConstraintEngine
+
+const CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate = 1 << 0,
+      CPContentSizeLayoutConstraintPendingCompressPriorityUpdate = 1 << 1;
+
+@implementation CPContentSizeLayoutConstraint : CPLayoutConstraint
+{
+    CPLayoutPriority _huggingPriority  @accessors(getter=huggingPriority);
+    CPLayoutPriority _compressPriority @accessors(getter=compressPriority);
+    CPInteger        _contentSizeConstraintFlags;
+}
+
++ (CPSet)keyPathsForValuesAffectingValueForKey:(CPString)aKey
+{
+    if (aKey == @"description")
+    {
+        return [CPSet setWithObjects:@"constant", @"huggingPriority", @"compressPriority"];
+    }
+
+    return [CPSet set];
+}
+
+- (id)initWithLayoutItem:(id)anItem value:(float)value huggingPriority:(CPLayoutPriority)huggingPriority compressionResistancePriority:(CPLayoutPriority)compressionResistancePriority orientation:(CPLayoutConstraintOrientation)anOrientation
+{
+    self = [super init];
+
+    if (self)
+    {
+        _huggingPriority = huggingPriority;
+        _compressPriority = compressionResistancePriority;
+        _constant = value;
+        _container = anItem;
+        var attribute = (anOrientation === CPLayoutConstraintOrientationHorizontal) ? CPLayoutAttributeWidth : CPLayoutAttributeHeight;
+        _firstAnchor = [CPLayoutDimension anchorWithItem:anItem attribute:attribute];
+        _secondAnchor = nil;
+        _contentSizeConstraintFlags = 0;
+        _shouldBeArchived = NO;
+    }
+
+    return self;
+}
+
+- (CPLayoutConstraintOrientation)orientation
+{
+    return ([_firstAnchor attribute] == CPLayoutAttributeHeight) ? CPLayoutConstraintOrientationVertical : CPLayoutConstraintOrientationHorizontal;
+}
+
+- (CPString)_constraintType
+{
+    return @"SizeConstraint";
+}
+
+- (id)copy
+{
+    return [[[self class] alloc] initWithLayoutItem:[self firstItem] value:_constant huggingPriority:_huggingPriority compressionResistancePriority:_compressPriority orientation:[self orientation]];
+}
+
+- (BOOL)isEqual:(id)anObject
+{
+    if (anObject === self)
+    {
+        return YES;
+    }
+
+    if (!anObject || [anObject class] !== [self class] || [[anObject firstAnchor] isEqual:[self firstAnchor]] || [anObject constant] !== _constant || [anObject huggingPriority] !== _huggingPriority || [anObject compressPriority] !== _compressPriority)
+    {
+        return NO;
+    }
+
+    return YES;
+}
+
+- (Constraint)_createSolverConstraintsForRelation:(CPLayoutRelation)aRelation inEngine:(CPLayoutConstraintEngine)anEngine
+{
+    let variable         = [self variableInEngine:anEngine],
+        priority         = (aRelation == CPLayoutRelationGreaterThanOrEqual) ? [self compressPriority] : [self huggingPriority],
+        constant         = [self constant];
+
+    let strength = [CPLayoutConstraintEngine _strengthForPriority:priority];
+    let operator = (aRelation == CPLayoutRelationGreaterThanOrEqual) ? kiwi.Operator.Ge : kiwi.Operator.Le;
+
+    return new kiwi.Constraint(variable, operator, constant, strength);
+}
+
+- (CPArray)_createSolverConstraintsInEngine:(CPLayoutConstraintEngine)anEngine
+{
+    let constraints = [];
+
+    if (_huggingPriority > 0)
+    {
+        let constraint = [self _createSolverConstraintsForRelation:CPLayoutRelationLessThanOrEqual inEngine:anEngine];
+        constraints.push(constraint);
+    }
+
+    if (_compressPriority > 0)
+    {
+        let constraint = [self _createSolverConstraintsForRelation:CPLayoutRelationGreaterThanOrEqual inEngine:anEngine];
+        constraints.push(constraint);
+    }
+
+    return constraints;
+}
+
+- (void)setCompressPriority:(CPInteger)aPriority
+{
+    var priority = ROUND(MAX(MIN(aPriority, CPLayoutPriorityRequired), 0));
+
+    if (priority !== _compressPriority)
+    {
+        if ([self isActive])
+        {
+            if (_compressPriority === CPLayoutPriorityRequired || priority === CPLayoutPriorityRequired)
+            {
+                [CPException raise:CPInvalidArgumentException format:@"Priority cannot switch between required and not required"];
+            }
+
+            _constraintFlags |= CPLayoutConstraintPendingUpdatePriority;
+            _contentSizeConstraintFlags |= CPContentSizeLayoutConstraintPendingCompressPriorityUpdate;
+        }
+
+        _compressPriority = priority;
+    }
+}
+
+- (void)setHuggingPriority:(CPInteger)aPriority
+{
+    var priority = ROUND(MAX(MIN(aPriority, CPLayoutPriorityRequired), 0));
+
+    if (priority !== _huggingPriority)
+    {
+        if ([self isActive])
+        {
+            if (_huggingPriority === CPLayoutPriorityRequired || priority === CPLayoutPriorityRequired)
+            {
+                [CPException raise:CPInvalidArgumentException format:@"Priority cannot switch between required and not required"];
+            }
+
+            _constraintFlags |= CPLayoutConstraintPendingUpdatePriority;
+            _contentSizeConstraintFlags |= CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate;
+        }
+
+        _huggingPriority = priority;
+    }
+}
+
+- (BOOL)_hasRequiredPriority
+{
+    return _huggingPriority === CPLayoutPriorityRequired || _compressPriority === CPLayoutPriorityRequired;
+}
+
+- (void)_updatePriorityInEngine:(CPLayoutConstraintEngine)anEngine
+{
+    let engine_constraints = [self _solverConstraintsInEngine:anEngine createIfNeeded:NO];
+
+    for (let i = 0; i < engine_constraints.length; i++) {
+        let constraint = engine_constraints[i];
+
+        if ((_contentSizeConstraintFlags & CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate) !== 0 && constraint.op() == kiwi.Operator.Le)
+        {
+            [anEngine _updateSolverConstraint:constraint toPriority:_huggingPriority];
+        }
+        else if ((_contentSizeConstraintFlags & CPContentSizeLayoutConstraintPendingCompressPriorityUpdate) !== 0 && constraint.op() == kiwi.Operator.Ge)
+        {
+            [anEngine _updateSolverConstraint:constraint toPriority:_compressPriority];
+        }
+    }
+}
+
+- (void)resolveConstant
+{
+}
+
+- (Variable)variableInEngine:(CPLayoutConstraintEngine)anEngine
+{
+    return [_firstAnchor variableInEngine:anEngine];
+}
+
+- (double)valueForOrientation
+{
+    return [_firstAnchor valueInLayoutSpace];
+}
+
+- (CPString)description
+{
+    return [CPString stringWithFormat:@"%@:[%@(%@)] hugging=%@ compressionResistance=%@%@", [self orientation] ? "V" : "H", [[self firstItem] _autolayoutId], _constant, _huggingPriority, _compressPriority, [self isActive] ? "" : " [inactive]"];
+}
+
+- (void)removePendingFlags
+{
+    [super removePendingFlags];
+    _contentSizeConstraintFlags = 0;
+}
+
+@end
+
+@implementation CPContentSizeLayoutConstraint (AutolayoutDebug)
+
+- (CPString)_debugDescription
+{
+    let description = [super _debugDescription];
+    if (_contentSizeConstraintFlags & CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate) description = "UPDATE_HUGGING " + description;
+    if (_contentSizeConstraintFlags & CPContentSizeLayoutConstraintPendingCompressPriorityUpdate) description = "UPDATE_COMPRESSION " + description;
+
+    return description;
+}
+
+@end

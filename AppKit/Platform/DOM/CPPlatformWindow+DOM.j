@@ -1760,6 +1760,9 @@ var SCROLLWHEEL_LINE_PIXELS = 6.0;
         [self _orderChildWindowsOf:aWindow furthestParent:[self _furthestParentOf:aWindow] layer:layer];
 
     [aWindow _setHasBeenOrderedIn:YES];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [aWindow _engageAutolayoutIfNeeded];
 }
 
 - (CPWindow)_furthestParentOf:(CPWindow)aWindow

@@ -50,6 +50,17 @@
             @"toolbar-background-color": [CPColor grayColor],
         };
 }
+// MARK: -
+// MARK: ConstraintBasedLayout
++ (CGSize)_defaultHuggingPriorities
+{
+    return CGSizeMake(CPLayoutPriorityDefaultHigh, CPLayoutPriorityDefaultHigh);
+}
+
++ (CGSize)_defaultCompressionPriorities
+{
+    return CGSizeMake(CPLayoutPriorityDefaultHigh, CPLayoutPriorityDefaultHigh);
+}
 
 - (id)initWithFrame:(CGRect)aFrame styleMask:(unsigned)aStyleMask
 {
@@ -174,6 +185,10 @@
         _DOMElement.style.overflowX = (_frame.size.width < theWindow._minSize.width)? "scroll":"hidden";
         _DOMElement.style.overflowY = (_frame.size.height < theWindow._minSize.height)? "scroll":"hidden";
     }
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self _setIntrinsicSize:aFrameSize];
+    [self invalidateIntrinsicContentSize];
 }
 
 @end

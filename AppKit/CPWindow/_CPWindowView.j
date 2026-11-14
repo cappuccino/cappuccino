@@ -257,6 +257,9 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
     DOMElement  _frameBorderElement;
 
     BOOL        _isTracking @accessors(getter=_isTracking);
+// MARK: -
+// MARK: ConstraintBasedLayout
+    CGSize      _intrinsicSize @accessors(setter=_setIntrinsicSize:);
 }
 
 /*
@@ -383,6 +386,9 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
         _toolbarOffset = CGSizeMakeZero();
         _toolbarRevealHeight = nil;
         _isTracking = NO;
+// MARK: -
+// MARK: ConstraintBasedLayout
+        _intrinsicSize = CGSizeMake(CGRectGetWidth(aFrame), CGRectGetHeight(aFrame));
     }
 
     return self;
@@ -999,6 +1005,9 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
     if (shouldShowResizeIndicator && CPWindowResizeStyle === CPWindowResizeStyleLegacy)
     {
         _resizeIndicator = [[CPImageView alloc] initWithFrame:CGRectMakeZero()];
+// MARK: -
+// MARK: ConstraintBasedLayout
+        [_resizeIndicator setIdentifier:@"resizeIndicator"];
         [_resizeIndicator setAutoresizingMask:CPViewMinXMargin | CPViewMinYMargin];
 
         [self addSubview:_resizeIndicator];
@@ -1536,6 +1545,59 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
 
     [self addTrackingArea:_windowViewTrackingArea];
     [super updateTrackingAreas];
+}
+
+@end
+
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation _CPWindowView (ConstraintBasedLayout)
+
++ (CGSize)_defaultHuggingPriorities
+{
+    return CGSizeMake(CPLayoutPriorityWindowSizeStayPut, CPLayoutPriorityWindowSizeStayPut);
+}
+
++ (CGSize)_defaultCompressionPriorities
+{
+    return CGSizeMake(CPLayoutPriorityWindowSizeStayPut, CPLayoutPriorityWindowSizeStayPut);
+}
+
+- (CGSize)intrinsicContentSize
+{
+    return _intrinsicSize;
+}
+
+- (Function)layoutAnchorDelegateBlock
+{
+#if DEBUG
+    let layoutEngine = [self _layoutEngine];
+#endif
+    if (_layoutAnchorDelegateBlock == NULL)
+    {
+        _layoutAnchorDelegateBlock = function(anchor) {
+            ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anchor name] + ' to ' + [anchor valueInEngine:layoutEngine], 'red');
+            ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 4) & 0x0F), 'blue');
+            _geometryDirtyMask |= [anchor _anchorType];
+            [self _updateGeometryIfNeeded];
+            [[self window] _updateFrameFromCurrentWindowViewFrame];
+            [self setNeedsLayout];
+        };
+    }
+
+    return _layoutAnchorDelegateBlock;
+}
+
+- (void)_notifySubtreeNeedsUpdateConstraints
+{
+    _subtreeNeedsUpdateConstraint |= (1 << 0);
+    [[self window] setNeedsLayout];
+}
+
+- (void)_notifySuperviewThatSubviewNeedsUpdateConstraint
+{
+    _subtreeNeedsUpdateConstraint |= (1 << 0);
+    [[self window] setNeedsLayout];
 }
 
 @end

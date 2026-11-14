@@ -23,6 +23,7 @@
 @import <Foundation/CPArray.j>
 @import <Foundation/CPObjJRuntime.j>
 @import <Foundation/CPSet.j>
+@import <Foundation/CPIndexSet.j>
 
 @import "_CPObject+Theme.j"
 @import "CGAffineTransform.j"
@@ -39,6 +40,11 @@
 @import "CPWindow_Constants.j"
 @import "_CPDisplayServer.j"
 
+@import "CPLayoutConstraint.j"
+@import "CPContentSizeLayoutConstraint.j"
+@import "CPAutoresizingMaskLayoutConstraint.j"
+@import "CPLayoutAnchor.j"
+
 @class _CPToolTip
 @class _CPCursorRectsOwner
 @class CPCursor
@@ -49,6 +55,8 @@
 @class CPClipView
 @class CPScrollView
 @class CALayer
+@class CPLayoutConstraintEngine
+@class _CPCibCustomView
 @class CPBinder
 
 @global appkit_tag_dom_elements
@@ -122,6 +130,8 @@ _CPViewDidDisappearNotification      = @"CPViewDidDisappearNotification";
 CPViewBoundsDidChangeNotification   = @"CPViewBoundsDidChangeNotification";
 CPViewFrameDidChangeNotification    = @"CPViewFrameDidChangeNotification";
 
+CPViewNoIntrinsicMetric = -1;
+
 var CachedNotificationCenter    = nil;
 
 var DOMElementPrototype         = nil,
@@ -136,7 +146,10 @@ var DOMElementPrototype         = nil,
 var CPViewFlags                     = { },
     CPViewHasCustomDrawRect         = 1 << 0,
     CPViewHasCustomLayoutSubviews   = 1 << 1,
-    CPViewHasCustomViewWillLayout   = 1 << 2;
+    CPViewHasCustomViewWillLayout   = 1 << 2,
+    CPViewRefusesConstraintBasedLayout = 1 << 3;
+// bits at indexes 4 to 7 included are reserved for Contraint Based Layout
+// They tell if the subtree contains one or more view with this flag on
 
 var CPViewHighDPIDrawingEnabled = YES;
 
@@ -276,7 +289,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     float               _highDPIRatio;
 
     // Layout Support
-    BOOL                _needsLayout;
+    BOOL                _needsLayout @accessors(getter=needsLayout);
 
     JSObject            _ephemeralSubviewsForNames;
     CPSet               _ephemeralSubviews;
@@ -308,6 +321,42 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     CPDictionary        _animationsDictionary;
     BOOL                _inhibitDOMUpdates      @accessors(setter=_setInhibitDOMUpdates);
     BOOL                _forceUpdates           @accessors(setter=_setForceUpdates);
+// MARK: -
+// MARK: ConstraintBasedLayout
+    CPLayoutConstraintEngine _localEngine       @accessors(getter=_localEngineIvar);
+    CPArray       _constraintsArray             @accessors(property=_constraintsArray);
+    CPArray       _autoresizingConstraints      @accessors;
+    CPArray       _internalConstraints          @accessors(property=_internalConstraints);
+    CPArray       _contentSizeConstraints       @accessors(getter=_contentSizeConstraints);
+
+    CGSize   _huggingPriorities                 @accessors(getter=_huggingPriorities);
+    CGSize   _compressionPriorities             @accessors(getter=_compressionPriorities);
+    BOOL     _translatesAutoresizingMaskIntoConstraints @accessors(property=translatesAutoresizingMaskIntoConstraints);
+
+    CGSize   _storedIntrinsicContentSize                @accessors(property=storedIntrinsicContentSize);
+
+    BOOL     _needsUpdateConstraints                    @accessors(property=needsUpdateConstraints);
+    CPInteger _subtreeNeedsUpdateConstraint;
+    // A regular contraint owned by a subview was added to the engine. The engine needs to solve.
+    // TODO: If the view geometry is dirty, does it need to set its frame from the current engine variables ?
+    unsigned int _geometryDirtyMask;
+    Function _layoutAnchorDelegateBlock;
+
+    BOOL     _engineIsUpdatingGeometry;
+    BOOL     _needsConstraintBasedLayout;
+    BOOL     _localEngineSetupDone;
+    BOOL     _layoutLock;
+
+    CPLayoutAnchor _leftAnchor;
+    CPLayoutAnchor _rightAnchor;
+    CPLayoutAnchor _widthAnchor;
+    CPLayoutAnchor _heightAnchor;
+    CPLayoutAnchor _topAnchor;
+    CPLayoutAnchor _bottomAnchor;
+    CPLayoutAnchor _centerXAnchor;
+    CPLayoutAnchor _centerYAnchor;
+    CPLayoutAnchor _lastBaselineAnchor;
+    CPLayoutAnchor _firstBaselineAnchor;
 }
 
 /*
@@ -426,6 +475,9 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
         if ([theClass instanceMethodForSelector:@selector(layoutSubviews)] !== [CPView instanceMethodForSelector:@selector(layoutSubviews)])
             flags |= CPViewHasCustomLayoutSubviews;
 
+        if ([theClass refusesConstraintBasedLayout])
+            flags |= CPViewRefusesConstraintBasedLayout;
+
         CPViewFlags[classUID] = flags;
     }
 
@@ -500,6 +552,13 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
 
         _inhibitDOMUpdates = NO;
         _forceUpdates = NO;
+// MARK: -
+// MARK: ConstraintBasedLayout
+        [self _initAutolayoutIvars];
+
+        _translatesAutoresizingMaskIntoConstraints = YES;
+        _huggingPriorities = nil;
+        _compressionPriorities = nil;
 
         // We force here an updateTrackingAreas in order to let the view install its own tracking areas
         // in the case where an externally owned tracking area is installed on this view before putting
@@ -783,6 +842,13 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
             [aSubview _notifyWindowDidBecomeKey];
         else
             [aSubview _notifyWindowDidResignKey];
+    }
+// MARK: -
+// MARK: ConstraintBasedLayout
+    if ([_window isAutolayoutEnabled])
+    {
+        [aSubview _removeLocalEngineIfExists];
+        [aSubview _constraintBasedLayoutSubtreeInit];
     }
 
     [self didAddSubview:aSubview];
@@ -1270,7 +1336,15 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     }
 
     if (_window && !_window._inhibitUpdateTrackingAreas && !_inhibitFrameAndBoundsChangedNotifications)
+    {
         [self _updateTrackingAreasWithRecursion:YES];
+    }
+// MARK: -
+// MARK: ConstraintBasedLayout
+    if (!_engineIsUpdatingGeometry && _needsConstraintBasedLayout)
+    {
+        _FrameDidExplicitChangeInConstraintBasedLayout(self, _autoresizingConstraints, YES, NO);
+    }
 }
 
 /*!
@@ -1298,13 +1372,14 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     }
 
     if (_layer)
+    {
         [_layer _owningViewBoundsChanged];
+    }
 
     if (_autoresizesSubviews)
+    {
         [self resizeSubviewsWithOldSize:oldSize];
-
-    [self setNeedsLayout];
-    [self setNeedsDisplay:YES];
+    }
 
     if (CPDOMAvailable)
     {
@@ -1418,6 +1493,15 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     }
     }
 
+    // MARK: -
+    // MARK: ConstraintBasedLayout
+    if (!_engineIsUpdatingGeometry || (_viewClassFlags & CPViewHasCustomLayoutSubviews) !== 0)
+    {
+        [self setNeedsLayout];
+    }
+
+    [self setNeedsDisplay:YES];
+
     if (_postsFrameChangedNotifications && !_inhibitFrameAndBoundsChangedNotifications)
         [CachedNotificationCenter postNotificationName:CPViewFrameDidChangeNotification object:self];
 
@@ -1426,6 +1510,11 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
 
     if (_window && !_window._inhibitUpdateTrackingAreas && !_inhibitFrameAndBoundsChangedNotifications)
         [self _updateTrackingAreasWithRecursion:!_autoresizesSubviews];
+
+// MARK: -
+// MARK: ConstraintBasedLayout
+    if (!_engineIsUpdatingGeometry && _needsConstraintBasedLayout)
+        _FrameDidExplicitChangeInConstraintBasedLayout(self, _autoresizingConstraints, NO, YES);
 }
 
 /*!
@@ -1661,10 +1750,25 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
 */
 - (void)resizeSubviewsWithOldSize:(CGSize)aSize
 {
+    if (_needsConstraintBasedLayout && ((_viewClassFlags >> 4) & 0x0F) === 0)
+    {
+        // None of the views in the subtree needs a custom layout or custom drawing or autosize
+        return;
+    }
+
     var count = _subviews.length;
 
     while (count--)
-        [_subviews[count] resizeWithOldSuperviewSize:aSize];
+    {
+        var subview = _subviews[count];
+        // MARK: -
+        // MARK: ConstraintBasedLayout
+        if (![subview _needsConstraintBasedLayout])
+        {
+            // This is where autosize happens
+            [subview resizeWithOldSuperviewSize:aSize];
+        }
+    }
 }
 
 /*!
@@ -1965,6 +2069,32 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
 - (BOOL)isHiddenOrHasHiddenAncestor
 {
     return _isHiddenOrHasHiddenAncestor;
+}
+
+/*!
+    Returns the closest ancestor shared by the receiver and a given view.
+    @param aView The view to test (along with the receiver) for closest shared ancestor.
+    @returns The closest ancestor or nil if there’s no such object. Returns self if aView is identical to the receiver.
+*/
+- (CPView)ancestorSharedWithView:(CPView)aView
+{
+    if (self == aView)                  // Are they the same view?
+      return self;
+
+    if ([self isDescendantOf:aView])    // Is self a descendant of view?
+      return aView;
+
+    if ([aView isDescendantOf:self])    // Is view a descendant of self?
+      return self;
+
+    // If neither are descendants of each other and either does not have a
+    // superview then they cannot have a common ancestor
+
+    if (![self superview] || ![aView superview])
+      return nil;
+
+    // Find the common ancestor of superviews
+    return [[self superview] ancestorSharedWithView:[aView superview]];
 }
 
 /*!
@@ -3156,6 +3286,17 @@ setBoundsOrigin:
     return _needsLayout;
 }
 
+/*!
+Perform layout in concert with the constraint-based layout system.
+
+- (void)layout
+
+@discussion Override this method if your custom view needs to perform custom layout not expressible using the constraint-based layout system. In this case you are responsible for calling setNeedsLayout: when something that impacts your custom layout changes.
+
+@note You may not invalidate any constraints as part of your layout phase, nor invalidate the layout of your superview or views outside of your view hierarchy. You also may not invoke a drawing pass as part of layout.
+
+@note You must call [super layout] as part of your implementation.
+*/
 - (void)layout
 {
     _needsLayout = NO;
@@ -3715,7 +3856,6 @@ setBoundsOrigin:
     [self scaleUnitSquareToSize:size];
     [self setNeedsDisplay:YES];
 }
-
 
 /*!
     Return the scaleSize of the view, this scaleSize is used to scale in css
@@ -4551,6 +4691,10 @@ var CPViewAutoresizingMaskKey       = @"CPViewAutoresizingMask",
     CPViewIsScaledKey               = @"CPViewIsScaledKey",
     CPViewAppearanceKey             = @"CPViewAppearanceKey",
     CPViewTrackingAreasKey          = @"CPViewTrackingAreasKey",
+    CPViewConstraints               = @"CPViewConstraints",
+    CPHuggingPriority               = @"CPHuggingPriority",
+    CPAntiCompressionPriority       = @"CPAntiCompressionPriority",
+    CPDoNotTranslateAutoresizingMask = @"CPDoNotTranslateAutoresizingMask",
     CPViewWantsLayerKey             = @"CPViewWantsLayerKey",
     CPViewShadowKey                 = @"CPViewShadowKey";
 
@@ -4680,6 +4824,27 @@ var CPViewAutoresizingMaskKey       = @"CPViewAutoresizingMask",
 
         [self _setupViewFlags];
 
+// MARK: -
+// MARK: ConstraintBasedLayout
+        [self _initAutolayoutIvars];
+
+        if ([aCoder containsValueForKey:CPViewConstraints])
+        {
+            _internalConstraints = [aCoder decodeObjectForKey:CPViewConstraints];
+        }
+
+        _translatesAutoresizingMaskIntoConstraints = ![aCoder decodeBoolForKey:CPDoNotTranslateAutoresizingMask];
+
+        if ([aCoder containsValueForKey:CPHuggingPriority])
+        {
+            _huggingPriorities = [aCoder decodeSizeForKey:CPHuggingPriority];
+        }
+
+        if ([aCoder containsValueForKey:CPAntiCompressionPriority])
+        {
+            _compressionPriorities = [aCoder decodeSizeForKey:CPAntiCompressionPriority];
+        }
+
         [self updateTrackingAreas];
         [self setNeedsDisplay:YES];
         [self setNeedsLayout];
@@ -4779,6 +4944,20 @@ var CPViewAutoresizingMaskKey       = @"CPViewAutoresizingMask",
         view is back in a window.
     */
     [aCoder encodeObject:[self _trackingAreasWithoutCursorRects] forKey:CPViewTrackingAreasKey];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    var constraints = [_internalConstraints filteredArrayUsingBlock:_CPLayoutConstraintNeedArchivingBlock];
+
+    if ([constraints count])
+        [aCoder encodeObject:constraints forKey:CPViewConstraints];
+
+    if (_huggingPriorities)
+        [aCoder encodeSize:_huggingPriorities forKey:CPHuggingPriority];
+
+    if (_compressionPriorities)
+        [aCoder encodeSize:_compressionPriorities forKey:CPAntiCompressionPriority];
+
+    [aCoder encodeBool:!_translatesAutoresizingMaskIntoConstraints forKey:CPDoNotTranslateAutoresizingMask];
 }
 
 /*
@@ -4789,6 +4968,1415 @@ var CPViewAutoresizingMaskKey       = @"CPViewAutoresizingMask",
 - (CPColor)_archivedBackgroundColor
 {
     return _backgroundColor;
+}
+
+@end
+
+@implementation CPView (ConstraintBasedLayout)
+
++ (id)_findCommonAncestorOfItem:(id)anItem andItem:(id)otherItem
+{
+    var parent1,
+        parent2,
+        result;
+
+    parent1 = anItem;
+
+    if (anItem)
+    {
+        if (otherItem)
+        {
+            if ([anItem respondsToSelector:@selector(_ancestorSharedWithItem:)])
+                return [anItem _ancestorSharedWithItem:otherItem];
+
+            parent2 = otherItem;
+
+            while (parent1 !== parent2)
+            {
+                parent2 = [parent2 _superitem];
+
+                if (!parent2)
+                {
+                    parent1 = [parent1 _superitem];
+
+                    if (parent1)
+                        parent2 = otherItem;
+                }
+            }
+        }
+
+        result = parent1;
+    }
+    else
+    {
+        result = otherItem;
+    }
+
+    return result;
+}
+
+/*!
+Returns whether the receiver depends on the constraint-based layout system.
++ (BOOL)requiresConstraintBasedLayout
+@returns YES if the view must be in a window using constraint-based layout to function properly, NO otherwise.
+
+@discussion Custom views should override this to return YES if they can not layout correctly using autoresizing.
+*/
++ (BOOL)requiresConstraintBasedLayout
+{
+//    return [self instancesImplementSelector:@selector(updateConstraints)];
+    return NO;
+}
+
+/*!
+    Tells the Autolayout system to stop constraint updating in the subtree.
+
+    @discussion Subclasses should return YES when subviews honor the autoresizingMask and need to be managed by the Autosize layout system.
+    Defaults to NO.
+*/
++ (BOOL)refusesConstraintBasedLayout
+{
+    return NO;
+}
+
++ (BOOL)automaticallyNotifiesObserversForKey:(CPString)theKey
+{
+    if ([theKey isEqualToString:@"constraints"])
+    return NO;
+
+    return [super automaticallyNotifiesObserversForKey:theKey];
+}
+
+// Common ivars for CPView -initWithFrame and -initWithCoder
+- (void)_initAutolayoutIvars
+{
+    _localEngine = nil;
+    _needsConstraintBasedLayout = NO;
+    _engineIsUpdatingGeometry = NO;
+    _needsUpdateConstraints = YES;
+    _subtreeNeedsUpdateConstraint = 0xFFFFFFFF; // initialy, we want to walk the full tree.
+    _localEngineSetupDone = NO;
+    _layoutLock = NO;
+    _geometryDirtyMask = 0;
+    _autoresizingConstraints = NULL;
+    _contentSizeConstraints = [NULL, NULL];
+    _internalConstraints = NULL;
+    _constraintsArray = @[];
+    _storedIntrinsicContentSize = CGSizeMake(CPViewNoIntrinsicMetric, CPViewNoIntrinsicMetric);
+    _layoutAnchorDelegateBlock = NULL;
+
+    _leftAnchor = NULL;
+    _rightAnchor = NULL;
+    _widthAnchor = NULL;
+    _heightAnchor = NULL;
+    _bottomAnchor = NULL;
+    _topAnchor = NULL;
+    _centerXAnchor = NULL;
+    _centerYAnchor = NULL;
+    _lastBaselineAnchor = NULL;
+    _firstBaselineAnchor = NULL;
+}
+
+- (void)_cibDidFinishLoadingWithOwner:(id)anOwner
+{
+    if (_internalConstraints)
+    {
+        [_internalConstraints enumerateObjectsUsingBlock:function(aConstraint, idx, stop)
+        {
+            [aConstraint _replaceCustomViewsIfNeeded];
+        }];
+
+        [self addConstraints:_internalConstraints];
+        _internalConstraints = nil;
+    }
+}
+
+- (CPLayoutConstraintEngine)_layoutEngine
+{
+    if (_window == nil)
+    {
+        return [[self topLevelView] _localEngine];
+    }
+
+    return [_window _layoutEngine];
+}
+
+- (CPLayoutConstraintEngine)_localEngine
+{
+    if (_superview !== nil)
+    {
+        [CPException raise:CPInternalInconsistencyException format:@"The local engine exists only for detached views."];
+    }
+
+    if (_localEngine == nil)
+    {
+        _localEngine = [[CPLayoutConstraintEngine alloc] initWithDelegate:self];
+        [_localEngine setIdentifier:"local"];
+        [self _setupLocalEngine];
+    }
+
+    return _localEngine;
+}
+
+- (void)_setupLocalEngine
+{
+    if (_translatesAutoresizingMaskIntoConstraints && !_localEngineSetupDone)
+    {
+        var frame = [self frame],
+            left = [CPAutoresizingMaskLayoutConstraint constraintWithItem:self attribute:CPLayoutAttributeLeft relatedBy:CPLayoutRelationEqual toItem:nil attribute:0 multiplier:1 constant:CGRectGetMinX(frame)],
+            top = [CPAutoresizingMaskLayoutConstraint constraintWithItem:self attribute:CPLayoutAttributeTop relatedBy:CPLayoutRelationEqual toItem:nil attribute:0 multiplier:1 constant:CGRectGetMinY(frame)],
+            width = [CPAutoresizingMaskLayoutConstraint constraintWithItem:self attribute:CPLayoutAttributeWidth relatedBy:CPLayoutRelationEqual toItem:nil attribute:0 multiplier:1 constant:CGRectGetWidth(frame)],
+            height = [CPAutoresizingMaskLayoutConstraint constraintWithItem:self attribute:CPLayoutAttributeHeight relatedBy:CPLayoutRelationEqual toItem:nil attribute:0 multiplier:1 constant:CGRectGetHeight(frame)];
+
+        var constraints = @[left, top, width, height];
+        [constraints makeObjectsPerformSelector:@selector(_setContainer:) withObject:self];
+        [_localEngine addConstraints:constraints];
+        _localEngineSetupDone = YES;
+        ENGINE_INFO('Local engine created for ' + [self _autolayoutId]);
+    }
+}
+
+- (void)_removeLocalEngineIfExists
+{
+    if (_localEngine !== NULL)
+    {
+        [self _removeSubtreeConstraintsFromEngine:_localEngine];
+        [CPLayoutAnchor _deleteCachedVariablesFromEngine:_localEngine];
+
+        _localEngine = NULL;
+    }
+}
+
+- (CPView)topLevelView
+{
+    var result = self,
+        superview;
+
+    while ((superview = [result superview]) !== nil)
+    {
+        result = superview;
+    }
+
+    return result;
+}
+
+- (CPLayoutConstraintEngine)_localEngineIfExists
+{
+    return [[self topLevelView] _localEngineIvar];
+}
+
+- (BOOL)_hasLocalEngine
+{
+    var result = (_localEngine !== nil);
+
+    if (result && _superview !== nil)
+        [CPException raise:CPInternalInconsistencyException format:@"The view %@ has a local engine but is not a top level view. This should never happen.", self];
+
+    return result;
+}
+
+- (CPLayoutConstraintEngine)_layoutEngineIfExists
+{
+    if (_window !== nil)
+        return [_window _layoutEngineIfExists];
+    else
+        return [self _localEngineIfExists];
+}
+/*
+- (void)_promoteLocalEngineToWindowEngine
+{
+    var windowEngine = [_window _layoutEngineIfExists];
+
+    if (windowEngine)
+    {
+        let constraints_without_local = [];
+        let local_engine_constraints = [_localEngine getSolverConstraints];
+
+        local_engine_constraints.forEach(cst => {
+            if (cst.localOnly == true)
+            {
+                delete cst.localOnly;
+            }
+            else
+            {
+                constraints_without_local.push(cst);
+            }
+        });
+
+        [windowEngine _addSolverConstraints:constraints_without_local];
+        ENGINE_INFO('Local engine promoted to window engine');
+        [_localEngine _discard];
+        // TODO: We may need to solve if there was a change in engine constraints.
+    }
+    else
+    {
+        [_window _setLayoutEngine:_localEngine];
+        [_localEngine _setDelegate:_window];
+    }
+}
+*/
+- (CPString)_autolayoutId
+{
+    if ([self className] == "_CPCibCustomView")
+        return ("(CPCibCustomView)" + ([self identifier] || ""));
+
+    return ([self identifier] || [self className]);
+}
+
+// Content Size Constraints
++ (CGSize)_defaultHuggingPriorities
+{
+    return CGSizeMake(CPLayoutPriorityDefaultLow, CPLayoutPriorityDefaultLow);
+}
+
++ (CGSize)_defaultCompressionPriorities
+{
+    return CGSizeMake(CPLayoutPriorityDefaultHigh, CPLayoutPriorityDefaultHigh);
+}
+
+- (CGSize)_contentHuggingPriorities
+{
+    if (_huggingPriorities == nil)
+        _huggingPriorities = [[self class] _defaultHuggingPriorities];
+
+    return _huggingPriorities;
+}
+
+- (CGSize)_contentCompressionResistancePriorities
+{
+    if (_compressionPriorities == nil)
+        _compressionPriorities = [[self class] _defaultCompressionPriorities];
+
+    return _compressionPriorities;
+}
+
+- (void)_setNeedsConstraintBasedLayout
+{
+    _needsConstraintBasedLayout = YES;
+}
+
+- (BOOL)_needsConstraintBasedLayout
+{
+    return _needsConstraintBasedLayout;
+}
+
+/*!
+    Returns the minimum size of the view that satisfies the constraints it holds.
+    @return The minimum size of the view that satisfies the constraints it holds.
+    @discussion Determines the best size of the view considering all constraints it holds and those of its subviews, together with a preference(*) for the view itself to be as small as possible.
+    (*) This preference's priority of CPLayoutPriorityFittingSizeCompression
+*/
+
+- (CGSize)fittingSize
+{
+    let constraints = [self _getSubtreeConstraints];
+
+    // Add the fitting compression constraints
+
+    let fittingWidthConstraint = [[self widthAnchor] constraintEqualToConstant:0];
+    [fittingWidthConstraint setPriority:CPLayoutPriorityFittingSizeCompression];
+    [constraints addObject:fittingWidthConstraint];
+
+    let fittingHeightConstraint = [[self heightAnchor] constraintEqualToConstant:0];
+    [fittingHeightConstraint setPriority:CPLayoutPriorityFittingSizeCompression];
+    [constraints addObject:fittingHeightConstraint];
+
+    let fittingEngine = [[CPLayoutConstraintEngine alloc] initWithDelegate:nil];
+    [fittingEngine addConstraints:constraints];
+
+    [fittingEngine updateVariables];
+
+    return CGSizeMake([[self widthAnchor] valueInEngine:fittingEngine], [[self heightAnchor] valueInEngine:fittingEngine]);
+}
+/*
+// AutoresizingConstraints, regular constraints active and inactive.
+- (CPArray)_constraintsExcludingContentSizeConstraints
+{
+    return [[self constraints] filteredArrayUsingBlock:function(aConstraint, idx, stop)
+           {
+                return (![aConstraint isKindOfClass:[CPContentSizeLayoutConstraint class]]);
+           }];
+}
+*/
+- (void)_getSubtreeConstraintsRecursively:(CPArray)result
+{
+    [self updateConstraints];
+    [result addObjectsFromArray:[self constraints]];
+
+    [[self subviews] enumerateObjectsUsingBlock:function(aView, idx, stop){
+        [aView _getSubtreeConstraintsRecursively:result];
+    }];
+}
+
+- (CPArray)_getSubtreeConstraints
+{
+    let result = [CPArray array];
+
+    [self _getSubtreeConstraintsRecursively:result];
+
+    return result;
+}
+
+- (BOOL)intrinsicContentSizeIsNoInstrinsicMetric
+{
+    var intrinsic = [self intrinsicContentSize];
+
+    return CGSizeEqualToSize(intrinsic, CGSizeMake(CPViewNoIntrinsicMetric, CPViewNoIntrinsicMetric));
+}
+
+/*!
+    Returns The natural size for the receiving view, considering only properties of the view itself.
+
+    @return A size indicating the natural size for the receiving view based on its intrinsic properties.
+
+    @discussion The default width and height values of this property are set to CPViewNoIntrinsicMetric. For a custom view, you can override this property and use it to communicate what size you would like your view to be based on its content. You might do this in cases where the layout system cannot determine the size of the view based solely on its current constraints. For example, a text field might override this method and return an intrinsic size based on the text it contains. The intrinsic size you supply must be independent of the content frame, because there’s no way to dynamically communicate a changed width to the layout system based on a changed height. If your custom view has no intrinsic size for a given dimension, you can set the corresponding dimension to the CPViewNoIntrinsicMetric.
+*/
+- (CGSize)intrinsicContentSize
+{
+    return CGSizeMake(CPViewNoIntrinsicMetric, CPViewNoIntrinsicMetric);
+}
+/*!
+The distance (in points) between the bottom of the view’s alignment rectangle and its baseline.
+
+- (float)baselineOffsetFromBottom
+
+@discussion The default value of this property is 0. For views that contain text or other content whose layout benefits from having a custom baseline, you can override this property and provide the correct distance between the bottom of the view’s alignment rectangle and that baseline.
+*/
+- (float)baselineOffsetFromBottom
+{
+    return 0.0;
+}
+
+/*!
+Returns the view’s alignment rectangle for a given frame.
+
+- (CGRect)alignmentRectForFrame:(CGRect)frame
+
+@param frame The frame whose corresponding alignment rectangle is desired.
+
+@returns The alignment rectangle for the specified frame.
+
+@discussion The constraint-based layout system uses alignment rectangles to align views, rather than their frame. This allows custom views to be aligned based on the location of their content while still having a frame that encompasses any ornamentation they need to draw around their content, such as shadows or reflections.
+
+    The default implementation returns the view’s frame modified by the insets specified by the view’s alignmentRectInsets method. Most custom views can override alignmentRectInsets to specify the location of their content within their frame. Custom views that require arbitrary transformations can override alignmentRectForFrame: and frameForAlignmentRect: to describe the location of their content. These two methods must always be inverses of each other.
+*/
+- (CGRect)alignmentRectForFrame:(CGRect)frame
+{
+    return CGRectInsetByInset(frame, [self alignmentRectInsets]);
+}
+
+/*!
+Returns the view’s frame for a given alignment rectangle.
+
+- (CGRect)frameForAlignmentRect:(CGRect)alignmentRect
+
+@param alignmentRect The alignment rectangle whose corresponding frame is desired.
+
+@returns The frame for the specified alignment rectangle
+
+@discussion The constraint-based layout system uses alignment rectangles to align views, rather than their frame. This allows custom views to be aligned based on the location of their content while still having a frame that encompasses any ornamentation they need to draw around their content, such as shadows or reflections.
+
+    The default implementation returns alignmentRect modified by the insets specified by the view’s alignmentRectInsets method. Most custom views can override alignmentRectInsets to specify the location of their content within their frame. Custom views that require arbitrary transformations can override alignmentRectForFrame: and frameForAlignmentRect: to describe the location of their content. These two methods must always be inverses of each other.
+*/
+- (CGRect)frameForAlignmentRect:(CGRect)alignmentRect
+{
+    var invertedInset = CGInsetMakeInvertedCopy([self alignmentRectInsets]);
+
+    return CGRectInsetByInset(alignmentRect, invertedInset);
+}
+
+/*!
+The insets (in points) from the view’s frame that define its content rectangle.
+
+- (CGInset)alignmentRectInsets
+
+@discussion The default value is an NSEdgeInsets structure with the value 0 for each component. Custom views that draw ornamentation around their content can override this property and return insets that align with the edges of the content, excluding the ornamentation. This allows the constraint-based layout system to align views based on their content, rather than just their frame.
+
+@note Custom views whose content location can’t be expressed by a simple set of insets should override alignmentRectForFrame: and frameForAlignmentRect: to describe their custom transform between alignment rectangle and frame.
+*/
+- (CGInset)alignmentRectInsets
+{
+    return CGInsetMakeZero();
+}
+
+- (void)_addOrRemoveContentSizeConstraint:(CPContentSizeLayoutConstraint)aConstraint
+{
+    let orientation = [aConstraint orientation];
+    let metric = GetInstrinsicMetricInOrientation([self intrinsicContentSize], orientation);
+
+    if (metric !== CPViewNoIntrinsicMetric)
+    {
+        [self addConstraint:aConstraint];
+    }
+    else
+    {
+        [self removeConstraint:aConstraint];
+    }
+}
+
+/*!
+Invalidates the view’s intrinsic content size.
+
+- (void)invalidateIntrinsicContentSize
+
+@discussion Call this when something changes in your custom view that invalidates its intrinsic content size. This allows the constraint-based layout system to take the new intrinsic content size into account in its next layout pass.
+*/
+- (void)invalidateIntrinsicContentSize
+{
+    // The windowView invalidates the full tree when the window is ordered in, so we don't need to invalidate before that.
+    if (!CPDOMAvailable || ![_window _hasBeenOrderedIn])
+    {
+        ENGINE_WARN([self _autolayoutId] + " invalidateIntrinsicContentSize EXIT");
+        return;
+    }
+
+    let intrinsicContentSize = [self intrinsicContentSize];
+
+    if (CGSizeEqualToSize(intrinsicContentSize, _storedIntrinsicContentSize)) {
+        ENGINE_WARN([self _autolayoutId] + " invalidateIntrinsicContentSize EXIT SAME SIZE");
+        return;
+    }
+
+    if (intrinsicContentSize.width !== _storedIntrinsicContentSize.width)
+    {
+        let wConstraint = [self _contentSizeConstraintsInOrientation:CPLayoutConstraintOrientationHorizontal];
+        [wConstraint setConstant:GetInstrinsicMetricInOrientation(intrinsicContentSize, CPLayoutConstraintOrientationHorizontal)];
+        [self _addOrRemoveContentSizeConstraint:wConstraint];
+    }
+
+    if (intrinsicContentSize.height !== _storedIntrinsicContentSize.height)
+    {
+        let hConstraint = [self _contentSizeConstraintsInOrientation:CPLayoutConstraintOrientationVertical];
+        [hConstraint setConstant:GetInstrinsicMetricInOrientation(intrinsicContentSize, CPLayoutConstraintOrientationVertical)];
+        [self _addOrRemoveContentSizeConstraint:hConstraint];
+    }
+
+    [self setNeedsUpdateConstraints:YES];
+    _storedIntrinsicContentSize = CGSizeMakeCopy(intrinsicContentSize);
+}
+
+- (void)_setContentSizeConstraints:(CPArray)constraints
+{
+    if ([self translatesAutoresizingMaskIntoConstraints])
+    {
+        [CPException raise:CPInternalInconsistencyException format:"Setting contentSize constraints while autoresizing is on"];
+    }
+
+    _contentSizeConstraints = constraints;
+}
+
+/*!
+Sets the priority with which a view resists being made larger than its intrinsic size.
+
+- (void)setContentHuggingPriority:(CPLayoutPriority)aPriority forOrientation:(CPLayoutConstraintOrientation)orientation
+
+@param aPriority The new priority.
+
+@param orientation The orientation for which the content hugging priority should be set.
+
+@discussion Custom views should set default values for both orientations on creation, based on their content, typically to CPLayoutPriorityDefaultLow or CPLayoutPriorityDefaultHigh. When creating user interfaces, the layout designer can modify these priorities for specific views when the overall layout design requires different tradeoffs than the natural priorities of the views being used in the interface.
+
+@note Subclasses should not override this method.
+*/
+- (void)setContentHuggingPriority:(CPLayoutPriority)aPriority forOrientation:(CPLayoutConstraintOrientation)anOrientation
+{
+//    if (![[self window] isAutolayoutEnabled])
+//      return;
+
+    let contentHuggingPriority = [self contentHuggingPriorityForOrientation:anOrientation];
+
+    if (contentHuggingPriority !== aPriority)
+    {
+        let constraint = [self _contentSizeConstraintsInOrientation:anOrientation];
+        [constraint setHuggingPriority:aPriority];
+        [self _addOrRemoveContentSizeConstraint:constraint];
+
+        [self setNeedsUpdateConstraints:YES];
+    }
+}
+
+/*!
+Returns the priority with which a view resists being made larger than its intrinsic size.
+
+- (CPLayoutPriority)contentHuggingPriorityForOrientation:(CPLayoutConstraintOrientation)orientation
+
+@param orientation The orientation of the dimension of the view that might be enlarged.
+
+@returns The priority with which the view should resist being enlarged from its intrinsic size in the specified orientation.
+
+@discussion The constraint-based layout system uses these priorities when determining the best layout for views that are encountering constraints that would require them to be smaller than their intrinsic size.
+
+@note Subclasses should not override this method. Instead, custom views should set default values for their content on creation, typically to CPLayoutPriorityDefaultLow or CPLayoutPriorityDefaultHigh.
+*/
+- (CPLayoutPriority)contentHuggingPriorityForOrientation:(CPLayoutConstraintOrientation)orientation
+{
+    var huggingPriorities = [self _contentHuggingPriorities];
+
+    return (orientation == CPLayoutConstraintOrientationHorizontal) ? huggingPriorities.width : huggingPriorities.height;
+}
+
+/*!
+Sets the priority with which a view resists being made smaller than its intrinsic size.
+
+- (void)setContentCompressionResistancePriority:(CPLayoutPriority)aPriority forOrientation:(CPLayoutConstraintOrientation)orientation
+
+@param aPriority The new priority.
+
+@param orientation The orientation for which the compression resistance priority should be set.
+
+@discussion Custom views should set default values for both orientations on creation, based on their content, typically to CPLayoutPriorityDefaultLow or CPLayoutPriorityDefaultHigh. When creating user interfaces, the layout designer can modify these priorities for specific views when the overall layout design requires different tradeoffs than the natural priorities of the views being used in the interface.
+
+@note Subclasses should not override this method.
+*/
+- (void)setContentCompressionResistancePriority:(CPLayoutPriority)aPriority forOrientation:(CPLayoutConstraintOrientation)anOrientation
+{
+//    if (![[self window] isAutolayoutEnabled])
+//      return;
+
+    let contentCompressionResistancePriority = [self contentCompressionResistancePriorityForOrientation:anOrientation];
+
+    if (contentCompressionResistancePriority !== aPriority)
+    {
+        let constraint = [self _contentSizeConstraintsInOrientation:anOrientation];
+        [constraint setCompressPriority:aPriority];
+        [self _addOrRemoveContentSizeConstraint:constraint];
+
+        [self setNeedsUpdateConstraints:YES];
+    }
+}
+
+/*!
+Returns the priority with which a view resists being made smaller than its intrinsic size.
+
+- (CPLayoutPriority)contentCompressionResistancePriorityForOrientation:(CPLayoutConstraintOrientation)orientation
+
+@param orientation The orientation of the dimension of the view that might be reduced.
+
+@returns The priority with which the view should resist being compressed from its intrinsic size in the specified orientation.
+
+@discussion The constraint-based layout system uses these priorities when determining the best layout for views that are encountering constraints that would require them to be smaller than their intrinsic size.
+
+@note Subclasses should not override this method. Instead, custom views should set default values for their content on creation, typically to CPLayoutPriorityDefaultLow or CPLayoutPriorityDefaultHigh.
+*/
+- (CPLayoutPriority)contentCompressionResistancePriorityForOrientation:(CPLayoutConstraintOrientation)orientation
+{
+    var compressionResistancePriorities = [self _contentCompressionResistancePriorities];
+
+    return (orientation == CPLayoutConstraintOrientationHorizontal) ? compressionResistancePriorities.width : compressionResistancePriorities.height;
+}
+
+/*!
+The constraints held by the view.
+
+- (CPArray)constraints
+
+@discussion This property contains an array of CPLayoutConstraint objects representing the constraints applied to the view. If the view does not have any constraints, this property contains an empty array.
+*/
+- (CPArray)constraints
+{
+    let constraints = [_constraintsArray filteredArrayUsingBlock:function(aConstraint, idx, stop) {
+        let flags = [aConstraint constraintFlags];
+        return ((flags & CPLayoutConstraintPendingRemove) === 0);
+    }];
+
+    if (_autoresizingConstraints !== NULL)
+    {
+        [constraints addObjectsFromArray:_autoresizingConstraints];
+    }
+
+    return constraints;
+}
+
+/*!
+Adds a constraint on the layout of the receiving view or its subviews.
+
+- (void)addConstraint:(CPLayoutConstraint)aConstraint
+
+@param aConstraint The constraint to be added to the view. The constraint may only reference the view itself or its subviews.
+
+@discussion The constraint must involve only views that are within scope of the receiving view. Specifically, any views involved must be either the receiving view itself, or a subview of the receiving view. Constraints that are added to a view are said to be held by that view. The coordinate system used when evaluating the constraint is the coordinate system of the view that holds the constraint.
+*/
+- (void)addConstraint:(CPLayoutConstraint)aConstraint
+{
+    [self willChangeValueForKey:"constraints"];
+    [self _addConstraint:aConstraint];
+    [self didChangeValueForKey:"constraints"];
+}
+
+- (BOOL)_addConstraint:(CPLayoutConstraint)aConstraint
+{
+    if ([aConstraint isActive])
+    {
+        return NO;
+    }
+
+    var constraintFlags = [aConstraint constraintFlags];
+
+    if ([_constraintsArray containsObjectIdenticalTo:aConstraint])
+    {
+        if (constraintFlags & CPLayoutConstraintPendingRemove)
+        {
+            [aConstraint setConstraintFlags:(constraintFlags &~(CPLayoutConstraintPendingRemove))];
+            [_constraintsArray removeObject:aConstraint];
+            return YES;
+        }
+
+        return NO;
+    }
+
+    [aConstraint _setContainer:self];
+    [aConstraint resolveConstant];
+
+    if (constraintFlags & CPLayoutConstraintFirstItemSubItem)
+    {
+        [[aConstraint firstItem] _setNeedsConstraintBasedLayout];
+    }
+
+    if (constraintFlags & CPLayoutConstraintSecondItemSubItem)
+    {
+        [[aConstraint secondItem] _setNeedsConstraintBasedLayout];
+    }
+
+    [aConstraint setConstraintFlags:(constraintFlags | CPLayoutConstraintPendingAdd)];
+    [_constraintsArray addObject:aConstraint];
+
+    [self _setNeedsConstraintBasedLayout];
+    [self setNeedsUpdateConstraints:YES];
+
+    return YES;
+}
+
+/*!
+Adds multiple constraints on the layout of the receiving view or its subviews.
+
+- (void)addConstraints:(CPArray)constraints
+
+@param An array of constraints to be added to the view. All constraints may only reference the view itself or its subviews.
+
+@discussion All constraints must involve only views that are within scope of the receiving view. Specifically, any views involved must be either the receiving view itself, or a subview of the receiving view. Constraints that are added to a view are said to be held by that view. The coordinate system used when evaluating each constraint is the coordinate system of the view that holds the constraint.
+*/
+- (void)addConstraints:(CPArray)constraints
+{
+    [self willChangeValueForKey:"constraints"];
+
+    [constraints enumerateObjectsUsingBlock:function(aConstraint, idx, stop)
+    {
+        [self _addConstraint:aConstraint];
+    }];
+
+    [self didChangeValueForKey:"constraints"];
+}
+
+/*!
+Removes the specified constraint from the view.
+
+- (void)removeConstraint:(CPLayoutConstraint)aConstraint
+
+@param aConstraint The constraint to remove. Removing a constraint not held by the view has no effect.
+*/
+- (void)removeConstraint:(CPLayoutConstraint)aConstraint
+{
+    [self removeConstraints:@[aConstraint]];
+}
+
+/*!
+Removes the specified constraints from the view.
+
+- (void)removeConstraints:(CPArray)constraints
+
+@param constraints The constraints to remove.
+*/
+- (void)removeConstraints:(CPArray)constraints
+{
+    var engine = [self _layoutEngine],
+        removeIndexes = [CPIndexSet indexSet];
+
+    [self willChangeValueForKey:"constraints"];
+
+    [_constraintsArray enumerateObjectsUsingBlock:function(aConstraint, idx, stop)
+    {
+        if ([constraints indexOfObjectIdenticalTo:aConstraint] !== CPNotFound)
+        {
+            if ([aConstraint isActive])
+            {
+                var constraintFlags = [aConstraint constraintFlags];
+                [aConstraint setConstraintFlags:(constraintFlags | CPLayoutConstraintPendingRemove)];
+                [self setNeedsUpdateConstraints:YES];
+            }
+            else
+            {
+                [removeIndexes addIndex:idx];
+            }
+        }
+    }];
+
+    [_constraintsArray removeObjectsAtIndexes:removeIndexes];
+
+    [self didChangeValueForKey:"constraints"];
+}
+
+/*!
+A Boolean value indicating whether the view’s autoresizing mask is translated into constraints for the constraint-based layout system.
+
+- (void)setTranslatesAutoresizingMaskIntoConstraints:(BOOL)shouldTranslate
+
+@discussion When this property is set to YES, the view’s superview looks at the view’s autoresizing mask, produces constraints that implement it, and adds those constraints to itself (the superview). If your view has flexible constraints that require dynamic adjustment, set this property to NO and apply the constraints yourself.
+*/
+- (void)setTranslatesAutoresizingMaskIntoConstraints:(BOOL)shouldTranslate
+{
+    if (shouldTranslate !== _translatesAutoresizingMaskIntoConstraints)
+    {
+        _translatesAutoresizingMaskIntoConstraints = shouldTranslate;
+        [self setNeedsUpdateConstraints:YES];
+    }
+}
+
+/*!
+Updates the constraints for the receiving view and its subviews.
+
+- (void)setNeedsUpdateConstraints:(BOOL)needsUpdate
+
+@param needsUpdate A Boolean value indicating whether the view’s constraints need to be updated.
+
+@discussion When a property of your view changes in a way that would impact constraints, set the value of this property to YES to indicate that the constraints need to be updated at some point in the future. The next time the layout process happens, the constraint-based layout system uses the value of this property to determine whether it needs to call updateConstraints on the view.
+*/
+- (void)setNeedsUpdateConstraints:(BOOL)needsUpdate
+{
+    if (needsUpdate !== _needsUpdateConstraints)
+    {
+        _needsUpdateConstraints = needsUpdate;
+
+        if (needsUpdate)
+        {
+            ENGINE_DEBUG([self _autolayoutId] + " setNeedsUpdateConstraints:YES", "lime");
+            [self _notifySuperviewThatSubviewNeedsUpdateConstraint];
+        }
+    }
+}
+
+/*
+    In this method with light up a path up to the window indicating what subviews needs to update its constraints.
+    When the window needs to layout, it will walk down the path and add the constraints to the kiwi solver in -updateConstraints
+    Currently we go up to the window but it should be possible to stop before and call setNeedsLayout on the appropriate root view.
+*/
+- (void)_notifySuperviewThatSubviewNeedsUpdateConstraint
+{
+    if (_superview !== nil)
+    {
+        [_superview _incrementSubviewsNeedsUpdateCounter];
+        [_superview _notifySubtreeNeedsUpdateConstraints];
+    }
+}
+
+- (void)_incrementSubviewsNeedsUpdateCounter
+{
+    let count = (_subtreeNeedsUpdateConstraint >> 1) + 1;
+    _subtreeNeedsUpdateConstraint = (1 << 0) | (count << 1);
+}
+
+- (void)_notifySubtreeNeedsUpdateConstraints
+{
+    [self _setSubtreeNeedsUpdateConstraint:YES];
+
+    if (_superview)
+    {
+        [_superview _notifySubtreeNeedsUpdateConstraints];
+    }
+}
+
+- (void)_setSubtreeNeedsUpdateConstraint:(BOOL)needsUpdate
+{
+    if (needsUpdate)
+    {
+        _subtreeNeedsUpdateConstraint |= (1 << 0);
+    }
+    else
+    {
+        _subtreeNeedsUpdateConstraint = 0;
+    }
+}
+
+- (BOOL)_subtreeNeedsUpdateConstraint
+{
+    return (_subtreeNeedsUpdateConstraint & (1 << 0)) !== 0;
+}
+
+/*!
+Updates the constraints for the receiving view and its subviews.
+
+- (void)updateConstraintsForSubtreeIfNeeded
+
+@discussion Whenever a new layout pass is triggered for a view, the system invokes this method to ensure that any constraints for the view and its subviews are updated with information from the current view hierarchy and its constraints. This method is called automatically by the system, but may be invoked manually if you need to examine the most up to date constraints.
+
+@note Subclasses should not override this method.
+*/
+- (BOOL)updateConstraintsForSubtreeIfNeeded
+{
+// Recursively update constraints from bottom to top.
+
+    var result = [self needsUpdateConstraints];
+
+    if ((_subtreeNeedsUpdateConstraint & (1 << 0)) !== 0 && ![[self class] refusesConstraintBasedLayout])
+    {
+        //let max_count = _subtreeNeedsUpdateConstraint >> 1;
+        //let update_count = 0;
+
+        [[self subviews] enumerateObjectsUsingBlock:function(aSubview, idx, stop)
+        {
+            //ENGINE_DEBUG([self _autolayoutId] + " updateConstraintsForSubtreeIfNeeded max_count=" + max_count + " [[self subviews] idx]=" + idx, "lime");
+
+            if ([aSubview updateConstraintsForSubtreeIfNeeded])
+            {
+                result = YES;
+                //update_count++;
+            }
+/*
+            if (update_count === max_count)
+            {
+                //stop(YES);
+            }
+*/
+        }];
+
+        [self _setSubtreeNeedsUpdateConstraint:NO];
+    }
+
+    result |= [self _updateConstraintsIfNeeded];
+
+    return result;
+}
+
+- (BOOL)_updateConstraintsIfNeeded
+{
+    if (_needsUpdateConstraints)
+    {
+        [self updateConstraints];
+        _needsUpdateConstraints = NO;
+        return YES;
+    }
+
+    return NO;
+}
+
+/*!
+Update constraints for the view.
+
+- (void)updateConstraints
+
+@discussion Custom views that set up constraints themselves should do so by overriding this method. When your custom view notes that a change has been made to the view that invalidates one of its constraints, it should immediately remove that constraint, and update the needsUpdateConstraints property to note that constraints need to be updated. Before layout is performed, your implementation of updateConstraints will be invoked, allowing you to verify that all necessary constraints for your content are in place at a time when your custom view’s properties are not changing.
+
+@note You may not invalidate any constraints as part of your constraint update phase. You also may not invoke a layout or drawing phase as part of constraint updating.
+
+@note You must call [super updateConstraints] at the end of your implementation.
+*/
+- (BOOL)updateConstraints
+{
+    var changed = NO,
+        addIndexes = [CPIndexSet indexSet],
+        removeIndexes = [CPIndexSet indexSet],
+        updateConstantIndexes = [CPIndexSet indexSet],
+        updatePriorityIndexes = [CPIndexSet indexSet];
+
+    [self _updateAutoresizingConstraints];
+
+    [_constraintsArray enumerateObjectsUsingBlock:function(aConstraint, idx, stop) {
+        let flags = [aConstraint constraintFlags];
+
+        if ((flags & CPLayoutConstraintPendingAdd) !== 0)
+        {
+            [addIndexes addIndex:idx];
+            return;
+        }
+        else if ((flags & CPLayoutConstraintPendingRemove) !== 0)
+        {
+            [removeIndexes addIndex:idx];
+            return;
+        }
+
+        if ((flags & CPLayoutConstraintPendingUpdateConstant) !== 0)
+        {
+            [updateConstantIndexes addIndex:idx];
+        }
+
+        if ((flags & CPLayoutConstraintPendingUpdatePriority) !== 0)
+        {
+            [updatePriorityIndexes addIndex:idx];
+        }
+    }];
+
+    var engine = [self _layoutEngine];
+
+    if ([removeIndexes count])
+    {
+        [engine removeConstraints:[_constraintsArray objectsAtIndexes:removeIndexes]];
+        changed = YES;
+    }
+
+    if ([addIndexes count])
+    {
+        [engine addConstraints:[_constraintsArray objectsAtIndexes:addIndexes]];
+        changed = YES;
+    }
+
+    if ([updateConstantIndexes count])
+    {
+        [[_constraintsArray objectsAtIndexes:updateConstantIndexes] enumerateObjectsUsingBlock:function(aConstraint, idx, stop) {
+            [aConstraint _updateConstantInEngine:engine];
+        }];
+        changed = YES;
+    }
+
+    if ([updatePriorityIndexes count])
+    {
+        [[_constraintsArray objectsAtIndexes:updatePriorityIndexes] enumerateObjectsUsingBlock:function(aConstraint, idx, stop) {
+            [aConstraint _updatePriorityInEngine:engine];
+        }];
+        changed = YES;
+    }
+
+    // reset the flags
+    [_constraintsArray enumerateObjectsUsingBlock:function(aConstraint, idx, stop) {
+        [aConstraint removePendingFlags];
+    }];
+
+    [_constraintsArray removeObjectsAtIndexes:removeIndexes];
+
+    return changed;
+}
+
+- (void)_constraintBasedLayoutSubtreeInit
+{
+    [self invalidateIntrinsicContentSize];
+
+    [[self subviews] enumerateObjectsUsingBlock:function(aView, idx, stop) {
+          _viewClassFlags |= (_viewClassFlags << 4);
+          [aView _constraintBasedLayoutSubtreeInit];
+    }];
+}
+
+- (void)_removeSubtreeConstraintsFromEngine:(CPLayoutConstraintEngine)anEngine
+{
+    [anEngine removeConstraints:[self constraints]];
+
+    [[self subviews] enumerateObjectsUsingBlock:function(aView, idx, stop) {
+          [aView _removeSubtreeConstraintsFromEngine:anEngine];
+    }];
+}
+
+- (BOOL)_updateAutoresizingConstraints
+{
+    if (_translatesAutoresizingMaskIntoConstraints === YES && _autoresizingConstraints === NULL)
+    {
+        _autoresizingConstraints = [self _constraintsEquivalentToAutoresizingMask];
+        [[self _layoutEngine] addConstraints:_autoresizingConstraints];
+        [self _setNeedsConstraintBasedLayout];
+
+        return YES;
+    }
+    else if (_translatesAutoresizingMaskIntoConstraints === NO && _autoresizingConstraints !== NULL)
+    {
+        [[self _layoutEngine] removeConstraints:_autoresizingConstraints];
+        _autoresizingConstraints = NULL;
+
+        return YES;
+    }
+
+    return NO;
+}
+
+- (CPContentSizeLayoutConstraint)_contentSizeConstraintsInOrientation:(CPLayoutConstraintOrientation)anOrientation
+{
+    let idx = (anOrientation == CPLayoutConstraintOrientationHorizontal) ? 0 : 1;
+    let constraint = _contentSizeConstraints[idx];
+
+    if (constraint === NULL)
+    {
+        let constant = GetInstrinsicMetricInOrientation([self intrinsicContentSize], anOrientation);
+        let huggingPriority = [self contentHuggingPriorityForOrientation:anOrientation];
+        let compressionResistancePriority = [self contentCompressionResistancePriorityForOrientation:anOrientation];
+
+        constraint = [[CPContentSizeLayoutConstraint alloc] initWithLayoutItem:self value:constant huggingPriority:huggingPriority compressionResistancePriority:compressionResistancePriority orientation:anOrientation];
+        _contentSizeConstraints[idx] = constraint;
+    }
+
+    return constraint;
+}
+
+- (CPArray)_constraintsEquivalentToAutoresizingMask
+{
+    var superitem = [self _superitem],
+        bounds = [superitem bounds],
+        frame = [self frame],
+        mask = [self autoresizingMask];
+
+    return [CPAutoresizingMaskLayoutConstraint constraintsWithAutoresizingMask:mask subitem:self frame:frame superitem:superitem bounds:bounds];
+}
+
+/*!
+    @warning Not Implemented
+*/
+- (BOOL)hasAmbiguousLayout
+{
+    return NO;
+}
+
+/*!
+Updates the layout of the receiving view and its subviews based on the current views and constraints.
+
+- (void)layoutSubtreeIfNeeded
+
+@discussion Before displaying a view that uses constraints-based layout the system invokes this method to ensure that the layout of the view and its subviews is up to date. This method updates the layout if needed, first invoking updateConstraintsForSubtreeIfNeeded to ensure that all constraints are up to date. This method is called automatically by the system, but may be invoked manually if you need to examine the most up to date layout.
+
+@note Subclasses should not override this method.
+*/
+
+- (void)layoutSubtreeIfNeeded
+{
+    if (_layoutLock || (_subtreeNeedsUpdateConstraint & (1 << 0)) === 0)
+    {
+        return;
+    }
+    ENGINE_DEBUG([self _autolayoutId] + " layoutSubtreeIfNeeded START", "lime");
+    _layoutLock = YES;
+
+    [_CPDisplayServer lock];
+    let didUpdateSomeConstraintsInSubtree = [self updateConstraintsForSubtreeIfNeeded];
+    [_CPDisplayServer unlock];
+
+    if (didUpdateSomeConstraintsInSubtree)
+    {
+        [[self _layoutEngine] updateVariables];
+    }
+
+    [self _setSubtreeNeedsUpdateConstraint:NO];
+    _layoutLock = NO;
+    ENGINE_DEBUG([self _autolayoutId] + " layoutSubtreeIfNeeded END", "lime");
+}
+
+- (void)layoutSubtreeAtWindowLevelIfNeeded
+{
+    [[self window] layoutIfNeeded];
+}
+
+/*
+- (BOOL)_updateConstraintsAtWindowLevelIfNeeded
+{
+    if (_window)
+        return [_window updateConstraintsIfNeeded];
+    else
+        return [self updateConstraintsForSubtreeIfNeeded];
+}
+*/
+- (Function)layoutAnchorDelegateBlock
+{
+#if DEBUG
+    let layoutEngine = [self _layoutEngine];
+#endif
+    if (_layoutAnchorDelegateBlock == NULL)
+    {
+        _layoutAnchorDelegateBlock = function(anchor) {
+            ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anchor name] + ' to ' + [anchor valueInEngine:layoutEngine], 'red');
+            ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 4) & 0x0F), 'blue');
+            _geometryDirtyMask |= [anchor _anchorType];
+            [self _updateGeometryIfNeeded];
+            [self setNeedsLayout];
+        };
+    }
+
+    return _layoutAnchorDelegateBlock;
+}
+
+- (void)engine:(CPLayoutConstraintEngine)anEngine didChangeAnchor:(CPLayoutAnchor)anAnchor
+{
+    _geometryDirtyMask |= [anAnchor _anchorType];
+    [_superview setNeedsLayout];
+}
+
+- (void)_updateGeometryDirtyMask:(int)aMask
+{
+    _geometryDirtyMask |= aMask;
+}
+
+- (void)_updateGeometryIfNeeded
+{
+    if (_geometryDirtyMask !== 0)
+    {
+        [self _updateGeometry];
+        _geometryDirtyMask = 0;
+    }
+}
+
+// Variable uniqueness is done in the layout engine.
+- (Variable)_variableMinX
+{
+    return [[self leftAnchor] variableInEngine:[self _layoutEngine]];
+}
+
+- (Variable)_variableMinY
+{
+    return [[self topAnchor] variableInEngine:[self _layoutEngine]];
+}
+
+- (Variable)_variableWidth
+{
+    return [[self widthAnchor] variableInEngine:[self _layoutEngine]];
+}
+
+- (Variable)_variableHeight
+{
+    return [[self heightAnchor] variableInEngine:[self _layoutEngine]];
+}
+
+- (void)_updateGeometry
+{
+    ENGINE_DEBUG([self _autolayoutId] + " _updateGeometry", "lime");
+    _engineIsUpdatingGeometry = YES;
+    let engine = [self _layoutEngine];
+
+    if (_geometryDirtyMask & 2) // CPLayoutAnchorTypeAxis
+    {
+        [self setFrameOrigin:CGPointMake([engine valueOfVariable:[self _variableMinX]], [engine valueOfVariable:[self _variableMinY]])];
+    }
+
+    if (_geometryDirtyMask & 4) // CPLayoutAnchorTypeDimension
+    {
+        [self setFrameSize:CGSizeMake([engine valueOfVariable:[self _variableWidth]], [engine valueOfVariable:[self _variableHeight]])];
+    }
+
+    _engineIsUpdatingGeometry = NO;
+}
+/*
+- (void)_updateSubtreeGeometryIfNeeded
+{
+    [_subviews enumerateObjectsUsingBlock:function(view, idx, stop)
+    {
+        [view _updateSubtreeGeometryIfNeeded];
+    }];
+
+    [self _updateGeometryIfNeeded];
+}
+*/
+// CPLayoutAnchor Support
+- (id)leftAnchor
+{
+    if (!_leftAnchor)
+    {
+        _leftAnchor = [CPLayoutXAxisAnchor anchorWithItem:self attribute:CPLayoutAttributeLeft];
+#if (DEBUG)
+        [_leftAnchor _setName:@"heading"];
+#endif
+    }
+
+    return _leftAnchor;
+}
+
+- (id)leadingAnchor
+{
+    return [self leftAnchor];
+}
+
+- (id)rightAnchor
+{
+    if (!_rightAnchor)
+    {
+        _rightAnchor = [CPCompositeLayoutXAxisAnchor anchorWithItem:self attribute:CPLayoutAttributeRight];
+#if (DEBUG)
+        [_rightAnchor _setName:@"trailing"];
+#endif
+    }
+
+    return _rightAnchor;
+}
+
+- (id)trailingAnchor
+{
+    return [self rightAnchor];
+}
+
+- (id)topAnchor
+{
+    if (!_topAnchor)
+    {
+        _topAnchor = [CPLayoutYAxisAnchor anchorWithItem:self attribute:CPLayoutAttributeTop];
+#if (DEBUG)
+        [_topAnchor _setName:@"top"];
+#endif
+    }
+
+    return _topAnchor;
+}
+
+- (id)bottomAnchor
+{
+    if (!_bottomAnchor)
+    {
+        _bottomAnchor = [CPCompositeLayoutYAxisAnchor anchorWithItem:self attribute:CPLayoutAttributeBottom];
+#if (DEBUG)
+        [_bottomAnchor _setName:@"bottom"];
+#endif
+    }
+
+    return _bottomAnchor;
+}
+
+- (id)firstBaselineAnchor
+{
+    if (!_firstBaselineAnchor)
+    {
+        _firstBaselineAnchor = [CPCompositeLayoutYAxisAnchor anchorWithItem:self attribute:CPLayoutAttributeFirstBaseline];
+#if (DEBUG)
+        [_firstBaselineAnchor _setName:@"firstBaseline"];
+#endif
+    }
+
+    return _firstBaselineAnchor;
+}
+
+- (id)lastBaselineAnchor
+{
+    if (!_lastBaselineAnchor)
+    {
+        _lastBaselineAnchor = [CPCompositeLayoutYAxisAnchor anchorWithItem:self attribute:CPLayoutAttributeLastBaseline];
+#if (DEBUG)
+        [_lastBaselineAnchor _setName:@"baseline"];
+#endif
+    }
+
+    return _lastBaselineAnchor;
+}
+
+- (id)baselineAnchor
+{
+    return [self lastBaselineAnchor];
+}
+
+- (id)widthAnchor
+{
+    if (!_widthAnchor)
+    {
+        _widthAnchor = [CPLayoutDimension anchorWithItem:self attribute:CPLayoutAttributeWidth];
+#if (DEBUG)
+        [_widthAnchor _setName:@"width"];
+#endif
+    }
+
+    return _widthAnchor;
+}
+
+- (id)heightAnchor
+{
+    if (!_heightAnchor)
+    {
+        _heightAnchor = [CPLayoutDimension anchorWithItem:self attribute:CPLayoutAttributeHeight];
+#if (DEBUG)
+        [_heightAnchor _setName:@"height"];
+#endif
+    }
+
+    return _heightAnchor;
+}
+
+- (id)centerXAnchor
+{
+    if (!_centerXAnchor)
+    {
+        _centerXAnchor = [CPCompositeLayoutXAxisAnchor anchorWithItem:self attribute:CPLayoutAttributeCenterX];
+#if (DEBUG)
+        [_centerXAnchor _setName:@"centerX"];
+#endif
+    }
+
+    return _centerXAnchor;
+}
+
+- (id)centerYAnchor
+{
+    if (!_centerYAnchor)
+    {
+        _centerYAnchor = [CPCompositeLayoutYAxisAnchor anchorWithItem:self attribute:CPLayoutAttributeCenterY];
+#if (DEBUG)
+        [_centerYAnchor _setName:@"centerY"];
+#endif
+    }
+
+    return _centerYAnchor;
+}
+
+@end
+
+@implementation CPLayoutConstraint (CPView)
+
+- (void)_replaceCustomViewsIfNeeded
+{
+    [_firstAnchor _replaceCustomViewsIfNeeded];
+    [_secondAnchor _replaceCustomViewsIfNeeded];
+
+    if ([_container isKindOfClass:[_CPCibCustomView class]])
+        _container = [_container replacementView];
+}
+
+@end
+
+@implementation CPView (CPLayoutItemProtocol)
+
+- (void)engine:(CPLayoutConstraintEngine)anEngine constraintDidChangeInContainer:(id)aContainer
+{
+//    var superitem = [aContainer _superitem],
+//        view = superitem || self;
+
+//    [view _informContainerThatSubviewsNeedSolvingInEngine];
+}
+
+- (CPLayoutAnchor)layoutAnchorForAttribute:(CPLayoutAttribute)anAttribute
+{
+    return _CPLayoutItemAnchorForAttribute(self, anAttribute);
+}
+
+- (id)_ancestorSharedWithItem:(id)anItem
+{
+    return _CPLayoutItemSharedAncestor(self, anItem);
+}
+
+- (id)_superitem
+{
+    return [self superview];
+}
+
+@end
+
+@implementation CPView (AutolayoutDebug)
+
+- (CPString)_constraintsDebugDescription
+{
+    let result = [[self constraints] arrayByApplyingBlock:function(cst, idx) {
+        return [cst _debugDescription];
+    }];
+
+    if ([result count] === 0)
+    {
+        return "[NO CONSTRAINTS]";
+    }
+
+    return [result componentsJoinedByString:"\n"];
+}
+
+@end
+
+@implementation CPArray (CPView)
+
+- (CPArray)filteredArrayUsingBlock:(Function)aFunction
+{
+    var result = @[];
+
+    [self enumerateObjectsUsingBlock:function(obj, idx, stop)
+    {
+        if (aFunction(obj, idx) == YES)
+        {
+            [result addObject:obj];
+        }
+    }];
+
+    return result;
 }
 
 @end
@@ -4948,3 +6536,132 @@ var _CPViewGetTransform = function(/*CPView*/ fromView, /*CPView */ toView)
 }
 
 @end
+
+var _FrameDidExplicitChangeInConstraintBasedLayout = function(view, autoResizingConstraints, updateOrigin, updateSize)
+{
+    var mask = (updateOrigin * 2) | (updateSize * 4);
+    [view _updateGeometryDirtyMask:mask];
+
+    if (autoResizingConstraints !== NULL)
+    {
+        // this will regenerate the autoresizing constraints with the new frame in -updateConstraints
+        [view _setAutoresizingConstraints:NULL];
+    }
+
+    [view setNeedsUpdateConstraints:YES];
+};
+
+function _CPLayoutItemAnchorForAttribute(anItem, anAttribute)
+{
+    switch (anAttribute)
+    {
+        case CPLayoutAttributeLeading       :
+        case CPLayoutAttributeLeft          : return [anItem leadingAnchor];
+        break;
+        case CPLayoutAttributeTrailing      :
+        case CPLayoutAttributeRight         : return [anItem trailingAnchor];
+        break;
+        case CPLayoutAttributeTop           : return [anItem topAnchor];
+        break;
+        case CPLayoutAttributeBottom        : return [anItem bottomAnchor];
+        break;
+        case CPLayoutAttributeLastBaseline  : return [anItem lastBaselineAnchor];
+        break;
+        case CPLayoutAttributeBaseline      :
+        case CPLayoutAttributeFirstBaseline : return [anItem firstBaselineAnchor];
+        break;
+        case CPLayoutAttributeWidth         : return [anItem widthAnchor];
+        break;
+        case CPLayoutAttributeHeight        : return [anItem heightAnchor];
+        break;
+        case CPLayoutAttributeCenterX       : return [anItem centerXAnchor];
+        break;
+        case CPLayoutAttributeCenterY       : return [anItem centerYAnchor];
+        break;
+        default                             : [CPException raise:CPInvalidArgumentException format:@"Unknown attribute %@", anAttribute];
+        break;
+    }
+}
+
+function _CPLayoutItemSharedAncestor(anItem, otherItem)
+{
+    if (anItem == otherItem)                  // Are they the same view?
+        return anItem;
+
+    if (_CPLayoutItemIsDescendantOf(anItem, otherItem))    // Is self a descendant of view?
+        return otherItem;
+
+    if (_CPLayoutItemIsDescendantOf(otherItem, anItem))    // Is view a descendant of self?
+        return anItem;
+
+    // If neither are descendants of each other and either does not have a
+    // superview then they cannot have a common ancestor
+
+    if (![anItem _superitem] || ![otherItem _superitem])
+        return nil;
+
+    // Find the common ancestor of superviews
+    return _CPLayoutItemSharedAncestor([anItem _superitem], [otherItem _superitem]);
+};
+
+function _CPLayoutItemIsDescendantOf(anItem, otherItem)
+{
+    var item = anItem;
+
+    do
+    {
+        if (item == otherItem)
+            return YES;
+    } while(item = [item _superitem])
+
+    return NO;
+};
+
+let SetContentSizePriorityInOrientation = function(priorities, value, orientation)
+{
+    switch (orientation)
+    {
+        case CPLayoutConstraintOrientationHorizontal : priorities.width = value;
+        break;
+        case CPLayoutConstraintOrientationVertical : priorities.height = value;
+        break;
+    }
+};
+
+let GetInstrinsicMetricInOrientation = function (intrinsicContentSize, orientation) {
+    switch (orientation)
+    {
+        case CPLayoutConstraintOrientationHorizontal : return intrinsicContentSize.width;
+        break;
+        case CPLayoutConstraintOrientationVertical : return intrinsicContentSize.height;
+        break;
+    }
+}
+
+let SetIntrinsicContentSizeInOrientation = function(intrinsicContentSize, value, orientation) {
+    switch (orientation)
+    {
+        case CPLayoutConstraintOrientationHorizontal : intrinsicContentSize.width = value;
+        break;
+        case CPLayoutConstraintOrientationVertical : intrinsicContentSize.height = value;
+        break;
+    }
+};
+
+var _CPLayoutConstraintNeedArchivingBlock = function(cst, idx)
+{
+    return [cst shouldBeArchived];
+};
+
+function _CPViewFlagsToString(flags)
+{
+    if (flags === 0) return "none";
+
+    let result = "";
+    if (flags & CPViewHasCustomDrawRect) result += "drawRect ";
+    if (flags & CPViewHasCustomLayoutSubviews) result += "layoutSubviews ";
+    if (flags & CPViewHasCustomViewWillLayout) result += "viewWillLayout ";
+    if (flags & CPViewRefusesConstraintBasedLayout) result += "forced autosize ";
+
+    return result;
+};

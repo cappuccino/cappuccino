@@ -83,6 +83,9 @@
         var titleMargin = [self currentValueForThemeAttribute:@"title-margin"];
 
         _titleField = [[CPTextField alloc] initWithFrame:CGRectMakeZero()];
+// MARK: -
+// MARK: ConstraintBasedLayout
+        [_titleField setIdentifier:@"titleField"];
 
         [_titleField setHitTests:NO];
         [_titleField setStringValue:@"Untitled"];
