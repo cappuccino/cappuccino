@@ -322,17 +322,15 @@
     {
         // If the delegate is a view, we use a faster and reusable function with -layoutAnchorDelegateBlock
         // 10% speed gain
-        if ([anchorDelegate isKindOfClass:[CPView class]])
+        if ([anchorDelegate isKindOfClass:[CPView class]] && ![anchorDelegate implementsSelector:@selector(valueOfAnchor:didChangeInEngine:)])
         {
             let layoutAnchorDelegateBlock = [anchorDelegate layoutAnchorDelegateBlock];
-            variable.subscribe(function() {
-                layoutAnchorDelegateBlock(anAnchor)
-            });
+            variable.subscribe(function() { layoutAnchorDelegateBlock(anAnchor); });
         }
         else
         {
             variable.subscribe(function() {
-                [anchorDelegate engine:self didChangeAnchor:anAnchor];
+                [anchorDelegate valueOfAnchor:anAnchor didChangeInEngine:self];
             });
         }
     }

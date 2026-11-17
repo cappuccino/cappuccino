@@ -6074,22 +6074,16 @@ Updates the layout of the receiving view and its subviews based on the current v
 #endif
     if (_layoutAnchorDelegateBlock == NULL)
     {
-        _layoutAnchorDelegateBlock = function(anchor) {
-            ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anchor name] + ' to ' + [anchor valueInEngine:layoutEngine], 'red');
+        _layoutAnchorDelegateBlock = function(anAnchor) {
+            ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anAnchor name] + ' to ' + [anAnchor valueInEngine:layoutEngine], 'red');
             ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 4) & 0x0F), 'blue');
-            _geometryDirtyMask |= [anchor _anchorType];
+            _geometryDirtyMask |= [anAnchor _anchorType];
             [self _updateGeometryIfNeeded];
             [self setNeedsLayout];
         };
     }
 
     return _layoutAnchorDelegateBlock;
-}
-
-- (void)engine:(CPLayoutConstraintEngine)anEngine didChangeAnchor:(CPLayoutAnchor)anAnchor
-{
-    _geometryDirtyMask |= [anAnchor _anchorType];
-    [_superview setNeedsLayout];
 }
 
 - (void)_updateGeometryDirtyMask:(int)aMask
@@ -6319,14 +6313,24 @@ Updates the layout of the receiving view and its subviews based on the current v
 
 @implementation CPView (CPLayoutItemProtocol)
 
+- (void)valueOfAnchor:(CPLayoutAnchor)anAnchor didChangeInEngine:(CPLayoutConstraintEngine)anEngine
+{
+    ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anAnchor name] + ' to ' + [anAnchor valueInEngine:anEngine], 'red');
+    ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 4) & 0x0F), 'blue');
+
+    _geometryDirtyMask |= [anAnchor _anchorType];
+    [self _updateGeometryIfNeeded];
+    [self setNeedsLayout];
+}
+/*
 - (void)engine:(CPLayoutConstraintEngine)anEngine constraintDidChangeInContainer:(id)aContainer
 {
-//    var superitem = [aContainer _superitem],
-//        view = superitem || self;
+    var superitem = [aContainer _superitem],
+        view = superitem || self;
 
-//    [view _informContainerThatSubviewsNeedSolvingInEngine];
+    [view _informContainerThatSubviewsNeedSolvingInEngine];
 }
-
+*/
 - (CPLayoutAnchor)layoutAnchorForAttribute:(CPLayoutAttribute)anAttribute
 {
     return _CPLayoutItemAnchorForAttribute(self, anAttribute);
