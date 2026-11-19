@@ -6121,6 +6121,17 @@ Updates the layout of the receiving view and its subviews based on the current v
     return [[self heightAnchor] variableInEngine:[self _layoutEngine]];
 }
 
+- (CGRect)engine_frame
+{
+    const engine = [self _layoutEngine];
+    const x = [engine valueOfVariable:[self _variableMinX]];
+    const y = [engine valueOfVariable:[self _variableMinY]];
+    const w = [engine valueOfVariable:[self _variableWidth]];
+    const h = [engine valueOfVariable:[self _variableHeight]];
+
+    return CGRectMake(x, y, w, h);
+}
+
 - (void)_updateGeometry
 {
     ENGINE_DEBUG([self _autolayoutId] + " _updateGeometry", "lime");
