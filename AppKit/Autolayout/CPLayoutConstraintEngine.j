@@ -86,11 +86,10 @@
     _simplexSolver.updateVariables();
 }
 
-/*
 - (void)optimize {
     _simplexSolver.optimize();
 }
-*/
+
 /*
 - (BOOL)hasConstraintInSolver:(CPLayoutConstraint)aConstraint
 {
