@@ -24,6 +24,7 @@
 @import <Foundation/CPRunLoop.j>
 @import <Foundation/CPBundle.j>
 @import <Foundation/CPIndexSet.j>
+@import <Foundation/CPMapTable.j>
 
 @import "CPLayoutConstraint.j"
 @import "kiwi.js"
@@ -132,16 +133,16 @@
 
 - (BOOL)addConstraints:(CPArray)constraints
 {
-    let solver_constraints = [];
+    let solver_constraints = [CPMutableArray array];
 #if (DEBUG)
     let owners = new Set();
 #endif
-    let map = new Map();
+    let constraintToSolverConstraintsTable = [[CPMapTable alloc] init];
 
     [constraints enumerateObjectsUsingBlock:function(aConstraint, idx) {
-        var csts = [aConstraint _solverConstraintsInEngine:self];
-        map.set(aConstraint, csts);
-        solver_constraints = [...solver_constraints, ...csts];
+        var s_constraints = [aConstraint _solverConstraintsInEngine:self];
+        [constraintToSolverConstraintsTable setObject:s_constraints forKey:aConstraint];
+        [solver_constraints addObjectsFromArray:s_constraints];
 #if (DEBUG)
         let container = [[aConstraint container] _autolayoutId];
         owners.add(container);
@@ -150,9 +151,12 @@
 
     let error = [self _addSolverConstraints:solver_constraints];
 
-    map.forEach((solver_constraints, aConstraint) => {
-        [aConstraint _cacheSolverConstraints:solver_constraints forEngine:self];
-    });
+    let enumerator = [constraintToSolverConstraintsTable keyEnumerator];
+    let layoutConstraint = nil;
+    while (layoutConstraint = [enumerator nextObject]) {
+        let solverConstraints = [constraintToSolverConstraintsTable objectForKey:layoutConstraint];
+        [layoutConstraint _cacheSolverConstraints:solverConstraints forEngine:self];
+    }
 
     if (error === NULL)
     {
