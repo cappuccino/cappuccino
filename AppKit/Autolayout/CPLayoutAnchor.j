@@ -484,6 +484,21 @@ const VALID_ANCHOR_ATTRIBUTES_AS_ENGINE_VARIABLE = new Uint8Array([CPLayoutAttri
     return [self constraintEqualToAnchor:otherAnchor multiplier:1 constant:constant];
 }
 
+- (CPLayoutConstraint)constraintLessThanOrEqualToAnchor:(CPLayoutAnchor)otherAnchor multiplier:(double)multiplier
+{
+    return [self _constraintwithRelation:CPLayoutRelationLessThanOrEqual toAnchor:otherAnchor multiplier:multiplier constant:0];
+}
+
+- (CPLayoutConstraint)constraintGreaterThanOrEqualToAnchor:(CPLayoutAnchor)otherAnchor multiplier:(double)multiplier
+{
+    return [self _constraintwithRelation:CPLayoutRelationGreaterThanOrEqual toAnchor:otherAnchor multiplier:multiplier constant:0];
+}
+
+- (CPLayoutConstraint)constraintEqualToAnchor:(CPLayoutAnchor)otherAnchor multiplier:(double)multiplier
+{
+    return [self _constraintwithRelation:CPLayoutRelationEqual toAnchor:otherAnchor multiplier:multiplier constant:0];
+}
+
 - (CPLayoutConstraint)constraintLessThanOrEqualToAnchor:(CPLayoutAnchor)otherAnchor multiplier:(double)multiplier constant:(double)constant
 {
     return [self _constraintwithRelation:CPLayoutRelationLessThanOrEqual toAnchor:otherAnchor multiplier:multiplier constant:constant];
