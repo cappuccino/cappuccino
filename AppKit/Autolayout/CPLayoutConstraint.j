@@ -594,7 +594,22 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
 
 - (void)removePendingFlags
 {
-    _constraintFlags &= ~(CPLayoutConstraintPendingAdd | CPLayoutConstraintPendingRemove | CPLayoutConstraintPendingUpdateConstant | CPLayoutConstraintPendingUpdatePriority);
+    _constraintFlags &= ~(0x780);
+}
+
+- (void)setPendingFlags:(CPInteger)flags
+{
+    _constraintFlags = (_constraintFlags &~(0x780)) | flags;
+}
+
+- (void)addFlag:(CPInteger)aFlag
+{
+    _constraintFlags |= aFlag;
+}
+
+- (void)removeFlag:(CPInteger)aFlag
+{
+    _constraintFlags &= ~(aFlag);
 }
 
 @end

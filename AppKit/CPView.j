@@ -143,13 +143,17 @@ var DOMElementPrototype         = nil,
     BackgroundTransparentColor          = 4,
     BackgroundCSSStyling                = 5;
 
-var CPViewFlags                     = { },
-    CPViewHasCustomDrawRect         = 1 << 0,
-    CPViewHasCustomLayoutSubviews   = 1 << 1,
-    CPViewHasCustomViewWillLayout   = 1 << 2,
-    CPViewRefusesConstraintBasedLayout = 1 << 3;
-// bits at indexes 4 to 7 included are reserved for Contraint Based Layout
-// They tell if the subtree contains one or more view with this flag on
+var CPViewFlags                          = { },
+    CPViewHasCustomDrawRect              = 1 << 0,
+    CPViewHasCustomLayoutSubviews        = 1 << 1,
+    CPViewHasCustomViewWillLayout        = 1 << 2,
+// bits at indexes 3 to 6 included are reserved for Contraint Based Layout
+// They tell if the subtree contains views this flag on
+//  CPViewSubtreeHasCustomDrawRect       = 1 << 3,
+//  CPViewSubtreeHasCustomLayoutSubviews = 1 << 4,
+//  CPViewSubtreeHasCustomViewWillLayout = 1 << 5,
+    CPViewRefusesConstraintBasedLayout   = 1 << 6;
+    CPViewHasDeclaredConstraints         = 1 << 7;
 
 var CPViewHighDPIDrawingEnabled = YES;
 
@@ -325,6 +329,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
 // MARK: ConstraintBasedLayout
     CPLayoutConstraintEngine _localEngine       @accessors(getter=_localEngineIvar);
     CPArray       _constraintsArray             @accessors(property=_constraintsArray);
+    CPArray       _declaredConstraints          @accessors(getter=_declaredConstraints);
     CPArray       _autoresizingConstraints      @accessors;
     CPArray       _internalConstraints          @accessors(property=_internalConstraints);
     CPArray       _contentSizeConstraints       @accessors(getter=_contentSizeConstraints);
@@ -336,6 +341,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     CGSize   _storedIntrinsicContentSize                @accessors(property=storedIntrinsicContentSize);
 
     BOOL     _needsUpdateConstraints                    @accessors(property=needsUpdateConstraints);
+    BOOL     _needsUpdateDeclaredConstraints            @accessors(getter=needsUpdateDeclaredConstraints);
     CPInteger _subtreeNeedsUpdateConstraint;
     // A regular contraint owned by a subview was added to the engine. The engine needs to solve.
     // TODO: If the view geometry is dirty, does it need to set its frame from the current engine variables ?
@@ -477,6 +483,9 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
 
         if ([theClass refusesConstraintBasedLayout])
             flags |= CPViewRefusesConstraintBasedLayout;
+
+        if ([theClass instanceMethodForSelector:@selector(declaredLayoutConstraints)] !== [CPView instanceMethodForSelector:@selector(declaredLayoutConstraints)])
+            flags |= CPViewHasDeclaredConstraints;
 
         CPViewFlags[classUID] = flags;
     }
@@ -1750,7 +1759,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
 */
 - (void)resizeSubviewsWithOldSize:(CGSize)aSize
 {
-    if (_needsConstraintBasedLayout && ((_viewClassFlags >> 4) & 0x0F) === 0)
+    if (_needsConstraintBasedLayout && ((_viewClassFlags >> 3) & 0x0F) === 0)
     {
         // None of the views in the subtree needs a custom layout or custom drawing or autosize
         return;
@@ -5054,6 +5063,7 @@ Returns whether the receiver depends on the constraint-based layout system.
     _needsConstraintBasedLayout = NO;
     _engineIsUpdatingGeometry = NO;
     _needsUpdateConstraints = YES;
+    _needsUpdateDeclaredConstraints = (_viewClassFlags & CPViewHasDeclaredConstraints) !== 0;
     _subtreeNeedsUpdateConstraint = 0xFFFFFFFF; // initialy, we want to walk the full tree.
     _localEngineSetupDone = NO;
     _layoutLock = NO;
@@ -5062,6 +5072,7 @@ Returns whether the receiver depends on the constraint-based layout system.
     _contentSizeConstraints = [NULL, NULL];
     _internalConstraints = NULL;
     _constraintsArray = @[];
+    _declaredConstraints = NULL;
     _storedIntrinsicContentSize = CGSizeMake(CPViewNoIntrinsicMetric, CPViewNoIntrinsicMetric);
     _layoutAnchorDelegateBlock = NULL;
 
@@ -5610,13 +5621,13 @@ Adds a constraint on the layout of the receiving view or its subviews.
         return NO;
     }
 
-    var constraintFlags = [aConstraint constraintFlags];
+    var newConstraintFlags = [aConstraint constraintFlags];
 
     if ([_constraintsArray containsObjectIdenticalTo:aConstraint])
     {
-        if (constraintFlags & CPLayoutConstraintPendingRemove)
+        if (newConstraintFlags & CPLayoutConstraintPendingRemove)
         {
-            [aConstraint setConstraintFlags:(constraintFlags &~(CPLayoutConstraintPendingRemove))];
+            [aConstraint removePendingFlags];
             [_constraintsArray removeObject:aConstraint];
             return YES;
         }
@@ -5627,17 +5638,17 @@ Adds a constraint on the layout of the receiving view or its subviews.
     [aConstraint _setContainer:self];
     [aConstraint resolveConstant];
 
-    if (constraintFlags & CPLayoutConstraintFirstItemSubItem)
+    if ((newConstraintFlags & CPLayoutConstraintFirstItemSubItem) !== 0)
     {
         [[aConstraint firstItem] _setNeedsConstraintBasedLayout];
     }
 
-    if (constraintFlags & CPLayoutConstraintSecondItemSubItem)
+    if ((newConstraintFlags & CPLayoutConstraintSecondItemSubItem) !== 0)
     {
         [[aConstraint secondItem] _setNeedsConstraintBasedLayout];
     }
 
-    [aConstraint setConstraintFlags:(constraintFlags | CPLayoutConstraintPendingAdd)];
+    [aConstraint addFlag:CPLayoutConstraintPendingAdd];
     [_constraintsArray addObject:aConstraint];
 
     [self _setNeedsConstraintBasedLayout];
@@ -5878,6 +5889,7 @@ Update constraints for the view.
         updatePriorityIndexes = [CPIndexSet indexSet];
 
     [self _updateAutoresizingConstraints];
+    [self _updateDeclaredConstraintsIfNeeded];
 
     [_constraintsArray enumerateObjectsUsingBlock:function(aConstraint, idx, stop) {
         let flags = [aConstraint constraintFlags];
@@ -5944,12 +5956,76 @@ Update constraints for the view.
     return changed;
 }
 
+- (void)_updateDeclaredConstraintsIfNeeded
+{
+    if (_needsUpdateDeclaredConstraints)
+    {
+        [self _updateDeclaredConstraints];
+    }
+}
+
+- (void)_setDeclaredConstraints:(CPArray)anArray
+{
+    _declaredConstraints = [anArray copy];
+}
+
+/*
+TODO: use a diff function to compare two arrays of constraints
+And get identical, added, removed, constant change, priority change
+*/
+- (void)_updateDeclaredConstraints
+{
+    if ((_viewClassFlags & CPViewHasDeclaredConstraints) === 0)
+    {
+        return;
+    }
+
+    const oldDeclaredConstraints = [_declaredConstraints copy];
+    const newDeclaredConstraints = [self declaredLayoutConstraints];
+
+    const toAddIndexes = [CPMutableIndexSet indexSet];
+    const toRemoveIndexes = [CPMutableIndexSet indexSet];
+    const matchArray = [CPMutableArray array];
+
+    let unchangedCount = -1;
+    [CPLayoutConstraint diffOld:oldDeclaredConstraints withNew:newDeclaredConstraints toAdd:toAddIndexes toRemove:toRemoveIndexes matches:matchArray unchangedCount:@ref(unchangedCount)];
+
+    const engine = [self _layoutEngine];
+    [engine disableOptimization];
+#if DEBUG
+    const countOld = [oldDeclaredConstraints count], countNew = [newDeclaredConstraints count], countAdd = [toAddIndexes count], countRemove = [toRemoveIndexes count], countUpdates = [matchArray count];
+    ENGINE_INFO(`diffed ${countOld} against ${countNew} => add:${countAdd} remove:${countRemove} update:${countUpdates} unchanged:${unchangedCount}`);
+#endif
+    const constraintsToAdd = [newDeclaredConstraints objectsAtIndexes:toAddIndexes];
+
+    [self removeConstraints:[oldDeclaredConstraints objectsAtIndexes:toRemoveIndexes]];
+    [self addConstraints:[newDeclaredConstraints objectsAtIndexes:toAddIndexes]];
+
+    [engine enableOptimization];
+
+    // Keep track of the constraint objects actually installed: the old ones that were kept
+    // (unchanged or updated in place below) plus the added ones. Matched/unchanged new
+    // constraints are never installed and must not be remembered.
+    const installedDeclaredConstraints = oldDeclaredConstraints ? [oldDeclaredConstraints mutableCopy] : [CPMutableArray array];
+    [installedDeclaredConstraints removeObjectsAtIndexes:toRemoveIndexes];
+    [installedDeclaredConstraints addObjectsFromArray:constraintsToAdd];
+    _declaredConstraints = installedDeclaredConstraints;
+
+    [matchArray enumerateObjectsUsingBlock:function(match, _, _) {
+        const oldConstraint = [oldDeclaredConstraints objectAtIndex:match[0]];
+        const newConstraint = [newDeclaredConstraints objectAtIndex:match[1]];
+
+        [oldConstraint setConstant:[newConstraint constant]];
+        [oldConstraint setPriority:[newConstraint priority]];
+    }];
+}
+
 - (void)_constraintBasedLayoutSubtreeInit
 {
     [self invalidateIntrinsicContentSize];
 
     [[self subviews] enumerateObjectsUsingBlock:function(aView, idx, stop) {
-          _viewClassFlags |= (_viewClassFlags << 4);
+          _viewClassFlags |= (_viewClassFlags << 3);
           [aView _constraintBasedLayoutSubtreeInit];
     }];
 }
@@ -6076,7 +6152,7 @@ Updates the layout of the receiving view and its subviews based on the current v
     {
         _layoutAnchorDelegateBlock = function(anAnchor) {
             ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anAnchor name] + ' to ' + [anAnchor valueInEngine:layoutEngine], 'red');
-            ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 4) & 0x0F), 'blue');
+            ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 3) & 0x0F), 'blue');
             _geometryDirtyMask |= [anAnchor _anchorType];
             [self _updateGeometryIfNeeded];
             [self setNeedsLayout];
@@ -6322,12 +6398,123 @@ Updates the layout of the receiving view and its subviews based on the current v
 
 @end
 
+@implementation CPLayoutConstraint (DiffConstraintsAdditions)
+
+/*
+    Return value 1: identical object
+                 2: Equal ignoring identifier
+                 3: Equal ignoring constant and priority, equal identifier
+                 0: None of the above
+*/
+- (CPInteger)matches:(CPLayoutConstraint)aConstraint
+{
+    if (aConstraint === NULL || [aConstraint class] !== [self class])
+    {
+        return 0;
+    }
+    else if (self === aConstraint)
+    {
+        return 1;
+    }
+
+    const match_or_equal = [[aConstraint firstAnchor] isEqual:_firstAnchor] && ([aConstraint secondAnchor] === _secondAnchor || [[aConstraint secondAnchor] isEqual:_secondAnchor]) && [aConstraint relation] === _relation && [aConstraint multiplier] === _coefficient;
+
+    if (match_or_equal) {
+        const aConstraintPiority = [aConstraint priority];
+
+        if (aConstraintPiority === _priority && [aConstraint constant] === _constant)
+        {
+            return 2;
+        }
+        else /*if (_identifier !== NULL && [aConstraint identifier] === _identifier)*/
+        {
+            if (aConstraintPiority !== _priority && (_priority === CPLayoutPriorityRequired || aConstraintPiority === CPLayoutPriorityRequired))
+            {
+                return 0;
+            }
+
+            return 3;
+        }
+    }
+
+    return 0;
+}
+
++ (void)diffOld:(CPArray)oldConstraints withNew:(CPArray)newConstraints toAdd:(CPMutableIndexSet)newIndexesAdd toRemove:(CPMutableIndexSet)oldIndexesRemove matches:(CPArray)oldNewIndexesMatches unchangedCount:(Function)refCount
+{
+    if (oldConstraints === NULL && newConstraints === NULL)
+    {
+        if (refCount !== NULL) refCount(0);
+        return;
+    }
+
+    const oldCount = [oldConstraints count];
+    const newCount = [newConstraints count];
+
+    if (oldConstraints === NULL)
+    {
+        [newIndexesAdd addIndexesInRange:CPMakeRange(0, newCount)];
+        if (refCount !== NULL) refCount(0);
+        return;
+    }
+    else if (newConstraints === NULL)
+    {
+        [oldIndexesRemove addIndexesInRange:CPMakeRange(0, oldCount)];
+        if (refCount !== NULL) refCount(0);
+        return;
+    }
+
+    const newIndexesUnchanged = [CPMutableIndexSet indexSet];
+    const newIndexesMatches = [CPMutableIndexSet indexSet];
+
+    [oldConstraints enumerateObjectsUsingBlock: function (old_constraint, old_idx, stopOld) {
+        let found = NO;
+
+        [newConstraints enumerateObjectsUsingBlock:function(new_constraint, new_idx, stopNew) {
+            // A new constraint can only be paired with one old constraint.
+            if ([newIndexesUnchanged containsIndex:new_idx] || [newIndexesMatches containsIndex:new_idx])
+            {
+                return;
+            }
+
+            let match = [old_constraint matches:new_constraint];
+            if (match === 3) // non identical new constraint object with only constant/priority differing
+            {
+                [oldNewIndexesMatches addObject:@[old_idx, new_idx]];
+                [newIndexesMatches addIndex:new_idx];
+                found = YES;
+                stopNew(YES);
+            }
+            else if (match === 1 || match === 2) // new constraint identical or equal to old one.
+            {
+              [newIndexesUnchanged addIndex:new_idx];
+              found = YES;
+              stopNew(YES);
+            }
+          }];
+
+          if (found === NO)
+          {
+              [oldIndexesRemove addIndex:old_idx];
+          }
+    }];
+
+    const tempIndex = [CPMutableIndexSet indexSetWithIndexesInRange:CPMakeRange(0, newCount)];
+    [tempIndex removeIndexes:newIndexesUnchanged];
+    [tempIndex removeIndexes:newIndexesMatches];
+    [newIndexesAdd addIndexes:tempIndex];
+
+    if (refCount !== NULL) refCount([newIndexesUnchanged count]);
+}
+
+@end
+
 @implementation CPView (CPLayoutItemProtocol)
 
 - (void)valueOfAnchor:(CPLayoutAnchor)anAnchor didChangeInEngine:(CPLayoutConstraintEngine)anEngine
 {
     ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anAnchor name] + ' to ' + [anAnchor valueInEngine:anEngine], 'red');
-    ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 4) & 0x0F), 'blue');
+    ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 3) & 0x0F), 'blue');
 
     _geometryDirtyMask |= [anAnchor _anchorType];
     [self _updateGeometryIfNeeded];
@@ -6355,6 +6542,11 @@ Updates the layout of the receiving view and its subviews based on the current v
 - (id)_superitem
 {
     return [self superview];
+}
+
+- (CPArray)declaredLayoutConstraints
+{
+    return @[];
 }
 
 @end
@@ -6676,6 +6868,7 @@ function _CPViewFlagsToString(flags)
     if (flags & CPViewHasCustomDrawRect) result += "drawRect ";
     if (flags & CPViewHasCustomLayoutSubviews) result += "layoutSubviews ";
     if (flags & CPViewHasCustomViewWillLayout) result += "viewWillLayout ";
+    if (flags & CPViewHasDeclaredConstraints) result += "declaredConstraints ";
     if (flags & CPViewRefusesConstraintBasedLayout) result += "forced autosize ";
 
     return result;
