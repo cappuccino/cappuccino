@@ -41,6 +41,7 @@ CPLayoutConstraintOrientationHorizontal = 0;
 CPLayoutConstraintOrientationVertical = 1;
 
 @typedef CPLayoutAttribute
+CPLayoutAttributeNotAnAttribute       = 0;
 CPLayoutAttributeLeft                 = 1;
 CPLayoutAttributeRight                = 2;
 CPLayoutAttributeTop                  = 3;
@@ -62,8 +63,6 @@ CPLayoutAttributeLeadingMargin        = 17;
 CPLayoutAttributeTrailingMargin       = 18;
 CPLayoutAttributeCenterXWithinMargins = 19;
 CPLayoutAttributeCenterYWithinMargins = 20;
-
-CPLayoutAttributeNotAnAttribute = 0;
 
 /* Where AppKit's use of priority levels interacts with the user's use, we must define the priority levels involved.  Note that most of the time there is no interaction.  The use of priority levels is likely to be local to one sub-area of the window that is under the control of one author.
 */
@@ -95,7 +94,7 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     CPLayoutAnchor      _firstAnchor      @accessors(getter=firstAnchor, setter=_setFirstAnchor:);
     CPLayoutAnchor      _secondAnchor     @accessors(getter=secondAnchor, setter=_setSecondAnchor:);
     CPLayoutRelation    _relation         @accessors(getter=relation, setter=_setRelation:);
-    CPInteger           _constant         @accessors(getter=constant, setter=_setConstant:);
+    CPInteger           _constant         @accessors(getter=constant);
     float               _coefficient      @accessors(getter=multiplier, setter=_setMultiplier:);
     CPLayoutPriority    _priority         @accessors(getter=priority);
 
@@ -104,7 +103,7 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     BOOL                _shouldBeArchived @accessors(property=shouldBeArchived);
 
 // Private ivars
-    unsigned            _constraintFlags  @accessors(property=constraintFlags);
+    CPInteger           _constraintFlags  @accessors(property=constraintFlags);
     CPString            _symbolicConstant;
     // The _solverCache serves two purposes:
     // 1. Modify the solver constraints. Used in -setConstant and -setProperty.
@@ -219,7 +218,7 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
         return YES;
     }
 
-    if (!anObject || [anObject class] !== [self class] || ([anObject firstAnchor] !== _firstAnchor && ![[anObject firstAnchor] isEqual:_firstAnchor]) || ([anObject secondAnchor] !== _secondAnchor && ![[anObject secondAnchor] isEqual:_secondAnchor]) || [anObject relation] !== _relation || [anObject multiplier] !== _coefficient || [anObject constant] !== _constant || [anObject priority] !== _priority)
+    if (!anObject || [anObject class] !== [self class] || ![[anObject firstAnchor] isEqual:_firstAnchor] || ![[anObject secondAnchor] isEqual:_secondAnchor] || [anObject relation] !== _relation || [anObject multiplier] !== _coefficient || [anObject constant] !== _constant || [anObject priority] !== _priority)
     {
         return NO;
     }
@@ -235,15 +234,10 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
 // ‼️ HOT PATH
 - (CPArray)_solverConstraintsInEngine:(CPLayoutConstraintEngine)anEngine createIfNeeded:(BOOL)shouldCreate
 {
-    let solver_constraints = _solverCache.get(anEngine);
+    let solver_constraints = _solverCache.get(anEngine) || NULL;
 
-    if (solver_constraints == NULL)
+    if (solver_constraints === NULL && shouldCreate)
     {
-        if (!shouldCreate)
-        {
-            return NULL;
-        }
-
         solver_constraints = [self _createSolverConstraintsInEngine:anEngine];
     }
 
@@ -458,6 +452,13 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     }
 }
 
+- (void)_setConstant:(CPInteger)aConstant
+{
+    if (aConstant !== _constant) {
+        _constant = aConstant;
+    }
+}
+
 - (void)setPriority:(CPLayoutPriority)aPriority
 {
     var priority = ROUND(MAX(MIN(aPriority, CPLayoutPriorityRequired), 1));
@@ -479,9 +480,18 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     }
 }
 
+- (void)_setPriority:(CPLayoutPriority)aPriority
+{
+    if (aPriority !== _priority) {
+        _priority = aPriority;
+    }
+}
+
 - (void)_updateConstantInEngine:(CPLayoutConstraintEngine)anEngine
 {
     let engine_constraints = [self _solverConstraintsInEngine:anEngine createIfNeeded:NO];
+
+    CPAssert(engine_constraints !== NULL, _cmd + " Engine solver constraints cache should not be NULL for constraint %@", [self description]);
 
     for (let i = 0; i < engine_constraints.length; i++) {
         [anEngine _updateSolverConstraint:engine_constraints[i] toConstant:_constant];
@@ -491,6 +501,8 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
 - (void)_updatePriorityInEngine:(CPLayoutConstraintEngine)anEngine
 {
     let engine_constraints = [self _solverConstraintsInEngine:anEngine createIfNeeded:NO];
+
+    CPAssert(engine_constraints !== NULL, _cmd + " Engine solver constraints cache should not be NULL for constraint %@", [self description]);
 
     for (let i = 0; i < engine_constraints.length; i++) {
         [anEngine _updateSolverConstraint:engine_constraints[i] toPriority:_priority];

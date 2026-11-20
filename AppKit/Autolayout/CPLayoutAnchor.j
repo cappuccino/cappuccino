@@ -148,6 +148,11 @@ const VALID_ANCHOR_ATTRIBUTES_AS_ENGINE_VARIABLE = new Uint8Array([CPLayoutAttri
     return copy;
 }
 
+- (BOOL)isEqual:(id)anObject
+{
+    return self === anObject;
+}
+
 - (void)setDelegate:(id)aDelegate
 {
     if (![aDelegate respondsToSelector:@selector(engine:didChangeAnchor:)])
