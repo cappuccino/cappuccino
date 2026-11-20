@@ -42,6 +42,8 @@ function CGPointMakeZero()
     return { x:0, y:0 };
 }
 
+CGPointZero = Object.freeze({ x:0, y:0 });
+
 function CGPointMakeCopy(aPoint)
 {
     return { x:aPoint.x, y:aPoint.y };
@@ -70,6 +72,8 @@ function CGSizeMakeZero()
     return { width:0, height:0 };
 }
 
+CGSizeZero = Object.freeze({ width:0, height:0 });
+
 function CGSizeMakeCopy(aSize)
 {
     return { width:aSize.width, height:aSize.height };
@@ -97,6 +101,8 @@ function CGRectMakeZero()
 {
     return { origin:{ x:0, y:0 }, size:{ width:0, height:0 } };
 }
+
+CGRectZero = Object.freeze({ origin:CGPointZero, size:CGSizeZero });
 
 function CGRectMakeCopy(aRect)
 {
@@ -199,6 +205,8 @@ function CGInsetMakeZero()
 {
     return { top:0, right:0, bottom:0, left:0 };
 }
+
+CGInsetZero = Object.freeze(CGInsetMakeZero());
 
 function CGInsetMakeCopy(anInset)
 {
