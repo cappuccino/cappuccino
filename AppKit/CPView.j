@@ -6520,15 +6520,12 @@ Updates the layout of the receiving view and its subviews based on the current v
     [self _updateGeometryIfNeeded];
     [self setNeedsLayout];
 }
-/*
+
 - (void)engine:(CPLayoutConstraintEngine)anEngine constraintDidChangeInContainer:(id)aContainer
 {
-    var superitem = [aContainer _superitem],
-        view = superitem || self;
 
-    [view _informContainerThatSubviewsNeedSolvingInEngine];
 }
-*/
+
 - (CPLayoutAnchor)layoutAnchorForAttribute:(CPLayoutAttribute)anAttribute
 {
     return _CPLayoutItemAnchorForAttribute(self, anAttribute);
