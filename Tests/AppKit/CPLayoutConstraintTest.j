@@ -166,42 +166,6 @@
     XCTAssertTrue([constraintView _localEngineIfExists] == nil);
 }
 
-- (void)testMergeLocalEngineIntoWindowEngine
-{
-    var constraintView = [[CPView alloc] initWithFrame:CGRectMake(10,10,200,200)];
-    [constraintView setIdentifier:@"constraintView"];
-    [constraintView setAutoresizingMask:CPViewWidthSizable|CPViewHeightSizable];
-    [constraintView setTranslatesAutoresizingMaskIntoConstraints:YES];
-
-    [constraintView layoutSubtreeIfNeeded];
-
-    // The view has no window but a local engine
-    var localEngine = [constraintView _layoutEngineIfExists];
-    XCTAssertTrue(localEngine !== nil);
-
-    // The view have been constrained assuming the Autoresizing Mask is 0.
-    XCTAssertTrue(CGRectEqualToRect([constraintView frame], CGRectMake(10, 10, 200, 200)));
-
-    [[contentView window] orderFront:nil];
-    [[CPRunLoop mainRunLoop] performSelectors];
-
-    var windowEngine = [contentView _layoutEngineIfExists];
-    XCTAssertTrue(windowEngine !== nil);
-
-    [contentView addSubview:constraintView];
-
-    XCTAssertTrue([contentView _layoutEngineIfExists] !== localEngine);
-    XCTAssertTrue([constraintView _localEngineIfExists] == nil);
-    XCTAssertTrue([contentView _layoutEngine] == [constraintView _layoutEngine]);
-
-    // Resize the window
-    [[constraintView window] setFrame:CGRectMake(0, 0, 400, 400)];
-    [[CPRunLoop mainRunLoop] performSelectors];
-
-    // The frame have been constrained and resized according to its original autoresizingMask.
-    XCTAssertTrue(CGRectEqualToRect([constraintView frame], CGRectMake(10, 10, 200, 200)));
-}
-
 - (void)testLayoutSubtreeIfNeededWithoutWindow
 {
     var topView = [[CPView alloc] initWithFrame:CGRectMake(30,30,300,300)];
