@@ -12,3 +12,9 @@
 
 #define ENGINE_WARN(str) ENGINE_DEBUG_COLOR(str, 'orange', 12)
 #define ENGINE_ERROR(str) ENGINE_DEBUG_COLOR(str, 'red', 12)
+
+#if (DEBUG)
+#define CPAssert(condition, ...) do { if (!(condition)) [CPException raise:CPInternalInconsistencyException format:__VA_ARGS__]; } while (0)
+#else
+#define CPAssert(condition, ...)
+#endif
