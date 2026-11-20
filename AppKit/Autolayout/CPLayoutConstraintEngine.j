@@ -39,6 +39,7 @@
     Solver        _simplexSolver        @accessors(getter=solver);
     id            _delegate             @accessors(getter=delegate, setter=_setDelegate:);
     CPString      _identifier           @accessors(property=identifier);
+    BOOL          _optimize;
 }
 
 + (void)initialize
@@ -75,6 +76,7 @@
     self = [super init];
 
     _delegate = aDelegate;
+    _optimize = YES;
 
     _simplexSolver = new kiwi.Solver();
 
@@ -87,6 +89,17 @@
 }
 
 - (void)optimize {
+    if (_optimize) _simplexSolver.optimize();
+}
+
+- (void)disableOptimization
+{
+    _optimize = NO;
+}
+
+- (void)enableOptimization
+{
+    _optimize = YES;
     _simplexSolver.optimize();
 }
 
@@ -240,7 +253,7 @@
     var result = NULL;
 
     try {
-        _simplexSolver.addConstraints(solverConstraints);
+        _simplexSolver.addConstraints(solverConstraints, _optimize);
     } catch (err) {
         result = err.message;
     } finally {
@@ -253,7 +266,7 @@
     var result = NO;
 
     try {
-        _simplexSolver.removeConstraints(solverConstraints);
+        _simplexSolver.removeConstraints(solverConstraints, _optimize);
         ENGINE_INFO("removed " + solverConstraints.length + " constraints from the kiwi solver");
         result = YES;
     } catch (err) {
