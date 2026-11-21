@@ -302,7 +302,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     CPView              _nextKeyView;
     CPView              _previousKeyView;
 
-    unsigned            _viewClassFlags;
+    unsigned            _viewClassFlags @accessors(getter=_viewClassFlags);
 
     // ToolTips
     CPString            _toolTip    @accessors(getter=toolTip);
@@ -6025,7 +6025,8 @@ And get identical, added, removed, constant change, priority change
     [self invalidateIntrinsicContentSize];
 
     [[self subviews] enumerateObjectsUsingBlock:function(aView, idx, stop) {
-          _viewClassFlags |= (_viewClassFlags << 3);
+          // propagate subview display/draw/willdraw flags to superview flags
+          _viewClassFlags |= ([aView _viewClassFlags] << 3);
           [aView _constraintBasedLayoutSubtreeInit];
     }];
 }
