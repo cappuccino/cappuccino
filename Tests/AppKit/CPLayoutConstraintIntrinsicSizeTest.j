@@ -63,7 +63,8 @@
                                                              relatedBy:CPLayoutRelationEqual toItem:[theWindow contentView] attribute:CPLayoutAttributeTop multiplier:1 constant:100];
 
     [top setActive:YES];
-    [theWindow orderFront:YES];
+    [theWindow orderFront:nil];
+
     XCTAssertTrue([theWindow isAutolayoutEnabled]);
 }
 

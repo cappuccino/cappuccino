@@ -1577,7 +1577,7 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
     {
         _layoutAnchorDelegateBlock = function(anchor) {
             ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anchor name] + ' to ' + [anchor valueInEngine:layoutEngine], 'red');
-            ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 4) & 0x0F), 'blue');
+            ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 3) & 0x0F), 'blue');
             _geometryDirtyMask |= [anchor _anchorType];
             [self _updateGeometryIfNeeded];
             [[self window] _updateFrameFromCurrentWindowViewFrame];

@@ -5437,14 +5437,14 @@ Invalidates the view’s intrinsic content size.
     // The windowView invalidates the full tree when the window is ordered in, so we don't need to invalidate before that.
     if (CPDOMAvailable && ![_window _hasBeenOrderedIn])
     {
-        ENGINE_WARN([self _autolayoutId] + " invalidateIntrinsicContentSize EXIT - WINDOW NOT ORDERED YET");
+        ENGINE_INFO([self _autolayoutId] + " invalidateIntrinsicContentSize EXIT - WINDOW NOT ORDERED YET");
         return;
     }
 
     let intrinsicContentSize = [self intrinsicContentSize];
 
     if (CGSizeEqualToSize(intrinsicContentSize, _storedIntrinsicContentSize)) {
-        ENGINE_WARN([self _autolayoutId] + " invalidateIntrinsicContentSize EXIT - NO SIZE CHANGE");
+        ENGINE_INFO([self _autolayoutId] + " invalidateIntrinsicContentSize EXIT - NO SIZE CHANGE");
         return;
     }
 
