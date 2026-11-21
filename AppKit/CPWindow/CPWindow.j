@@ -5724,6 +5724,11 @@ Subclasses should not override this method.
     _autolayoutEnabled = NO;
     [self setFrame:windowFrame display:YES animate:NO];
     _autolayoutEnabled = YES;
+
+    // The window prefers to stay at its new size (CPLayoutPriorityWindowSizeStayPut):
+    // keep the window view intrinsic size, i.e. its content size constraints, in sync.
+    [_windowView _setIntrinsicSize:CGSizeMakeCopy(windowFrame.size)];
+    [_windowView invalidateIntrinsicContentSize];
 }
 
 - (void)_engageAutolayoutIfNeeded
