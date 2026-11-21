@@ -6120,12 +6120,17 @@ Updates the layout of the receiving view and its subviews based on the current v
     let didUpdateSomeConstraintsInSubtree = [self updateConstraintsForSubtreeIfNeeded];
     [_CPDisplayServer unlock];
 
+    // Clear the flag before solving: variable callbacks may invalidate constraints during -updateVariables
+    // (e.g. the window view intrinsic size following the window frame). Clearing it afterwards would lose
+    // those invalidations while their views keep _needsUpdateConstraints = YES, so that any later
+    // -setNeedsUpdateConstraints:YES becomes a no-op and the subtree never updates again.
+    [self _setSubtreeNeedsUpdateConstraint:NO];
+
     if (didUpdateSomeConstraintsInSubtree)
     {
         [[self _layoutEngine] updateVariables];
     }
 
-    [self _setSubtreeNeedsUpdateConstraint:NO];
     _layoutLock = NO;
     ENGINE_DEBUG([self _autolayoutId] + " layoutSubtreeIfNeeded END", "lime");
 }
