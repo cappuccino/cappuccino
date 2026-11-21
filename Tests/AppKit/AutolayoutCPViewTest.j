@@ -25,7 +25,7 @@
 
 @end
 
-@implementation CPLayoutConstraintTest : OJTestCase
+@implementation AutolayoutCPViewTest : OJTestCase
 {
     BOOL _didReceiveKVONotification;
     CPView contentView;

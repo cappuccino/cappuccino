@@ -26,7 +26,7 @@
 
 @end
 
-@implementation CPLayoutConstraintNeedsUpdateConstraintTest : OJTestCase
+@implementation AutolayoutNeedsUpdateConstraintTest : OJTestCase
 {
 }
 

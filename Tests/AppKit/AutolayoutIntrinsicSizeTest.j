@@ -26,7 +26,7 @@
 
 @end
 
-@implementation CPLayoutConstraintIntrinsicSizeTest : OJTestCase
+@implementation AutolayoutIntrinsicSizeTest : OJTestCase
 {
     CPWindow           theWindow;
     IntrinsicView      intrinsicView;

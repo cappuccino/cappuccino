@@ -4,7 +4,7 @@
 
 [CPApplication sharedApplication];
 
-@implementation CPLayoutConstraintWindowTest : OJTestCase
+@implementation AutolayoutWindowTest : OJTestCase
 {
     CPWindow            theWindow;
     CPView              contentView;

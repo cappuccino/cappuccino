@@ -3,7 +3,7 @@
 @import <Foundation/Foundation.j>
 #include "macros.h"
 
-@implementation CPLayoutConstraintCompatibilityTest : OJTestCase
+@implementation AutolayoutCompatibilityTest : OJTestCase
 {
     CPView contentView;
 }

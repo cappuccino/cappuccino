@@ -17,7 +17,7 @@
 
 @end
 
-@implementation CPLayoutConstraintAlignmentTest : OJTestCase
+@implementation AutolayoutAlignmentTest : OJTestCase
 {
     CPView contentView @accessors;
     FlippedView leftView @accessors;

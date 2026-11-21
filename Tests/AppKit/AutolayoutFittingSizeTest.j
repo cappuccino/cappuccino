@@ -25,7 +25,7 @@
 
 @end
 
-@implementation CPLayoutConstraintFittingSizeTest : OJTestCase
+@implementation AutolayoutFittingSizeTest : OJTestCase
 {
     CPView contentView;
 }
