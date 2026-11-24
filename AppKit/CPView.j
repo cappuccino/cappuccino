@@ -858,6 +858,9 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     {
         [aSubview _removeLocalEngineIfExists];
         [aSubview _constraintBasedLayoutSubtreeInit];
+
+        if ([aSubview needsUpdateConstraints] || [aSubview _subtreeNeedsUpdateConstraint])
+            [aSubview _notifySuperviewThatSubviewNeedsUpdateConstraint];
     }
 
     [self didAddSubview:aSubview];
