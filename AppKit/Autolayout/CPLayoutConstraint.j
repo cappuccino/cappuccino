@@ -461,7 +461,8 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
 
 - (void)setPriority:(CPLayoutPriority)aPriority
 {
-    var priority = ROUND(MAX(MIN(aPriority, CPLayoutPriorityRequired), 1));
+    // Fractional priorities are kept (e.g. NSStackView uses 249.99998): see StrengthForPriority().
+    var priority = MAX(MIN(aPriority, CPLayoutPriorityRequired), 1);
 
     if (priority !== _priority)
     {

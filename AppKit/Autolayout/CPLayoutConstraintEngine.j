@@ -424,8 +424,17 @@ var StrengthForPriority = function(p)
         return kiwi.Strength.required;
     }
 
+    // The level is computed from the exact priority so that a fractional priority just below
+    // a level (e.g. 249.99998) is strictly weaker than that level (250).
+    // kiwi weights must be unsigned integers: round the weight inside the level.
     let level = CPLayoutPriorityLevels.findIndex(l => l <= p);
-    let weight = p - CPLayoutPriorityLevels[level] + 1;
+
+    if (level === -1)
+    {
+        level = CPLayoutPriorityLevels.length - 1;
+    }
+
+    let weight = MAX(1, ROUND(p - CPLayoutPriorityLevels[level] + 1));
 
     return kiwi.SymbolicWeight.create(level, weight);
 };

@@ -130,7 +130,7 @@ const CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate = 1 << 0,
 
 - (void)setCompressPriority:(CPInteger)aPriority
 {
-    var priority = ROUND(MAX(MIN(aPriority, CPLayoutPriorityRequired), 0));
+    var priority = MAX(MIN(aPriority, CPLayoutPriorityRequired), 0);
 
     if (priority !== _compressPriority)
     {
@@ -151,7 +151,7 @@ const CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate = 1 << 0,
 
 - (void)setHuggingPriority:(CPInteger)aPriority
 {
-    var priority = ROUND(MAX(MIN(aPriority, CPLayoutPriorityRequired), 0));
+    var priority = MAX(MIN(aPriority, CPLayoutPriorityRequired), 0);
 
     if (priority !== _huggingPriority)
     {

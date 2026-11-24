@@ -5732,6 +5732,10 @@ Removes the specified constraints from the view.
 */
 - (void)removeConstraints:(CPArray)constraints
 {
+    // [nil indexOfObjectIdenticalTo:] returns nil, which is !== CPNotFound: a nil array would remove every constraint.
+    if (constraints === nil || [constraints count] === 0)
+        return;
+
     var engine = [self _layoutEngine],
         removeIndexes = [CPIndexSet indexSet];
 
@@ -6040,8 +6044,9 @@ And get identical, added, removed, constant change, priority change
 #endif
     const constraintsToAdd = [newDeclaredConstraints objectsAtIndexes:toAddIndexes];
 
-    [self removeConstraints:[oldDeclaredConstraints objectsAtIndexes:toRemoveIndexes]];
-    [self addConstraints:[newDeclaredConstraints objectsAtIndexes:toAddIndexes]];
+    if (oldDeclaredConstraints && [toRemoveIndexes count])
+        [self removeConstraints:[oldDeclaredConstraints objectsAtIndexes:toRemoveIndexes]];
+    [self addConstraints:constraintsToAdd];
 
     [engine enableOptimization];
 
