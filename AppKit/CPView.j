@@ -5648,7 +5648,7 @@ Adds a constraint on the layout of the receiving view or its subviews.
         [[aConstraint secondItem] _setNeedsConstraintBasedLayout];
     }
 
-    [aConstraint addFlag:CPLayoutConstraintPendingAdd];
+    [aConstraint setPendingFlags:CPLayoutConstraintPendingAdd];
     [_constraintsArray addObject:aConstraint];
 
     [self _setNeedsConstraintBasedLayout];
@@ -5710,12 +5710,12 @@ Removes the specified constraints from the view.
         {
             if ([aConstraint isActive])
             {
-                var constraintFlags = [aConstraint constraintFlags];
-                [aConstraint setConstraintFlags:(constraintFlags | CPLayoutConstraintPendingRemove)];
+                [aConstraint setPendingFlags:CPLayoutConstraintPendingRemove];
                 [self setNeedsUpdateConstraints:YES];
             }
             else
             {
+                [aConstraint removePendingFlags];
                 [removeIndexes addIndex:idx];
             }
         }
