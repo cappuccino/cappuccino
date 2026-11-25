@@ -131,6 +131,44 @@
     XCTAssertEqual([[[view constraints] firstObject] constant], 50);
 }
 
+// A view added after a first layout pass must still be visited by the next one: it starts with
+// needsUpdateConstraints = YES, so its own -setNeedsUpdateConstraints:YES calls cannot light up the path.
+- (void)testAddViewAfterFirstLayoutPass
+{
+    [[CPRunLoop mainRunLoop] performSelectors];
+
+    var view = [[CustomIntrinsicView alloc] initWithFrame:CGRectMakeZero()];
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [contentView addSubview:view];
+    [[[view leftAnchor] constraintEqualToAnchor:[contentView leftAnchor] constant:10] setActive:YES];
+    [[[view topAnchor] constraintEqualToAnchor:[contentView topAnchor] constant:20] setActive:YES];
+
+    [[CPRunLoop mainRunLoop] performSelectors];
+
+    XCTAssertTrue([[[view constraints] firstObject] isActive]);
+    XCTAssertEqualRect([view frame], CGRectMake(10, 20, 50, 50));
+
+    // Same thing for a subtree added in one go: the inner view must be visited too.
+    var container = [[CPView alloc] initWithFrame:CGRectMakeZero()],
+        inner = [[CustomIntrinsicView alloc] initWithFrame:CGRectMakeZero()];
+    [container setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [inner setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [container addSubview:inner];
+    [[[inner leftAnchor] constraintEqualToAnchor:[container leftAnchor]] setActive:YES];
+    [[[inner topAnchor] constraintEqualToAnchor:[container topAnchor]] setActive:YES];
+    [[[inner rightAnchor] constraintEqualToAnchor:[container rightAnchor]] setActive:YES];
+    [[[inner bottomAnchor] constraintEqualToAnchor:[container bottomAnchor]] setActive:YES];
+
+    [contentView addSubview:container];
+    [[[container leftAnchor] constraintEqualToAnchor:[contentView leftAnchor] constant:100] setActive:YES];
+    [[[container topAnchor] constraintEqualToAnchor:[contentView topAnchor] constant:100] setActive:YES];
+
+    [[CPRunLoop mainRunLoop] performSelectors];
+
+    XCTAssertEqualRect([container frame], CGRectMake(100, 100, 50, 50));
+    XCTAssertEqualRect([inner frame], CGRectMake(0, 0, 50, 50));
+}
+
 - (void)testAddConstraintInDetachedView
 {
     var constraintView = [[CPView alloc] initWithFrame:CGRectMakeZero()];
