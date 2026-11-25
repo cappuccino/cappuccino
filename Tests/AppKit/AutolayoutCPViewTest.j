@@ -133,6 +133,55 @@
 
 // A view added after a first layout pass must still be visited by the next one: it starts with
 // needsUpdateConstraints = YES, so its own -setNeedsUpdateConstraints:YES calls cannot light up the path.
+- (void)testRequestExtraUpdateConstraints
+{
+    var view = [[ExtraPassView alloc] initWithFrame:CGRectMakeZero()],
+        other = [[ExtraPassView alloc] initWithFrame:CGRectMakeZero()];
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [other setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [view setRequestsExtraPass:YES];
+    [contentView addSubview:view];
+    [contentView addSubview:other];
+    [[CPRunLoop mainRunLoop] performSelectors];
+
+    // The extra pass happens in the same layout: the view is clean afterwards.
+    XCTAssertEqual([view updateCount], 2);
+    XCTAssertEqual([other updateCount], 1);
+    XCTAssertFalse([view needsUpdateConstraints]);
+}
+
+- (void)testContentPrioritiesBackToDefault
+{
+    var view = [[CustomIntrinsicView alloc] initWithFrame:CGRectMakeZero()];
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [contentView addSubview:view];
+    var width = [[view widthAnchor] constraintEqualToConstant:300];
+    [width setPriority:700];
+    [width setActive:YES];
+    [[[view leftAnchor] constraintEqualToAnchor:[contentView leftAnchor]] setActive:YES];
+    [[[view topAnchor] constraintEqualToAnchor:[contentView topAnchor]] setActive:YES];
+    [[CPRunLoop mainRunLoop] performSelectors];
+    XCTAssertEqual([view frame].size.width, 300);
+
+    // The getters return the new priorities.
+    [view setContentHuggingPriority:800 forOrientation:CPLayoutConstraintOrientationHorizontal];
+    [view setContentCompressionResistancePriority:900 forOrientation:CPLayoutConstraintOrientationVertical];
+    XCTAssertEqual([view contentHuggingPriorityForOrientation:CPLayoutConstraintOrientationHorizontal], 800);
+    XCTAssertEqual([view contentHuggingPriorityForOrientation:CPLayoutConstraintOrientationVertical], CPLayoutPriorityDefaultLow);
+    XCTAssertEqual([view contentCompressionResistancePriorityForOrientation:CPLayoutConstraintOrientationVertical], 900);
+    XCTAssertEqual([view contentCompressionResistancePriorityForOrientation:CPLayoutConstraintOrientationHorizontal], CPLayoutPriorityDefaultHigh);
+    [[CPRunLoop mainRunLoop] performSelectors];
+    XCTAssertEqual([view frame].size.width, 50);
+
+    // Going back to the default value must not be ignored.
+    [view setContentHuggingPriority:CPLayoutPriorityDefaultLow forOrientation:CPLayoutConstraintOrientationHorizontal];
+    [view setContentCompressionResistancePriority:CPLayoutPriorityDefaultHigh forOrientation:CPLayoutConstraintOrientationVertical];
+    XCTAssertEqual([view contentHuggingPriorityForOrientation:CPLayoutConstraintOrientationHorizontal], CPLayoutPriorityDefaultLow);
+    XCTAssertEqual([view contentCompressionResistancePriorityForOrientation:CPLayoutConstraintOrientationVertical], CPLayoutPriorityDefaultHigh);
+    [[CPRunLoop mainRunLoop] performSelectors];
+    XCTAssertEqual([view frame].size.width, 300);
+}
+
 - (void)testAddViewAfterFirstLayoutPass
 {
     [[CPRunLoop mainRunLoop] performSelectors];
@@ -262,6 +311,25 @@
 - (void)observeValueForKeyPath:(CPString)keyPath ofObject:(id)object change:(CPDictionary)change                        context:(void)context
 {
     _didReceiveKVONotification = YES;
+}
+
+@end
+
+// Requests an extra update constraints pass in its first -updateConstraints.
+@implementation ExtraPassView : CPView
+{
+    BOOL      requestsExtraPass @accessors;
+    CPInteger updateCount       @accessors;
+}
+
+- (BOOL)updateConstraints
+{
+    updateCount++;
+
+    if (requestsExtraPass && updateCount === 1)
+        [self _requestExtraUpdateConstraints];
+
+    return [super updateConstraints];
 }
 
 @end

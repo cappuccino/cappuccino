@@ -196,6 +196,8 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
 
     return [aColor isEqual:anotherColor];
 }
+// Maximum number of update constraints passes in one -layoutSubtreeIfNeeded.
+var CPViewMaxUpdateConstraintsPasses = 8;
 
 /*!
     @ingroup appkit
@@ -343,6 +345,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     BOOL     _needsUpdateConstraints                    @accessors(property=needsUpdateConstraints);
     BOOL     _needsUpdateDeclaredConstraints            @accessors(getter=needsUpdateDeclaredConstraints);
     CPInteger _subtreeNeedsUpdateConstraint;
+    BOOL     _requestedExtraUpdateConstraints;
     // A regular contraint owned by a subview was added to the engine. The engine needs to solve.
     // TODO: If the view geometry is dirty, does it need to set its frame from the current engine variables ?
     unsigned int _geometryDirtyMask;
@@ -5832,6 +5835,10 @@ Updates the constraints for the receiving view and its subviews.
 
     if ((_subtreeNeedsUpdateConstraint & (1 << 0)) !== 0 && ![[self class] refusesConstraintBasedLayout])
     {
+        // Clear the flag before walking the subviews: a view invalidated during the walk (a view requesting an
+        // extra pass, or a view already visited) lights up the path again, and the next pass will follow it.
+        [self _setSubtreeNeedsUpdateConstraint:NO];
+
         //let max_count = _subtreeNeedsUpdateConstraint >> 1;
         //let update_count = 0;
 
@@ -5851,8 +5858,6 @@ Updates the constraints for the receiving view and its subviews.
             }
 */
         }];
-
-        [self _setSubtreeNeedsUpdateConstraint:NO];
     }
 
     result |= [self _updateConstraintsIfNeeded];
@@ -5865,11 +5870,35 @@ Updates the constraints for the receiving view and its subviews.
     if (_needsUpdateConstraints)
     {
         [self updateConstraints];
-        _needsUpdateConstraints = NO;
+
+        if (_requestedExtraUpdateConstraints)
+        {
+            // The view stays dirty and its path is lit: -layoutSubtreeIfNeeded will run another pass for it.
+            _requestedExtraUpdateConstraints = NO;
+        }
+        else
+            _needsUpdateConstraints = NO;
+
         return YES;
     }
 
     return NO;
+}
+
+/*
+    Requests another call of -updateConstraints once the current update constraints pass is done, i.e. once
+    the constraints of every view are in the engine (the pass goes from the subviews to their superviews: when a view
+    updates its constraints, those held by its ancestors are not up to date yet). Like -[NSView _requestExtraUpdateConstraints].
+*/
+- (void)_requestExtraUpdateConstraints
+{
+    _requestedExtraUpdateConstraints = YES;
+
+    // During its own -updateConstraints the view is still dirty and -setNeedsUpdateConstraints:YES is a no-op.
+    if (_needsUpdateConstraints)
+        [self _notifySuperviewThatSubviewNeedsUpdateConstraint];
+    else
+        [self setNeedsUpdateConstraints:YES];
 }
 
 /*!
@@ -5885,14 +5914,23 @@ Update constraints for the view.
 */
 - (BOOL)updateConstraints
 {
+    [self _updateAutoresizingConstraints];
+    [self _updateDeclaredConstraintsIfNeeded];
+
+    return [self _updateEngineWithPendingConstraintChanges];
+}
+
+/*
+    Applies the pending changes of the constraints held by the view (added, removed, new constant or priority) to the engine.
+    -updateConstraints calls it: in between, -addConstraints: and -removeConstraints: only mark the constraints as pending.
+*/
+- (BOOL)_updateEngineWithPendingConstraintChanges
+{
     var changed = NO,
         addIndexes = [CPIndexSet indexSet],
         removeIndexes = [CPIndexSet indexSet],
         updateConstantIndexes = [CPIndexSet indexSet],
         updatePriorityIndexes = [CPIndexSet indexSet];
-
-    [self _updateAutoresizingConstraints];
-    [self _updateDeclaredConstraintsIfNeeded];
 
     [_constraintsArray enumerateObjectsUsingBlock:function(aConstraint, idx, stop) {
         let flags = [aConstraint constraintFlags];
@@ -6119,20 +6157,28 @@ Updates the layout of the receiving view and its subviews based on the current v
     ENGINE_DEBUG([self _autolayoutId] + " layoutSubtreeIfNeeded START", "lime");
     _layoutLock = YES;
 
-    [_CPDisplayServer lock];
-    let didUpdateSomeConstraintsInSubtree = [self updateConstraintsForSubtreeIfNeeded];
-    [_CPDisplayServer unlock];
+    let passes = 0,
+        needsAnotherPass = NO;
 
-    // Clear the flag before solving: variable callbacks may invalidate constraints during -updateVariables
-    // (e.g. the window view intrinsic size following the window frame). Clearing it afterwards would lose
-    // those invalidations while their views keep _needsUpdateConstraints = YES, so that any later
-    // -setNeedsUpdateConstraints:YES becomes a no-op and the subtree never updates again.
-    [self _setSubtreeNeedsUpdateConstraint:NO];
-
-    if (didUpdateSomeConstraintsInSubtree)
+    do
     {
-        [[self _layoutEngine] updateVariables];
+        [_CPDisplayServer lock];
+        let didUpdateSomeConstraintsInSubtree = [self updateConstraintsForSubtreeIfNeeded];
+        [_CPDisplayServer unlock];
+
+        // The pass clears each flag before walking the subviews, so the path is lit again only by the views
+        // invalidated during the pass (including those requesting an extra pass) or while solving below:
+        // variable callbacks may invalidate constraints during -updateVariables (e.g. the window view intrinsic
+        // size following the window frame). Losing those invalidations would leave their views with
+        // _needsUpdateConstraints = YES, so that any later -setNeedsUpdateConstraints:YES would be a no-op.
+        if (didUpdateSomeConstraintsInSubtree)
+        {
+            [[self _layoutEngine] updateVariables];
+        }
+
+        needsAnotherPass = (_subtreeNeedsUpdateConstraint & (1 << 0)) !== 0;
     }
+    while (needsAnotherPass && ++passes < CPViewMaxUpdateConstraintsPasses);
 
     _layoutLock = NO;
     ENGINE_DEBUG([self _autolayoutId] + " layoutSubtreeIfNeeded END", "lime");
