@@ -150,6 +150,105 @@
     XCTAssertFalse([view needsUpdateConstraints]);
 }
 
+- (void)testSetNeedsUpdateConstraintsOnVisitedViewDuringPass
+{
+    var first = [[ExtraPassView alloc] initWithFrame:CGRectMakeZero()],
+        second = [[ExtraPassView alloc] initWithFrame:CGRectMakeZero()];
+    [first setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [second setTranslatesAutoresizingMaskIntoConstraints:NO];
+    // first is updated before second in the pass: second invalidates a view that was already visited.
+    [second setViewToInvalidate:first];
+    [contentView addSubview:first];
+    [contentView addSubview:second];
+    [[CPRunLoop mainRunLoop] performSelectors];
+
+    XCTAssertEqual([first updateCount], 2);
+    XCTAssertEqual([second updateCount], 1);
+    XCTAssertFalse([first needsUpdateConstraints]);
+
+    // The path must not stay dark: a later invalidation is honored.
+    [first setNeedsUpdateConstraints:YES];
+    [[CPRunLoop mainRunLoop] performSelectors];
+    XCTAssertEqual([first updateCount], 3);
+}
+
+- (void)testSubtreeNeedsUpdateConstraintCount
+{
+    var windowView = [[contentView window] _windowView],
+        container = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)],
+        child = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)],
+        grandChild = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 5, 5)],
+        other = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)];
+
+    [child addSubview:grandChild];
+    [container addSubview:child];
+    [container addSubview:other];
+    [contentView addSubview:container];
+    [self _assertSubtreeCounts:windowView message:@"after adding"];
+    XCTAssertEqual(container._subtreeNeedsUpdateConstraint, 2);
+
+    [[CPRunLoop mainRunLoop] performSelectors];
+    [self _assertSubtreeCounts:windowView message:@"after layout"];
+    XCTAssertFalse([windowView _needsUpdateConstraintsInSubtree]);
+    XCTAssertEqual(container._subtreeNeedsUpdateConstraint, 0);
+
+    // Lighting up the path, twice for the same subview of container: it is counted once.
+    [grandChild setNeedsUpdateConstraints:YES];
+    [other setNeedsUpdateConstraints:YES];
+    [child setNeedsUpdateConstraints:YES];
+    [self _assertSubtreeCounts:windowView message:@"after invalidating"];
+    XCTAssertEqual(container._subtreeNeedsUpdateConstraint, 2);
+    XCTAssertEqual(child._subtreeNeedsUpdateConstraint, 1);
+    XCTAssertEqual(contentView._subtreeNeedsUpdateConstraint, 1);
+
+    // Removing and moving views that need to update constraints.
+    [other removeFromSuperview];
+    [self _assertSubtreeCounts:windowView message:@"after removing"];
+    XCTAssertEqual(container._subtreeNeedsUpdateConstraint, 1);
+    [contentView addSubview:grandChild];
+    [self _assertSubtreeCounts:windowView message:@"after moving"];
+    XCTAssertEqual(child._subtreeNeedsUpdateConstraint, 0);
+
+    [[CPRunLoop mainRunLoop] performSelectors];
+    [self _assertSubtreeCounts:windowView message:@"after the second layout"];
+    XCTAssertFalse([windowView _needsUpdateConstraintsInSubtree]);
+    XCTAssertFalse([grandChild needsUpdateConstraints]);
+    XCTAssertFalse([child needsUpdateConstraints]);
+}
+
+- (void)testSubtreeNeedsUpdateConstraintRefusingView
+{
+    var windowView = [[contentView window] _windowView],
+        refusing = [[CPControl alloc] initWithFrame:CGRectMake(0, 0, 100, 100)],
+        inner = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)];
+
+    [refusing addSubview:inner];
+    [contentView addSubview:refusing];
+    [[CPRunLoop mainRunLoop] performSelectors];
+
+    // The subtree of a view refusing constraint based layout is never walked: it does not light up the path.
+    XCTAssertTrue([inner needsUpdateConstraints]);
+    XCTAssertFalse([refusing needsUpdateConstraints]);
+    XCTAssertFalse([windowView _needsUpdateConstraintsInSubtree]);
+    [self _assertSubtreeCounts:windowView message:@"refusing"];
+}
+
+// Checks that each count is the number of direct subviews needing to update constraints in their subtree.
+- (void)_assertSubtreeCounts:(CPView)aView message:(CPString)aMessage
+{
+    var expected = 0;
+
+    [[aView subviews] enumerateObjectsUsingBlock:function(aSubview)
+    {
+        if ([aSubview _needsUpdateConstraintsInSubtree])
+            expected++;
+
+        [self _assertSubtreeCounts:aSubview message:aMessage];
+    }];
+
+    XCTAssertEqual(aView._subtreeNeedsUpdateConstraint, expected, aMessage + ": " + [aView className] + " " + [aView _autolayoutId]);
+}
+
 - (void)testContentPrioritiesBackToDefault
 {
     var view = [[CustomIntrinsicView alloc] initWithFrame:CGRectMakeZero()];

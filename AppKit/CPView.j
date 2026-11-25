@@ -344,7 +344,7 @@ var CPViewMaxUpdateConstraintsPasses = 8;
 
     BOOL     _needsUpdateConstraints                    @accessors(property=needsUpdateConstraints);
     BOOL     _needsUpdateDeclaredConstraints            @accessors(getter=needsUpdateDeclaredConstraints);
-    CPInteger _subtreeNeedsUpdateConstraint;
+    CPInteger _subtreeNeedsUpdateConstraint; // number of direct subviews whose subtree (themselves included) needs to update constraints
     BOOL     _requestedExtraUpdateConstraints;
     // A regular contraint owned by a subview was added to the engine. The engine needs to solve.
     // TODO: If the view geometry is dirty, does it need to set its frame from the current engine variables ?
@@ -784,6 +784,9 @@ var CPViewMaxUpdateConstraintsPasses = 8;
         // lights up the path to the tracking areas of the subtree of aSubview
         if ([aSubview _hasTrackingAreasInSubtree])
             [self _subviewHasTrackingAreasInSubtreeDidChange:YES];
+
+        if ([aSubview _needsUpdateConstraintsInSubtree])
+            [self _subviewNeedsUpdateConstraintsInSubtreeDidChange:YES];
     }
 
     if (anIndex === CPNotFound || anIndex >= count)
@@ -861,9 +864,6 @@ var CPViewMaxUpdateConstraintsPasses = 8;
     {
         [aSubview _removeLocalEngineIfExists];
         [aSubview _constraintBasedLayoutSubtreeInit];
-
-        if ([aSubview needsUpdateConstraints] || [aSubview _subtreeNeedsUpdateConstraint])
-            [aSubview _notifySuperviewThatSubviewNeedsUpdateConstraint];
     }
 
     [self didAddSubview:aSubview];
@@ -913,6 +913,9 @@ var CPViewMaxUpdateConstraintsPasses = 8;
     // turns off the path to the tracking areas of the subtree in the former ancestors
     if ([self _hasTrackingAreasInSubtree])
         [_superview _subviewHasTrackingAreasInSubtreeDidChange:NO];
+
+    if ([self _needsUpdateConstraintsInSubtree])
+        [_superview _subviewNeedsUpdateConstraintsInSubtreeDidChange:NO];
 
     if (CPDOMAvailable)
     {
@@ -5070,7 +5073,13 @@ Returns whether the receiver depends on the constraint-based layout system.
     _engineIsUpdatingGeometry = NO;
     _needsUpdateConstraints = YES;
     _needsUpdateDeclaredConstraints = (_viewClassFlags & CPViewHasDeclaredConstraints) !== 0;
-    _subtreeNeedsUpdateConstraint = 0xFFFFFFFF; // initialy, we want to walk the full tree.
+    // The subviews are already there when decoding (they are added before this method is called).
+    _subtreeNeedsUpdateConstraint = 0;
+    for (var i = 0, count = _subviews.length; i < count; i++)
+    {
+        if ([_subviews[i] _needsUpdateConstraintsInSubtree])
+            _subtreeNeedsUpdateConstraint++;
+    }
     _localEngineSetupDone = NO;
     _layoutLock = NO;
     _geometryDirtyMask = 0;
@@ -5759,63 +5768,48 @@ Updates the constraints for the receiving view and its subviews.
 */
 - (void)setNeedsUpdateConstraints:(BOOL)needsUpdate
 {
-    if (needsUpdate !== _needsUpdateConstraints)
-    {
-        _needsUpdateConstraints = needsUpdate;
+    if (needsUpdate === _needsUpdateConstraints)
+        return;
 
-        if (needsUpdate)
-        {
-            ENGINE_DEBUG([self _autolayoutId] + " setNeedsUpdateConstraints:YES", "lime");
-            [self _notifySuperviewThatSubviewNeedsUpdateConstraint];
-        }
-    }
+    if (needsUpdate)
+        ENGINE_DEBUG([self _autolayoutId] + " setNeedsUpdateConstraints:YES", "lime");
+
+    var wasNeeded = [self _needsUpdateConstraintsInSubtree];
+    _needsUpdateConstraints = needsUpdate;
+    [self _needsUpdateConstraintsInSubtreeDidChangeFrom:wasNeeded];
 }
 
 /*
-    In this method with light up a path up to the window indicating what subviews needs to update its constraints.
-    When the window needs to layout, it will walk down the path and add the constraints to the kiwi solver in -updateConstraints
-    Currently we go up to the window but it should be possible to stop before and call setNeedsLayout on the appropriate root view.
+    A view needs to update constraints in its subtree when it needs to update its own constraints, or when
+    _subtreeNeedsUpdateConstraint, the number of its direct subviews needing to update constraints in their subtree,
+    is not zero. Views refusing constraint based layout are never walked: their subviews do not count.
+
+    Each view is counted at most once by its superview: the count changes only when the state of a subview changes,
+    and the change goes up to the ancestors only as long as their own state changes (lighting up or turning off the path).
+    The root view (the window view) asks its window for a layout when its state changes to YES.
 */
-- (void)_notifySuperviewThatSubviewNeedsUpdateConstraint
+- (BOOL)_needsUpdateConstraintsInSubtree
 {
-    if (_superview !== nil)
-    {
-        [_superview _incrementSubviewsNeedsUpdateCounter];
-        [_superview _notifySubtreeNeedsUpdateConstraints];
-    }
+    return _needsUpdateConstraints || (_subtreeNeedsUpdateConstraint > 0 && ![[self class] refusesConstraintBasedLayout]);
 }
 
-- (void)_incrementSubviewsNeedsUpdateCounter
+- (void)_needsUpdateConstraintsInSubtreeDidChangeFrom:(BOOL)wasNeeded
 {
-    let count = (_subtreeNeedsUpdateConstraint >> 1) + 1;
-    _subtreeNeedsUpdateConstraint = (1 << 0) | (count << 1);
+    var isNeeded = [self _needsUpdateConstraintsInSubtree];
+
+    if (isNeeded !== wasNeeded && _superview)
+        [_superview _subviewNeedsUpdateConstraintsInSubtreeDidChange:isNeeded];
 }
 
-- (void)_notifySubtreeNeedsUpdateConstraints
+- (void)_subviewNeedsUpdateConstraintsInSubtreeDidChange:(BOOL)isNeeded
 {
-    [self _setSubtreeNeedsUpdateConstraint:YES];
+    // While decoding, the count is computed from the decoded subviews in -_initAutolayoutIvars.
+    if (_subtreeNeedsUpdateConstraint == null)
+        return;
 
-    if (_superview)
-    {
-        [_superview _notifySubtreeNeedsUpdateConstraints];
-    }
-}
-
-- (void)_setSubtreeNeedsUpdateConstraint:(BOOL)needsUpdate
-{
-    if (needsUpdate)
-    {
-        _subtreeNeedsUpdateConstraint |= (1 << 0);
-    }
-    else
-    {
-        _subtreeNeedsUpdateConstraint = 0;
-    }
-}
-
-- (BOOL)_subtreeNeedsUpdateConstraint
-{
-    return (_subtreeNeedsUpdateConstraint & (1 << 0)) !== 0;
+    var wasNeeded = [self _needsUpdateConstraintsInSubtree];
+    _subtreeNeedsUpdateConstraint += isNeeded ? 1 : -1;
+    [self _needsUpdateConstraintsInSubtreeDidChangeFrom:wasNeeded];
 }
 
 /*!
@@ -5831,36 +5825,26 @@ Updates the constraints for the receiving view and its subviews.
 {
 // Recursively update constraints from bottom to top.
 
-    var result = [self needsUpdateConstraints];
+    var result = NO;
 
-    if ((_subtreeNeedsUpdateConstraint & (1 << 0)) !== 0 && ![[self class] refusesConstraintBasedLayout])
+    if (_subtreeNeedsUpdateConstraint > 0 && ![[self class] refusesConstraintBasedLayout])
     {
-        // Clear the flag before walking the subviews: a view invalidated during the walk (a view requesting an
-        // extra pass, or a view already visited) lights up the path again, and the next pass will follow it.
-        [self _setSubtreeNeedsUpdateConstraint:NO];
+        // Walk only the subviews counted in _subtreeNeedsUpdateConstraint, and stop when there is none left.
+        // A copy: updating the constraints of a subview may change the hierarchy.
+        var subviews = [_subviews copy];
 
-        //let max_count = _subtreeNeedsUpdateConstraint >> 1;
-        //let update_count = 0;
-
-        [[self subviews] enumerateObjectsUsingBlock:function(aSubview, idx, stop)
+        for (var i = 0, count = subviews.length; i < count && _subtreeNeedsUpdateConstraint > 0; i++)
         {
-            //ENGINE_DEBUG([self _autolayoutId] + " updateConstraintsForSubtreeIfNeeded max_count=" + max_count + " [[self subviews] idx]=" + idx, "lime");
+            var aSubview = subviews[i];
 
-            if ([aSubview updateConstraintsForSubtreeIfNeeded])
-            {
+            // A view invalidated after it was visited (e.g. requesting an extra pass) stays counted: next pass.
+            if (aSubview._superview === self && [aSubview _needsUpdateConstraintsInSubtree] && [aSubview updateConstraintsForSubtreeIfNeeded])
                 result = YES;
-                //update_count++;
-            }
-/*
-            if (update_count === max_count)
-            {
-                //stop(YES);
-            }
-*/
-        }];
+        }
     }
 
-    result |= [self _updateConstraintsIfNeeded];
+    if ([self _updateConstraintsIfNeeded])
+        result = YES;
 
     return result;
 }
@@ -5873,11 +5857,15 @@ Updates the constraints for the receiving view and its subviews.
 
         if (_requestedExtraUpdateConstraints)
         {
-            // The view stays dirty and its path is lit: -layoutSubtreeIfNeeded will run another pass for it.
+            // The view stays dirty, and counted by its superview: -layoutSubtreeIfNeeded will run another pass for it.
             _requestedExtraUpdateConstraints = NO;
         }
-        else
+        else if (_needsUpdateConstraints)
+        {
+            var wasNeeded = [self _needsUpdateConstraintsInSubtree];
             _needsUpdateConstraints = NO;
+            [self _needsUpdateConstraintsInSubtreeDidChangeFrom:wasNeeded];
+        }
 
         return YES;
     }
@@ -5893,12 +5881,7 @@ Updates the constraints for the receiving view and its subviews.
 - (void)_requestExtraUpdateConstraints
 {
     _requestedExtraUpdateConstraints = YES;
-
-    // During its own -updateConstraints the view is still dirty and -setNeedsUpdateConstraints:YES is a no-op.
-    if (_needsUpdateConstraints)
-        [self _notifySuperviewThatSubviewNeedsUpdateConstraint];
-    else
-        [self setNeedsUpdateConstraints:YES];
+    [self setNeedsUpdateConstraints:YES];
 }
 
 /*!
@@ -6150,7 +6133,7 @@ Updates the layout of the receiving view and its subviews based on the current v
 
 - (void)layoutSubtreeIfNeeded
 {
-    if (_layoutLock || (_subtreeNeedsUpdateConstraint & (1 << 0)) === 0)
+    if (_layoutLock || ![self _needsUpdateConstraintsInSubtree])
     {
         return;
     }
@@ -6166,19 +6149,20 @@ Updates the layout of the receiving view and its subviews based on the current v
         let didUpdateSomeConstraintsInSubtree = [self updateConstraintsForSubtreeIfNeeded];
         [_CPDisplayServer unlock];
 
-        // The pass clears each flag before walking the subviews, so the path is lit again only by the views
-        // invalidated during the pass (including those requesting an extra pass) or while solving below:
-        // variable callbacks may invalidate constraints during -updateVariables (e.g. the window view intrinsic
-        // size following the window frame). Losing those invalidations would leave their views with
-        // _needsUpdateConstraints = YES, so that any later -setNeedsUpdateConstraints:YES would be a no-op.
+        // Variable callbacks may invalidate constraints while solving (e.g. the window view intrinsic size
+        // following the window frame).
         if (didUpdateSomeConstraintsInSubtree)
         {
             [[self _layoutEngine] updateVariables];
         }
 
-        needsAnotherPass = (_subtreeNeedsUpdateConstraint & (1 << 0)) !== 0;
+        // Another pass for the views invalidated during this pass (including those requesting an extra pass) or while solving.
+        needsAnotherPass = [self _needsUpdateConstraintsInSubtree];
     }
     while (needsAnotherPass && ++passes < CPViewMaxUpdateConstraintsPasses);
+
+    if (needsAnotherPass)
+        CPLog.warn([self _autolayoutId] + " constraints still need update after " + CPViewMaxUpdateConstraintsPasses + " update constraints passes");
 
     _layoutLock = NO;
     ENGINE_DEBUG([self _autolayoutId] + " layoutSubtreeIfNeeded END", "lime");

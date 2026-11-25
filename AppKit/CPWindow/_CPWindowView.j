@@ -1588,16 +1588,12 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
     return _layoutAnchorDelegateBlock;
 }
 
-- (void)_notifySubtreeNeedsUpdateConstraints
+- (void)_needsUpdateConstraintsInSubtreeDidChangeFrom:(BOOL)wasNeeded
 {
-    _subtreeNeedsUpdateConstraint |= (1 << 0);
-    [[self window] setNeedsLayout];
-}
+    [super _needsUpdateConstraintsInSubtreeDidChangeFrom:wasNeeded];
 
-- (void)_notifySuperviewThatSubviewNeedsUpdateConstraint
-{
-    _subtreeNeedsUpdateConstraint |= (1 << 0);
-    [[self window] setNeedsLayout];
+    if (!wasNeeded && [self _needsUpdateConstraintsInSubtree])
+        [[self window] setNeedsLayout];
 }
 
 @end
