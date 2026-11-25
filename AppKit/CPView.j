@@ -5513,6 +5513,15 @@ Sets the priority with which a view resists being made larger than its intrinsic
 
     if (contentHuggingPriority !== aPriority)
     {
+        let huggingPriorities = CGSizeMakeCopy([self _contentHuggingPriorities]);
+
+        if (anOrientation == CPLayoutConstraintOrientationHorizontal)
+            huggingPriorities.width = aPriority;
+        else
+            huggingPriorities.height = aPriority;
+
+        _huggingPriorities = huggingPriorities;
+
         let constraint = [self _contentSizeConstraintsInOrientation:anOrientation];
         [constraint setHuggingPriority:aPriority];
         [self _addOrRemoveContentSizeConstraint:constraint];
@@ -5563,6 +5572,15 @@ Sets the priority with which a view resists being made smaller than its intrinsi
 
     if (contentCompressionResistancePriority !== aPriority)
     {
+        let compressionPriorities = CGSizeMakeCopy([self _contentCompressionResistancePriorities]);
+
+        if (anOrientation == CPLayoutConstraintOrientationHorizontal)
+            compressionPriorities.width = aPriority;
+        else
+            compressionPriorities.height = aPriority;
+
+        _compressionPriorities = compressionPriorities;
+
         let constraint = [self _contentSizeConstraintsInOrientation:anOrientation];
         [constraint setCompressPriority:aPriority];
         [self _addOrRemoveContentSizeConstraint:constraint];
