@@ -419,6 +419,7 @@
 {
     BOOL      requestsExtraPass @accessors;
     CPInteger updateCount       @accessors;
+    CPView    viewToInvalidate  @accessors;
 }
 
 - (BOOL)updateConstraints
@@ -427,6 +428,9 @@
 
     if (requestsExtraPass && updateCount === 1)
         [self _requestExtraUpdateConstraints];
+
+    if (viewToInvalidate && updateCount === 1)
+        [viewToInvalidate setNeedsUpdateConstraints:YES];
 
     return [super updateConstraints];
 }
