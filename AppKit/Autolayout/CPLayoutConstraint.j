@@ -26,6 +26,9 @@
 
 @global kiwi
 @global CPDOMAvailable
+#if DEBUG
+@global AutolayoutColor
+#endif
 
 @class CPLayoutConstraintEngine
 @class CPLayoutAnchor

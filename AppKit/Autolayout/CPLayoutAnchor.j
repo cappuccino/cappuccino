@@ -32,6 +32,9 @@
 
 @global _CPLayoutItemIsDescendantOf
 @global CPDOMAvailable
+#if DEBUG
+@global AutolayoutColor
+#endif
 
 @typedef Expression
 @typedef Variable

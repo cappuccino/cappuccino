@@ -29,6 +29,9 @@
 @import "CPLayoutConstraint.j"
 @import "kiwi.js"
 
+#if DEBUG
+@global AutolayoutColor
+#endif
 @global kiwi
 @global CPDOMAvailable
 @class CPView
