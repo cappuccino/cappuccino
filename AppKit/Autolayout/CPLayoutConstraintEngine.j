@@ -124,10 +124,14 @@
 */
 
 // ‼️ HOT PATH
-- (void)_updateSolverConstraint:(JSObject)aSolverConstraint toConstant:(CPInteger)aConstant
+/*
+    Adds aDelta to the constant of the right hand side of the solver constraint (lhs op rhs + constant).
+    The other constants of the solver constraint expression (e.g. the constants of the anchors) are kept.
+*/
+- (void)_updateSolverConstraint:(JSObject)aSolverConstraint byAddingToConstant:(float)aDelta
 {
     try {
-        _simplexSolver.updateConstantTo(aSolverConstraint, aConstant);
+        _simplexSolver.updateConstantBy(aSolverConstraint, aDelta);
         ENGINE_INFO("updated constraint constant: " + aSolverConstraint.toString());
     } catch (err) {
         ENGINE_ERROR("Solver Error: " + err.message);

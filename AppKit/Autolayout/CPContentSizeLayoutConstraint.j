@@ -101,7 +101,9 @@ const CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate = 1 << 0,
 {
     let variable         = [self variableInEngine:anEngine],
         priority         = (aRelation == CPLayoutRelationGreaterThanOrEqual) ? [self compressPriority] : [self huggingPriority],
-        constant         = [self constant];
+        constant         = [self _frameBasedConstant];
+
+    _solverConstant = constant;
 
     let strength = [CPLayoutConstraintEngine _strengthForPriority:priority];
     let operator = (aRelation == CPLayoutRelationGreaterThanOrEqual) ? kiwi.Operator.Ge : kiwi.Operator.Le;

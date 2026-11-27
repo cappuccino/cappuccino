@@ -112,6 +112,8 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     // 1. Modify the solver constraints. Used in -setConstant and -setProperty.
     // 2. Check if the solver constraints generated from the CPLayoutConstraint are actually in the solver. Used in -isActive.
     Map                 _solverCache;
+    // The frame based constant of the solver constraints (see -_updateConstantInEngine:).
+    float               _solverConstant;
 }
 
 + (CPSet)keyPathsForValuesAffectingValueForKey:(CPString)aKey
@@ -193,6 +195,7 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
 {
     _container = nil;
     _solverCache = new Map();
+    _solverConstant = 0;
     _constraintFlags = 0;
     _relation = CPLayoutRelationEqual;
 
@@ -255,6 +258,8 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
         constant          = [self _frameBasedConstant],
         strength          = [CPLayoutConstraintEngine _strengthForPriority:[self priority]],
         operator          = OperatorForRelation([self relation]);
+
+    _solverConstant = constant;
 
     var lhs_term = [firstAnchor expressionInContext:secondAnchor inEngine:anEngine];
     var secondExp = (secondAnchor == nil) ? [CPLayoutConstraintEngine expressionFromConstant:0] : [secondAnchor expressionInContext:firstAnchor inEngine:anEngine];
@@ -491,6 +496,7 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     }
 }
 
+/*
 - (void)_updateConstantInEngine:(CPLayoutConstraintEngine)anEngine
 {
     let engine_constraints = [self _solverConstraintsInEngine:anEngine createIfNeeded:NO];
@@ -500,6 +506,26 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     for (let i = 0; i < engine_constraints.length; i++) {
         [anEngine _updateSolverConstraint:engine_constraints[i] toConstant:_constant];
     }
+}
+*/
+
+- (void)_updateConstantInEngine:(CPLayoutConstraintEngine)anEngine
+{
+    let engine_constraints = [self _solverConstraintsInEngine:anEngine createIfNeeded:NO];
+
+    CPAssert(engine_constraints !== NULL, _cmd + " Engine solver constraints cache should not be NULL for constraint %@", [self description]);
+
+    let constant = [self _frameBasedConstant],
+        delta = constant - _solverConstant;
+
+    if (delta === 0)
+        return;
+
+    for (let i = 0; i < engine_constraints.length; i++) {
+        [anEngine _updateSolverConstraint:engine_constraints[i] byAddingToConstant:delta];
+    }
+
+    _solverConstant = constant;
 }
 
 - (void)_updatePriorityInEngine:(CPLayoutConstraintEngine)anEngine
