@@ -146,6 +146,7 @@
     if (!_toolbarBackgroundView)
     {
         _toolbarBackgroundView = [[CPView alloc] initWithFrame:CGRectMakeZero()];
+        [_toolbarBackgroundView setIdentifier:@"_toolbarBackgroundView"];
 
         [_toolbarBackgroundView setBackgroundColor:[self valueForThemeAttribute:@"toolbar-background-color"]];
         [_toolbarBackgroundView setAutoresizingMask:CPViewWidthSizable];

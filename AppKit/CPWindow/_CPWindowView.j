@@ -1253,6 +1253,7 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
             shadowHeight = [self currentValueForThemeAttribute:@"shadow-height"];
 
         _sheetShadowView = [[CPView alloc] initWithFrame:CGRectMake(FLOOR((myWidth - shadowWidth) / 2), 0, shadowWidth, shadowHeight)];
+        [_sheetShadowView setIdentifier:@"_sheetShadowView"];
         [_sheetShadowView setAutoresizingMask:CPViewWidthSizable];
         [self addSubview:_sheetShadowView];
     }
