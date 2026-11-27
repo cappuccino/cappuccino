@@ -336,8 +336,8 @@ var CPViewMaxUpdateConstraintsPasses = 8;
     CPArray       _internalConstraints          @accessors(property=_internalConstraints);
     CPArray       _contentSizeConstraints       @accessors(getter=_contentSizeConstraints);
 
-    CGSize   _huggingPriorities                 @accessors(getter=_huggingPriorities);
-    CGSize   _compressionPriorities             @accessors(getter=_compressionPriorities);
+    CGSize   _huggingPriorities                 @accessors(property=_huggingPriorities);
+    CGSize   _compressionPriorities             @accessors(property=_compressionPriorities);
     BOOL     _translatesAutoresizingMaskIntoConstraints @accessors(property=translatesAutoresizingMaskIntoConstraints);
 
     CGSize   _storedIntrinsicContentSize                @accessors(property=storedIntrinsicContentSize);
@@ -5260,6 +5260,7 @@ Returns whether the receiver depends on the constraint-based layout system.
     return CGSizeMake(CPLayoutPriorityDefaultHigh, CPLayoutPriorityDefaultHigh);
 }
 
+/*
 - (CGSize)_contentHuggingPriorities
 {
     if (_huggingPriorities == nil)
@@ -5274,6 +5275,73 @@ Returns whether the receiver depends on the constraint-based layout system.
         _compressionPriorities = [[self class] _defaultCompressionPriorities];
 
     return _compressionPriorities;
+}
+*/
+
+/*
+    Like Apple (-[NSView _contentHuggingPriorities]): the priorities set with -setContentHuggingPriority:forOrientation:
+    (or decoded) are stored in _huggingPriorities; otherwise the default priorities of the instance are returned.
+    The defaults are not cached anymore: they may depend on the state of the view (an editable text field, the bezel
+    style of a button, the type of a box, ...). Subclasses override -_defaultContentHuggingPriorities, not this method,
+    so that the priorities set by the user always win. When the defaults change, call -_defaultContentPrioritiesDidChange.
+*/
+- (CGSize)_contentHuggingPriorities
+{
+    return _huggingPriorities || [self _defaultContentHuggingPriorities];
+}
+
+- (CGSize)_contentCompressionResistancePriorities
+{
+    return _compressionPriorities || [self _defaultContentCompressionResistancePriorities];
+}
+
+/*
+    The default priorities of the instance. The default implementations return the default priorities of the class.
+*/
+- (CGSize)_defaultContentHuggingPriorities
+{
+    return [[self class] _defaultHuggingPriorities];
+}
+
+- (CGSize)_defaultContentCompressionResistancePriorities
+{
+    return [[self class] _defaultCompressionPriorities];
+}
+
+/*
+    Updates the priorities of the existing content size constraints after a change of the default priorities
+    (-_defaultContentHuggingPriorities or -_defaultContentCompressionResistancePriorities). The priorities set by
+    the user are kept.
+*/
+- (void)_defaultContentPrioritiesDidChange
+{
+    if (_huggingPriorities && _compressionPriorities)
+        return;
+
+    var needsUpdateConstraints = NO;
+
+    for (var orientation = CPLayoutConstraintOrientationHorizontal; orientation <= CPLayoutConstraintOrientationVertical; orientation++)
+    {
+        var constraint = _contentSizeConstraints[orientation];
+
+        if (!constraint)
+            continue;
+
+        var huggingPriority = [self contentHuggingPriorityForOrientation:orientation],
+            compressionPriority = [self contentCompressionResistancePriorityForOrientation:orientation];
+
+        if ([constraint huggingPriority] === huggingPriority && [constraint compressPriority] === compressionPriority)
+            continue;
+
+        [constraint setHuggingPriority:huggingPriority];
+        [constraint setCompressPriority:compressionPriority];
+        [self _addOrRemoveContentSizeConstraint:constraint];
+
+        needsUpdateConstraints = YES;
+    }
+
+    if (needsUpdateConstraints)
+        [self setNeedsUpdateConstraints:YES];
 }
 
 - (void)_setNeedsConstraintBasedLayout
@@ -5356,6 +5424,8 @@ Returns whether the receiver depends on the constraint-based layout system.
     @return A size indicating the natural size for the receiving view based on its intrinsic properties.
 
     @discussion The default width and height values of this property are set to CPViewNoIntrinsicMetric. For a custom view, you can override this property and use it to communicate what size you would like your view to be based on its content. You might do this in cases where the layout system cannot determine the size of the view based solely on its current constraints. For example, a text field might override this method and return an intrinsic size based on the text it contains. The intrinsic size you supply must be independent of the content frame, because there’s no way to dynamically communicate a changed width to the layout system based on a changed height. If your custom view has no intrinsic size for a given dimension, you can set the corresponding dimension to the CPViewNoIntrinsicMetric.
+
+    Like Apple, the intrinsic size is the size of the alignment rect (see -alignmentRectInsets), not the size of the frame.
 */
 - (CGSize)intrinsicContentSize
 {
@@ -5423,6 +5493,42 @@ The insets (in points) from the view’s frame that define its content rectangle
 - (CGInset)alignmentRectInsets
 {
     return CGInsetMakeZero();
+}
+
+/*
+    Like Apple, -intrinsicContentSize is expressed in the alignment rect: these helpers convert a frame size
+    computed by an -intrinsicContentSize implementation to the alignment rect, and back.
+    The insets are the -alignmentRectInsets, used by the layout engine (-[CPLayoutAnchor alignmentRectOffset]).
+    CPViewNoIntrinsicMetric dimensions are kept.
+*/
+- (CGSize)_alignmentRectSizeForFrameSize:(CGSize)aSize
+{
+    var inset = [self alignmentRectInsets],
+        width = aSize.width,
+        height = aSize.height;
+
+    if (width !== CPViewNoIntrinsicMetric)
+        width = MAX(width - inset.left - inset.right, 0);
+
+    if (height !== CPViewNoIntrinsicMetric)
+        height = MAX(height - inset.top - inset.bottom, 0);
+
+    return CGSizeMake(width, height);
+}
+
+- (CGSize)_frameSizeForAlignmentRectSize:(CGSize)aSize
+{
+    var inset = [self alignmentRectInsets],
+        width = aSize.width,
+        height = aSize.height;
+
+    if (width !== CPViewNoIntrinsicMetric)
+        width += inset.left + inset.right;
+
+    if (height !== CPViewNoIntrinsicMetric)
+        height += inset.top + inset.bottom;
+
+    return CGSizeMake(width, height);
 }
 
 - (void)_addOrRemoveContentSizeConstraint:(CPContentSizeLayoutConstraint)aConstraint
