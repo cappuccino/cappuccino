@@ -351,11 +351,17 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     return @"view";
 }
 
+/*
+    2026-11-27: a view whose theme gave no nib2cib-adjustment-frame read nil instead of a zero
+    rect. Cause: the class default was changed to null when Aristo3 was added. A zero rect leaves
+    the frame unchanged, and a caller that offsets the adjustment, such as nib2cib's NSButton,
+    can rely on a rect.
+*/
 + (CPDictionary)themeAttributes
 {
     return @{
              @"css-based": NO,
-             @"nib2cib-adjustment-frame": [CPNull null],
+             @"nib2cib-adjustment-frame": CGRectMakeZero(),
              @"direct-nib2cib-adjustment": NO,
              @"dynamic-set": [CPNull null]
              };
