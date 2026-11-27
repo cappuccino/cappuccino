@@ -38,11 +38,16 @@
     return @"tooltip";
 }
 
+/*
+    2026-11-27: the tool tip declared background-color, stroke-color, stroke-width and
+    border-radius, set to clear and zero, although nothing read them. Cause: when the tool tip
+    moved to CSS, drawRect: was emptied and the attributes were kept only so that the themes
+    that set them still built. They are removed here and from the themes. The tool tip draws
+    from bezel-color, a CSS dictionary that the window view applies to its outer bounds.
+*/
 + (CPDictionary)themeAttributes
 {
     return @{
-        // 1. The DOM-based CSS rendering attributes. 
-        // _CPWindowView will natively apply this to the outer window bounds.
         @"bezel-color":[CPColor colorWithCSSDictionary:@{
             @"background-color": @"#FFFFCA",
             @"border": @"1px solid #B0B0B0",
@@ -50,13 +55,7 @@
             @"box-sizing": @"border-box",
             @"box-shadow": @"0px 1px 3px rgba(0,0,0,0.25)"
         }],
-        @"color": [CPColor blackColor],
-        
-        // 2. Legacy attributes zeroed out to satisfy the build process/theme inheritance
-        @"background-color": [CPColor clearColor],
-        @"stroke-color": [CPColor clearColor],
-        @"stroke-width": 0.0,
-        @"border-radius": 0.0
+        @"color": [CPColor blackColor]
     };
 }
 

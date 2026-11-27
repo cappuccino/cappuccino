@@ -759,11 +759,7 @@
    "vertical-alignment": "2"
   },
   "_CPToolTipWindowView": {
-   "background-color": "CPColor:rgba(255, 255, 202, 1)",
-   "border-radius": "2",
-   "color": "CPColor:rgba(0, 0, 0, 1)",
-   "stroke-color": "CPColor:rgba(227, 227, 227, 1)",
-   "stroke-width": "1"
+   "color": "CPColor:rgba(0, 0, 0, 1)"
   },
   "_CPToolbarView": {
    "content-inset": "{\"bottom\":4,\"left\":10,\"right\":4,\"top\":4}",

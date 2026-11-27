@@ -8418,12 +8418,6 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
     }],
 
     themeValues = [
-         // Legacy overrides zeroed out to prevent canvas interference
-         [@"stroke-color",       [CPColor clearColor]],
-         [@"stroke-width",       0.0],
-         [@"border-radius",      0.0],
-         [@"background-color",   [CPColor clearColor]],
-
          // --- Standard Theme Mappings ---
          [@"bezel-color",        bezelColor],
          [@"color",             [CPColor blackColor]],

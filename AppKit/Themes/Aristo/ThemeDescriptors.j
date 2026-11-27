@@ -2956,10 +2956,6 @@ function ButtonBarImageAction()
 
         themeValues =
         [
-            [@"stroke-color",       [CPColor colorWithHexString:@"E3E3E3"]],
-            [@"stroke-width",       1.0],
-            [@"border-radius",      2.0],
-            [@"background-color",   [CPColor colorWithHexString:@"FFFFCA"]],
             [@"color",              [CPColor blackColor]]
         ];
 
