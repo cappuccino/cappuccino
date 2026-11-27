@@ -211,6 +211,11 @@ var _CPCibCustomResourceClassNameKey    = @"_CPCibCustomResourceClassNameKey",
     return NO;
 }
 
+- (BOOL)isMaterialIconImage
+{
+    return NO;
+}
+
 - (unsigned)loadStatus
 {
     return CPImageLoadStatusCompleted;
