@@ -26,7 +26,7 @@
     [contentView setTranslatesAutoresizingMaskIntoConstraints:YES];
 
     var view = [[CustomLayout alloc] initWithFrame:CGRectMake(200, 200, 200, 200)];
-    [subview setIdentifier:"blue"];
+    [view setIdentifier:"blue"];
     [view setColor:[CPColor blueColor]];
     [view setAutoresizingMask:CPViewMinXMargin | CPViewMaxXMargin | CPViewMinYMargin | CPViewMaxYMargin];
     [view setCenter:[contentView center]];
