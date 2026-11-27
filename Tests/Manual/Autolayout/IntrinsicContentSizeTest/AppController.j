@@ -92,7 +92,7 @@
 
     [[self subviews] enumerateObjectsUsingBlock:function(view, idx, stop)
     {
-        if ([view tag] !== 999)
+        //if ([view tag] !== 999)
             [self drawAlignmentRectForView:view inContext:context];
     }];
 }
@@ -122,6 +122,7 @@
     CGContextMoveToPoint(aContext, minx - offset, (miny + maxy) / 2);
     CGContextAddLineToPoint(aContext, maxx + offset, (miny + maxy) / 2);
     CGContextClosePath(aContext);
+    CGContextSetBlendMode(kCGBlendModeDestinationAtop);
     CGContextSetStrokeColor(aContext, [CPColor greenColor]);
     CGContextStrokePath(aContext);
 }
