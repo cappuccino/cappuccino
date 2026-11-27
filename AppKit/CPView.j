@@ -4845,6 +4845,12 @@ var CPViewAutoresizingMaskKey       = @"CPViewAutoresizingMask",
 // MARK: -
 // MARK: ConstraintBasedLayout
         [self _initAutolayoutIvars];
+        // The subviews are already there when decoding.
+        [_subviews enumerateObjectsUsingBlock:function(subview, idx, stop)
+        {
+            if ([subview _needsUpdateConstraintsInSubtree])
+                _subtreeNeedsUpdateConstraint++;
+        }];
 
         if ([aCoder containsValueForKey:CPViewConstraints])
         {
@@ -5073,13 +5079,7 @@ Returns whether the receiver depends on the constraint-based layout system.
     _engineIsUpdatingGeometry = NO;
     _needsUpdateConstraints = YES;
     _needsUpdateDeclaredConstraints = (_viewClassFlags & CPViewHasDeclaredConstraints) !== 0;
-    // The subviews are already there when decoding (they are added before this method is called).
     _subtreeNeedsUpdateConstraint = 0;
-    for (var i = 0, count = _subviews.length; i < count; i++)
-    {
-        if ([_subviews[i] _needsUpdateConstraintsInSubtree])
-            _subtreeNeedsUpdateConstraint++;
-    }
     _localEngineSetupDone = NO;
     _layoutLock = NO;
     _geometryDirtyMask = 0;
