@@ -3813,7 +3813,6 @@
    "sizeToFit",
    "startAnimation:",
    "stopAnimation:",
-   "updateBackgroundColor",
    "usesThreadedAnimation"
   ],
   "CPPropertyListSerialization": [],

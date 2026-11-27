@@ -800,6 +800,19 @@ var ButtonBarItemSetBordered = function(anItem, shouldBeBordered)
     return CGRectMake(bounds.size.width - _resizeControlViewSize.width - _resizeControlViewInset.right - _resizeControlViewInset.left, 0, _resizeControlViewSize.width + _resizeControlViewInset.left + _resizeControlViewInset.right, _resizeControlViewSize.height + _resizeControlViewInset.top + _resizeControlViewInset.bottom);
 }
 
+/*
+    2026-11-27: an application that asked for the resize control frame raised an unrecognized
+    selector. Cause: the rewrite that added a resize control on each side replaced this method
+    with leftResizeControlFrame and rightResizeControlFrame, but did not keep it with the other
+    single-control methods it maps onto the two-sided model. It returns the frame of the left
+    control when the bar has one, as resizeControlIsLeftAligned reports, and of the right
+    control otherwise.
+*/
+- (CGRect)resizeControlFrame
+{
+    return _hasLeftResizeControl ? [self leftResizeControlFrame] : [self rightResizeControlFrame];
+}
+
 - (CGRect)rectForEphemeralSubviewNamed:(CPString)aName
 {
     if (aName === @"left-resize-control-view")
