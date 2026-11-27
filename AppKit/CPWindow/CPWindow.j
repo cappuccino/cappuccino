@@ -5710,7 +5710,7 @@ Subclasses should not override this method.
 {
     if (_needsLayout)
     {
-        ENGINE_DEBUG('CPWindow -layoutIfNeeded', 'lime');
+        ENGINE_DEBUG('CPWindow -layoutIfNeeded');
         [_windowView layoutSubtreeIfNeeded];
         _needsLayout = NO;
     }

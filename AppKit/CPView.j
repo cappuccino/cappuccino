@@ -5794,7 +5794,7 @@ Updates the constraints for the receiving view and its subviews.
         return;
 
     if (needsUpdate)
-        ENGINE_DEBUG([self _autolayoutId] + " setNeedsUpdateConstraints:YES", "lime");
+        ENGINE_DEBUG([self _autolayoutId] + " setNeedsUpdateConstraints:YES");
 
     var wasNeeded = [self _needsUpdateConstraintsInSubtree];
     _needsUpdateConstraints = needsUpdate;
@@ -6160,7 +6160,7 @@ Updates the layout of the receiving view and its subviews based on the current v
     {
         return;
     }
-    ENGINE_DEBUG([self _autolayoutId] + " layoutSubtreeIfNeeded START", "lime");
+    ENGINE_DEBUG([self _autolayoutId] + " layoutSubtreeIfNeeded START");
     _layoutLock = YES;
 
     let passes = 0,
@@ -6188,7 +6188,7 @@ Updates the layout of the receiving view and its subviews based on the current v
         CPLog.warn([self _autolayoutId] + " constraints still need update after " + CPViewMaxUpdateConstraintsPasses + " update constraints passes");
 
     _layoutLock = NO;
-    ENGINE_DEBUG([self _autolayoutId] + " layoutSubtreeIfNeeded END", "lime");
+    ENGINE_DEBUG([self _autolayoutId] + " layoutSubtreeIfNeeded END");
 }
 
 - (void)layoutSubtreeAtWindowLevelIfNeeded
@@ -6214,7 +6214,7 @@ Updates the layout of the receiving view and its subviews based on the current v
     {
         _layoutAnchorDelegateBlock = function(anAnchor) {
             ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anAnchor name] + ' to ' + [anAnchor valueInEngine:layoutEngine], 'red');
-            ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 3) & 0x0F), 'blue');
+            ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 3) & 0x0F));
             _geometryDirtyMask |= [anAnchor _anchorType];
             [self _updateGeometryIfNeeded];
             [self setNeedsLayout];
@@ -6272,7 +6272,7 @@ Updates the layout of the receiving view and its subviews based on the current v
 
 - (void)_updateGeometry
 {
-    ENGINE_DEBUG([self _autolayoutId] + " _updateGeometry", "lime");
+    ENGINE_DEBUG([self _autolayoutId] + " _updateGeometry");
     _engineIsUpdatingGeometry = YES;
     let engine = [self _layoutEngine];
 
@@ -6576,7 +6576,7 @@ Updates the layout of the receiving view and its subviews based on the current v
 - (void)valueOfAnchor:(CPLayoutAnchor)anAnchor didChangeInEngine:(CPLayoutConstraintEngine)anEngine
 {
     ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anAnchor name] + ' to ' + [anAnchor valueInEngine:anEngine], 'red');
-    ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 3) & 0x0F), 'blue');
+    ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 3) & 0x0F));
 
     _geometryDirtyMask |= [anAnchor _anchorType];
     [self _updateGeometryIfNeeded];
@@ -6932,3 +6932,23 @@ function _CPViewFlagsToString(flags)
 
     return result;
 };
+
+#if DEBUG
+// Used by Autolayout debug macros, see AppKit/Autolayout/macros.h
+function AutolayoutColor(caller) {
+    if (caller === undefined)
+        return "white";
+    else if ([caller isKindOfClass:[CPWindow class]])
+        return "green";
+    else if ([caller isKindOfClass:[CPView class]])
+        return "yellow";
+    else if ([caller isKindOfClass:[CPLayoutConstraint class]])
+        return "blue";
+    else if ([caller isKindOfClass:[CPLayoutConstraintEngine class]])
+        return "cyan";
+    else if ([caller isKindOfClass:[CPLayoutAnchor class]])
+        return "gray";
+    else return "white";
+}
+
+#endif
