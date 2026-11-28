@@ -87,6 +87,13 @@ var NSViewAutoresizingMask = 0x3F,
         */
         if ([aCoder containsValueForKey:@"NSViewShadow"])
             [self setShadow:[aCoder decodeObjectForKey:@"NSViewShadow"]];
+
+        // MARK: ConstraintBasedLayout
+        // Initialize the autolayout ivars like -[CPView initWithCoder:] does (before decoding the constraints and
+        // the priorities). Without this, the setters called by the NS_initWithCoder: of the subclasses
+        // (-setBezelStyle: -> -_defaultContentPrioritiesDidChange...) fail on nil ivars (_contentSizeConstraints...).
+        [self _initAutolayoutIvars];
+
         if ([aCoder containsValueForKey:@"NSViewConstraints"])
             _internalConstraints = [aCoder decodeObjectForKey:@"NSViewConstraints"];
 
@@ -169,6 +176,26 @@ var NSViewAutoresizingMask = 0x3F,
 
         [self setFrame:finalFrame];
     }
+}
+
+@end
+
+// MARK: -
+// MARK: ConstraintBasedLayout
+
+@implementation CPView (ConstraintBasedLayout)
+
+/*
+    Overrides -[CPView invalidateIntrinsicContentSize] in nib2cib.
+
+    nib2cib only converts the views: no layout is computed. The setters called while decoding (-setFont:, -setTitle:,
+    -setBezeled:...) invalidate the intrinsic content size, but there is nothing to invalidate. Besides, the views
+    decoded by nib2cib are not initialized by -initWithFrame: or -initWithCoder:, so their autolayout ivars are not
+    set (-_initAutolayoutIvars is not called) and the invalidation fails (_storedIntrinsicContentSize is nil).
+    The intrinsic content size is computed when the cib is loaded.
+*/
+- (void)invalidateIntrinsicContentSize
+{
 }
 
 @end
