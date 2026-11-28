@@ -460,6 +460,19 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     }
 }
 
+/*
+    Updates the constant of the constraint in the engine at the next update of the constraints, without changing
+    the constant: used when the frame based constant changes (see -[CPView _updateLayoutEngineAlignmentMetrics]).
+*/
+- (void)_setNeedsUpdateConstant
+{
+    if ([self isActive])
+    {
+        _constraintFlags |= CPLayoutConstraintPendingUpdateConstant;
+        [_container setNeedsUpdateConstraints:YES];
+    }
+}
+
 - (void)_setConstant:(CPInteger)aConstant
 {
     if (aConstant !== _constant) {

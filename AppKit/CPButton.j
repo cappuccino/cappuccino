@@ -1051,6 +1051,42 @@ CPButtonImageOffset   = 3.0;
     return size;
 }
 
+/*
+    The baselines are computed by CPControl (-_baselineMetrics) at the intrinsic content size: the title is in the
+    content rect (content-inset), below or above the image when the image is above or below the title, like
+    -[_CPImageAndTextView layoutSubviews]. An image only button has no text (its baselines are its bottom and top).
+*/
+- (CGRect)_baselineTextRectForFrameSize:(CGSize)aSize
+{
+    var contentVisualState = [self _contentVisualState],
+        imagePosition = [self valueForThemeAttribute:@"image-position"],
+        image = [self _currentImage],
+        rect = [self contentRectForBounds:CGRectMake(0.0, 0.0, aSize.width, aSize.height)];
+
+    if (!image || imagePosition === CPNoImage)
+        return rect;
+
+    if (imagePosition === CPImageOnly)
+        return nil;
+
+    var imageHeight = [image size].height + [self valueForThemeAttribute:@"image-offset" inState:contentVisualState];
+
+    if (imagePosition === CPImageAbove)
+    {
+        rect.origin.y += imageHeight;
+        rect.size.height -= imageHeight;
+    }
+    else if (imagePosition === CPImageBelow)
+        rect.size.height -= imageHeight;
+
+    return rect;
+}
+
+- (CPVerticalTextAlignment)_baselineVerticalAlignment
+{
+    return [self valueForThemeAttribute:@"vertical-alignment" inState:[self _contentVisualState]];
+}
+
 @end
 
 @implementation CPButton (NS)

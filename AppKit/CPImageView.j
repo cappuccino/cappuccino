@@ -655,6 +655,14 @@ function _CPImageViewRecordsAreSame(aRecord, anotherRecord)
     return [image size];
 }
 
+- (CGInset)alignmentRectInsets
+{
+    if (!_hasShadow || !_shadowView)
+        return CGInsetMakeZero();
+
+    return CGInsetMake([_shadowView topInset], [_shadowView rightInset], [_shadowView bottomInset], [_shadowView leftInset]);
+}
+
 @end
 
 @implementation CPImageViewValueBinder : CPBinder

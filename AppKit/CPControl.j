@@ -1156,6 +1156,7 @@ var CPControlTransientThemeStates = nil;
     return [self _alignmentRectSizeForFrameSize:size];
 }
 
+/*
 - (CGInset)alignmentRectInsets
 {
     if ([self hasThemeAttribute:@"bezel-inset"])
@@ -1163,8 +1164,104 @@ var CPControlTransientThemeStates = nil;
 
     return CGInsetMakeZero();
 }
+*/
+
+// MARK: ConstraintBasedLayout
+// Modified: the bezel-inset is read in -_alignmentThemeState instead of the current theme state.
+- (CGInset)alignmentRectInsets
+{
+    if ([self hasThemeAttribute:@"bezel-inset"])
+        return [self valueForThemeAttribute:@"bezel-inset" inState:[self _alignmentThemeState]];
+
+    return CGInsetMakeZero();
+}
+
+/*
+    The theme state used for the alignment rect: the current theme state without the transient states.
+*/
+- (ThemeState)_alignmentThemeState
+{
+    if (!CPControlTransientThemeStates)
+        CPControlTransientThemeStates = CPThemeState(CPThemeStateEditing, CPThemeStateHighlighted, CPThemeStateHovered, CPThemeStateSelected, CPThemeStateDisabled, CPThemeStateFirstResponder, CPThemeStateKeyWindow, CPThemeStateMainWindow, CPThemeStateAutocompleting);
+
+    return [self themeState].without(CPControlTransientThemeStates);
+}
+
+- (float)baselineOffsetFromBottom
+{
+    var metrics = [self _baselineMetrics];
+
+    return metrics ? metrics.lastBaselineOffsetFromBottom : 0.0;
+}
+
+- (float)firstBaselineOffsetFromTop
+{
+    var metrics = [self _baselineMetrics];
+
+    return metrics ? metrics.firstBaselineOffsetFromTop : 0.0;
+}
+
+/*
+    The rect of the (first line of) text in a frame of the given size, nil if the control displays no text.
+*/
+- (CGRect)_baselineTextRectForFrameSize:(CGSize)aSize
+{
+    return nil;
+}
+
+- (CPVerticalTextAlignment)_baselineVerticalAlignment
+{
+    return [self currentValueForThemeAttribute:@"vertical-alignment"];
+}
+
+- (CGSize)_baselineFrameSize
+{
+    // During -invalidateIntrinsicContentSize, the intrinsic content size it has just computed.
+    var intrinsicSize = [self _intrinsicContentSizeForAlignmentMetrics],
+        frameSize = [self frameSize],
+        size = [self _frameSizeForAlignmentRectSize:intrinsicSize];
+
+    if (intrinsicSize.width === CPViewNoIntrinsicMetric)
+        size.width = frameSize.width;
+
+    if (intrinsicSize.height === CPViewNoIntrinsicMetric)
+        size.height = frameSize.height;
+
+    return size;
+}
+
+- (JSObject)_baselineMetrics
+{
+    var frameSize = [self _baselineFrameSize],
+        textRect = [self _baselineTextRectForFrameSize:frameSize];
+
+    if (!textRect)
+        return nil;
+
+    var baseline = _CPControlBaselineInTextRect(textRect, [self _baselineVerticalAlignment], [self font]),
+        insets = [self alignmentRectInsets];
+
+    return {
+        firstBaselineOffsetFromTop: baseline - insets.top,
+        lastBaselineOffsetFromBottom: frameSize.height - insets.bottom - baseline
+    };
+}
 
 @end
+
+var _CPControlBaselineInTextRect = function(aRect, aVerticalAlignment, aFont)
+{
+    var lineHeight = [aFont defaultLineHeightForFont],
+        y = CGRectGetMinY(aRect),
+        height = CGRectGetHeight(aRect);
+
+    if (aVerticalAlignment === CPCenterVerticalTextAlignment)
+        y += (height - lineHeight) / 2.0;
+    else if (aVerticalAlignment === CPBottomVerticalTextAlignment)
+        y += height - lineHeight - 1.0;
+
+    return ROUND(y) + [aFont ascender];
+};
 
 var CPControlActionKey                  = @"CPControlActionKey",
     CPControlControlSizeKey             = @"CPControlControlSizeKey",

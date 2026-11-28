@@ -2,7 +2,9 @@
 @import <AppKit/CPApplication.j>
 @import <AppKit/CPText.j>
 @import <AppKit/CPRadio.j>
+@import <AppKit/CPCheckBox.j>
 @import <AppKit/CPObjectController.j>
+@import <AppKit/_CPCibCustomResource.j>
 
 @implementation CPButtonTest : OJTestCase
 {
@@ -400,6 +402,20 @@
     [button setState:CPOnState];
 
     [self assertFalse:[button _imageVisualState].hasThemeState(CPThemeStateSelected) message:@"an on/off push button does not show its state in its image"];
+}
+
+// While the themes are built (jake), the theme images are _CPCibCustomResource objects:
+// -intrinsicContentSize (called by -invalidateIntrinsicContentSize from -setTitle:) must accept them.
+- (void)testIntrinsicContentSizeWithCibCustomResourceImage
+{
+    var checkBox = [[CPCheckBox alloc] initWithFrame:CGRectMake(0, 0, 100, 20)],
+        resource = [_CPCibCustomResource imageResourceWithName:@"check-box-image.png" size:CGSizeMake(16, 16)];
+
+    [checkBox setValue:resource forThemeAttribute:@"image" inState:CPThemeStateNormal];
+    [checkBox setTitle:@"Check box"];
+
+    // The image is taken into account (no text measurement in ojtest).
+    [self assertTrue:[checkBox intrinsicContentSize].width >= 16];
 }
 
 @end

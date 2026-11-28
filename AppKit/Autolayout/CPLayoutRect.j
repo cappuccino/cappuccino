@@ -465,6 +465,23 @@
     return CGInsetMakeZero();
 }
 
+// MARK: ConstraintBasedLayout
+// See -[CPView _layoutEngineAlignmentRectInsets].
+- (CGInset)_layoutEngineAlignmentRectInsets
+{
+    return [self alignmentRectInsets];
+}
+
+- (float)_layoutEngineFirstBaselineOffsetFromTop
+{
+    return 0.0;
+}
+
+- (float)_layoutEngineLastBaselineOffsetFromBottom
+{
+    return 0.0;
+}
+
 - (CGRect)frame
 {
     return CGRectMakeZero();

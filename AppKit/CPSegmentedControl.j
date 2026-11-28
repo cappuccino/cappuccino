@@ -926,7 +926,25 @@
 
     var size = [_cell cellSize];
 
-    return CGSizeMake(size.width, size.height);
+    return [self _alignmentRectSizeForFrameSize:CGSizeMake(size.width, size.height)];
+}
+
+- (CGSize)_baselineFrameSize
+{
+    var size = _cell ? [_cell cellSize] : CGSizeMakeZero();
+
+    return CGSizeMake([self frameSize].width, size.height > 0 ? size.height : [self frameSize].height);
+}
+
+- (CGRect)_baselineTextRectForFrameSize:(CGSize)aSize
+{
+    if ([self segmentCount] === 0)
+        return nil;
+
+    // Same vertical geometry as -contentFrameForSegment:.
+    var contentInset = [_cell _themeValueForAttribute:@"content-inset" forSegment:0 inView:self] || CGInsetMakeZero();
+
+    return CGRectMake(0.0, contentInset.top, aSize.width, aSize.height - contentInset.top - contentInset.bottom);
 }
 
 @end

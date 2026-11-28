@@ -341,6 +341,12 @@ var CPViewMaxUpdateConstraintsPasses = 8;
     BOOL     _translatesAutoresizingMaskIntoConstraints @accessors(property=translatesAutoresizingMaskIntoConstraints);
 
     CGSize   _storedIntrinsicContentSize                @accessors(property=storedIntrinsicContentSize);
+    // The alignment metrics used by the constants of the constraints in the engine (see -_layoutEngineAlignmentRectInsets).
+    CGInset  _layoutEngineAlignmentRectInsets;
+    float    _layoutEngineFirstBaselineOffsetFromTop;
+    float    _layoutEngineLastBaselineOffsetFromBottom;
+    // The intrinsic content size computed by -invalidateIntrinsicContentSize while it updates the alignment metrics.
+    CGSize   _alignmentMetricsIntrinsicContentSize;
 
     BOOL     _needsUpdateConstraints                    @accessors(property=needsUpdateConstraints);
     BOOL     _needsUpdateDeclaredConstraints            @accessors(getter=needsUpdateDeclaredConstraints);
@@ -5089,6 +5095,10 @@ Returns whether the receiver depends on the constraint-based layout system.
     _constraintsArray = @[];
     _declaredConstraints = NULL;
     _storedIntrinsicContentSize = CGSizeMake(CPViewNoIntrinsicMetric, CPViewNoIntrinsicMetric);
+    _layoutEngineAlignmentRectInsets = nil;
+    _layoutEngineFirstBaselineOffsetFromTop = nil;
+    _layoutEngineLastBaselineOffsetFromBottom = nil;
+    _alignmentMetricsIntrinsicContentSize = nil;
     _layoutAnchorDelegateBlock = NULL;
 
     _leftAnchor = NULL;
@@ -5444,6 +5454,33 @@ The distance (in points) between the bottom of the view’s alignment rectangle 
 }
 
 /*!
+The distance (in points) between the top of the view’s alignment rectangle and its topmost baseline.
+
+- (float)firstBaselineOffsetFromTop
+
+@discussion The default value of this property is 0. For views that contain text, override this property and return
+    the distance between the top of the alignment rectangle and the baseline of the first line of text
+    (used by -firstBaselineAnchor). Like Apple, the value should not depend on the frame: the controls compute it
+    at their intrinsic content size.
+*/
+- (float)firstBaselineOffsetFromTop
+{
+    return 0.0;
+}
+
+/*!
+The distance (in points) between the bottom of the view’s alignment rectangle and its bottommost baseline.
+
+- (float)lastBaselineOffsetFromBottom
+
+@discussion The default value of this property is -baselineOffsetFromBottom (used by -lastBaselineAnchor and -baselineAnchor).
+*/
+- (float)lastBaselineOffsetFromBottom
+{
+    return [self baselineOffsetFromBottom];
+}
+
+/*!
 Returns the view’s alignment rectangle for a given frame.
 
 - (CGRect)alignmentRectForFrame:(CGRect)frame
@@ -5531,10 +5568,145 @@ The insets (in points) from the view’s frame that define its content rectangle
     return CGSizeMake(width, height);
 }
 
+/*
+    The layout engine converts the constants of the constraints to frame based constants with the alignment metrics
+    of the items: -alignmentRectInsets, -firstBaselineOffsetFromTop and -lastBaselineOffsetFromBottom
+    (-[CPLayoutAnchor alignmentRectOffset], -[CPLayoutConstraint _frameBasedConstant]).
+    The metrics are cached when they are first used, so that their changes can be detected:
+    -_updateLayoutEngineAlignmentMetrics (called by -invalidateIntrinsicContentSize) updates the constants of the
+    constraints of the view when they change. The baselines are cached separately: they are computed only when
+    a baseline anchor is used.
+*/
+- (CGInset)_layoutEngineAlignmentRectInsets
+{
+    if (!_layoutEngineAlignmentRectInsets)
+        _layoutEngineAlignmentRectInsets = [self alignmentRectInsets];
+
+    return _layoutEngineAlignmentRectInsets;
+}
+
+- (float)_layoutEngineFirstBaselineOffsetFromTop
+{
+    if (_layoutEngineFirstBaselineOffsetFromTop == nil)
+        _layoutEngineFirstBaselineOffsetFromTop = [self firstBaselineOffsetFromTop];
+
+    return _layoutEngineFirstBaselineOffsetFromTop;
+}
+
+- (float)_layoutEngineLastBaselineOffsetFromBottom
+{
+    if (_layoutEngineLastBaselineOffsetFromBottom == nil)
+        _layoutEngineLastBaselineOffsetFromBottom = [self lastBaselineOffsetFromBottom];
+
+    return _layoutEngineLastBaselineOffsetFromBottom;
+}
+
+/*
+    The baselines of the controls are computed at their intrinsic content size (see -[CPControl _baselineFrameSize]).
+    -invalidateIntrinsicContentSize has just computed it: it is given to the update of the alignment metrics, so that
+    it is not computed again. Outside of this update, the intrinsic content size is computed.
+*/
+- (CGSize)_intrinsicContentSizeForAlignmentMetrics
+{
+    return _alignmentMetricsIntrinsicContentSize || [self intrinsicContentSize];
+}
+
+- (BOOL)_updateLayoutEngineAlignmentMetricsWithIntrinsicContentSize:(CGSize)anIntrinsicContentSize
+{
+    _alignmentMetricsIntrinsicContentSize = anIntrinsicContentSize;
+
+    var changed = [self _updateLayoutEngineAlignmentMetrics];
+
+    _alignmentMetricsIntrinsicContentSize = nil;
+
+    return changed;
+}
+
+- (BOOL)_updateLayoutEngineAlignmentMetrics
+{
+    var changed = NO;
+
+    // The metrics not used by the engine yet are not computed.
+    if (_layoutEngineAlignmentRectInsets)
+    {
+        var insets = [self alignmentRectInsets];
+
+        if (!CGInsetEqualToInset(insets, _layoutEngineAlignmentRectInsets))
+        {
+            _layoutEngineAlignmentRectInsets = insets;
+            changed = YES;
+        }
+    }
+
+    if (_layoutEngineFirstBaselineOffsetFromTop != nil)
+    {
+        var firstBaseline = [self firstBaselineOffsetFromTop];
+
+        if (firstBaseline !== _layoutEngineFirstBaselineOffsetFromTop)
+        {
+            _layoutEngineFirstBaselineOffsetFromTop = firstBaseline;
+            changed = YES;
+        }
+    }
+
+    if (_layoutEngineLastBaselineOffsetFromBottom != nil)
+    {
+        var lastBaseline = [self lastBaselineOffsetFromBottom];
+
+        if (lastBaseline !== _layoutEngineLastBaselineOffsetFromBottom)
+        {
+            _layoutEngineLastBaselineOffsetFromBottom = lastBaseline;
+            changed = YES;
+        }
+    }
+
+    if (!changed)
+        return NO;
+
+    // The constraints of the view are installed in the view or in one of its ancestors.
+    var view = self;
+
+    while (view)
+    {
+        [[view _constraintsArray] enumerateObjectsUsingBlock:function(aConstraint, idx, stop)
+        {
+            if ([[aConstraint firstAnchor] _referenceItem] === self || [[aConstraint secondAnchor] _referenceItem] === self)
+                [aConstraint _setNeedsUpdateConstant];
+        }];
+
+        view = [view superview];
+    }
+
+    return YES;
+}
+
+/*
 - (void)_addOrRemoveContentSizeConstraint:(CPContentSizeLayoutConstraint)aConstraint
 {
     let orientation = [aConstraint orientation];
     let metric = GetInstrinsicMetricInOrientation([self intrinsicContentSize], orientation);
+
+    if (metric !== CPViewNoIntrinsicMetric)
+    {
+        [self addConstraint:aConstraint];
+    }
+    else
+    {
+        [self removeConstraint:aConstraint];
+    }
+}
+*/
+
+// MARK: ConstraintBasedLayout
+- (void)_addOrRemoveContentSizeConstraint:(CPContentSizeLayoutConstraint)aConstraint
+{
+    [self _addOrRemoveContentSizeConstraint:aConstraint withIntrinsicContentSize:[self intrinsicContentSize]];
+}
+
+- (void)_addOrRemoveContentSizeConstraint:(CPContentSizeLayoutConstraint)aConstraint withIntrinsicContentSize:(CGSize)anIntrinsicContentSize
+{
+    let orientation = [aConstraint orientation];
+    let metric = GetInstrinsicMetricInOrientation(anIntrinsicContentSize, orientation);
 
     if (metric !== CPViewNoIntrinsicMetric)
     {
@@ -5553,16 +5725,22 @@ Invalidates the view’s intrinsic content size.
 
 @discussion Call this when something changes in your custom view that invalidates its intrinsic content size. This allows the constraint-based layout system to take the new intrinsic content size into account in its next layout pass.
 */
+// MARK: ConstraintBasedLayout
 - (void)invalidateIntrinsicContentSize
 {
     // The windowView invalidates the full tree when the window is ordered in, so we don't need to invalidate before that.
     if (CPDOMAvailable && ![_window _hasBeenOrderedIn])
     {
+        [self _updateLayoutEngineAlignmentMetrics];
+
         ENGINE_INFO([self _autolayoutId] + " invalidateIntrinsicContentSize EXIT - WINDOW NOT ORDERED YET");
         return;
     }
 
     let intrinsicContentSize = [self intrinsicContentSize];
+
+    // The baselines are computed at the intrinsic content size: it is not computed again.
+    [self _updateLayoutEngineAlignmentMetricsWithIntrinsicContentSize:intrinsicContentSize];
 
     if (CGSizeEqualToSize(intrinsicContentSize, _storedIntrinsicContentSize)) {
         ENGINE_INFO([self _autolayoutId] + " invalidateIntrinsicContentSize EXIT - NO SIZE CHANGE");
@@ -5573,14 +5751,16 @@ Invalidates the view’s intrinsic content size.
     {
         let wConstraint = [self _contentSizeConstraintsInOrientation:CPLayoutConstraintOrientationHorizontal];
         [wConstraint setConstant:GetInstrinsicMetricInOrientation(intrinsicContentSize, CPLayoutConstraintOrientationHorizontal)];
-        [self _addOrRemoveContentSizeConstraint:wConstraint];
+        // [self _addOrRemoveContentSizeConstraint:wConstraint];
+        [self _addOrRemoveContentSizeConstraint:wConstraint withIntrinsicContentSize:intrinsicContentSize];
     }
 
     if (intrinsicContentSize.height !== _storedIntrinsicContentSize.height)
     {
         let hConstraint = [self _contentSizeConstraintsInOrientation:CPLayoutConstraintOrientationVertical];
         [hConstraint setConstant:GetInstrinsicMetricInOrientation(intrinsicContentSize, CPLayoutConstraintOrientationVertical)];
-        [self _addOrRemoveContentSizeConstraint:hConstraint];
+        // [self _addOrRemoveContentSizeConstraint:hConstraint];
+        [self _addOrRemoveContentSizeConstraint:hConstraint withIntrinsicContentSize:intrinsicContentSize];
     }
 
     [self setNeedsUpdateConstraints:YES];

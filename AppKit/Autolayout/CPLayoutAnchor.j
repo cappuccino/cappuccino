@@ -267,7 +267,8 @@ const VALID_ANCHOR_ATTRIBUTES_AS_ENGINE_VARIABLE = new Uint8Array([CPLayoutAttri
         return 0.0;
     }
 
-    var inset = [[self _referenceItem] alignmentRectInsets],
+    var item = [self _referenceItem],
+        inset = [item _layoutEngineAlignmentRectInsets],
         offset = 0;
 
     switch (_attribute)
@@ -282,9 +283,9 @@ const VALID_ANCHOR_ATTRIBUTES_AS_ENGINE_VARIABLE = new Uint8Array([CPLayoutAttri
         break;
         case CPLayoutAttributeBottom   : offset = inset.bottom;
         break;
-        case CPLayoutAttributeFirstBaseline :
+        case CPLayoutAttributeFirstBaseline : offset = -inset.top - [item _layoutEngineFirstBaselineOffsetFromTop];
+        break;
         case CPLayoutAttributeLastBaseline  :
-        case CPLayoutAttributeBaseline : offset = inset.bottom + [_item baselineOffsetFromBottom];
         break;
         case CPLayoutAttributeWidth    : offset = inset.left + inset.right;
         break;
@@ -852,11 +853,15 @@ const VALID_ANCHOR_ATTRIBUTES_AS_ENGINE_VARIABLE = new Uint8Array([CPLayoutAttri
 
     switch (anAttribute)
     {
-        case CPLayoutAttributeLastBaseline:
         case CPLayoutAttributeFirstBaseline:
+            multiplier = 0;
+            name = "firstBaseline";
+            break;
+        case CPLayoutAttributeLastBaseline:
         case CPLayoutAttributeBaseline:
             multiplier = 1;
             name = "baseline";
+            break;
         case CPLayoutAttributeBottom:
             multiplier = 1;
             name = "bottom";

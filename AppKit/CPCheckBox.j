@@ -147,24 +147,6 @@ CPCheckBoxImageOffset = 4.0;
 
     return visualState;
 }
-// MARK: -
-// MARK: ConstraintBasedLayout
-- (CGSize)intrinsicContentSize
-{
-    var size = [super _minimumFrameSize],
-    contentView = [self ephemeralSubviewNamed:@"content-view"];
-
-    var minSize = [self currentValueForThemeAttribute:@"min-size"],
-    maxSize = [self currentValueForThemeAttribute:@"max-size"];
-
-    // Here we always add the min size to the control which is the size of the view of the checkBox
-    size.width += minSize.width + CPCheckBoxImageOffset;
-
-    if (maxSize.width >= 0.0)
-    size.width = MIN(size.width, maxSize.width);
-
-    return size;
-}
 
 @end
 
