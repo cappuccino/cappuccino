@@ -286,6 +286,7 @@ const VALID_ANCHOR_ATTRIBUTES_AS_ENGINE_VARIABLE = new Uint8Array([CPLayoutAttri
         case CPLayoutAttributeFirstBaseline : offset = -inset.top - [item _layoutEngineFirstBaselineOffsetFromTop];
         break;
         case CPLayoutAttributeLastBaseline  :
+        case CPLayoutAttributeBaseline : offset = inset.bottom + [item _layoutEngineLastBaselineOffsetFromBottom];
         break;
         case CPLayoutAttributeWidth    : offset = inset.left + inset.right;
         break;
