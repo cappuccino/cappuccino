@@ -3989,6 +3989,24 @@ setBoundsOrigin:
     return (_ephemeralSubviewsForNames[aViewName] || nil);
 }
 
+- (CPView)removeEphemeralSubviewNamed:(CPString)aViewName
+{
+    if (_ephemeralSubviewsForNames === nil)
+    {
+        return;
+    }
+
+    let view = _ephemeralSubviewsForNames[aViewName];
+
+    if (view !== nil)
+    {
+        [view removeFromSuperview];
+
+        [_ephemeralSubviews removeObject:view];
+        delete _ephemeralSubviewsForNames[aViewName];
+    }
+}
+
 @end
 
 @implementation CPView (CSSTheming)
