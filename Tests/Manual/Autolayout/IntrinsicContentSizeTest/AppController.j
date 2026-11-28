@@ -9,34 +9,16 @@
 @import <Foundation/Foundation.j>
 @import <AppKit/AppKit.j>
 
+@class AlignmentOverlayView
+
 @implementation AppController : CPObject
 {
     @outlet CPWindow    theWindow;
-    CPMutableArray fittingConstraints;
 }
 
 - (void)awakeFromCib
 {
-    // This is called when the cib is done loading.
-    // You can implement this method on any object instantiated from a Cib.
-    // It's a useful hook for setting up current UI values, and other things.
 
-    // In this case, we want the window from Cib to become our full browser window
-    [theWindow setFullPlatformWindow:YES];
-
-    fittingConstraints = @[];
-    var contentView = [theWindow contentView];
-
-    [[contentView subviews] enumerateObjectsUsingBlock:function(aView, idx, stop)
-    {
-        let fittingSize = [aView fittingSize];
-        console.log("%c" + [aView _autolayoutId] + " fitting size:" + CPStringFromSize(fittingSize), "color:salmon;font-weight:bolder");
-        let wConstraint = [CPLayoutConstraint constraintWithItem:aView attribute:CPLayoutAttributeWidth relatedBy:CPLayoutRelationEqual toItem:NULL attribute:CPLayoutAttributeNotAnAttribute multiplier:1 constant:fittingSize.width];
-        [wConstraint setPriority:999];
-        let hConstraint = [CPLayoutConstraint constraintWithItem:aView attribute:CPLayoutAttributeHeight relatedBy:CPLayoutRelationEqual toItem:NULL attribute:CPLayoutAttributeNotAnAttribute multiplier:1 constant:fittingSize.height];
-        [hConstraint setPriority:999];
-        [fittingConstraints addObjectsFromArray:@[wConstraint, hConstraint]];
-    }];
 }
 
 - (IBAction)showAlignRects:(id)sender
@@ -44,14 +26,68 @@
     [[theWindow contentView] setShowAlignRects:[sender state]];
 }
 
-- (IBAction)fitAll:(id)sender
+- (IBAction)showIntrinsicSizes:(id)sender
 {
     [[theWindow contentView] setShowIntrinsicSize:[sender state]];
 }
 
 @end
 
+/*
+    ContentView draws the frames of its subviews (below the controls). The lines (alignment rects, intrinsic size rects)
+    are drawn by an AlignmentOverlayView, its last subview, so they are drawn over the controls.
+*/
 @implementation ContentView : CPView
+{
+    AlignmentOverlayView overlayView;
+}
+
+- (void)awakeFromCib
+{
+    overlayView = [[AlignmentOverlayView alloc] initWithFrame:[self bounds]];
+    [overlayView setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    [overlayView setHitTests:NO];
+    [self addSubview:overlayView];
+}
+
+- (void)setShowAlignRects:(BOOL)show
+{
+    [overlayView setShowAlignRects:show];
+}
+
+- (void)setShowIntrinsicSize:(BOOL)show
+{
+    [overlayView setShowIntrinsicSize:show];
+}
+
+// The views that are measured: not the checkboxes (tag 999) nor the overlay.
+- (CPArray)measuredSubviews
+{
+    return [[self subviews] filteredArrayUsingBlock:function(aView)
+    {
+        return aView !== overlayView && [aView tag] !== 999;
+    }];
+}
+
+- (void)drawRect:(CGRect)aRect
+{
+    var context = [[CPGraphicsContext currentContext] graphicsPort];
+
+    CGContextSetFillColor(context, [CPColor colorWithRed:0.8 green:0.8 blue:1 alpha: 0.3]);
+
+    [[self measuredSubviews] enumerateObjectsUsingBlock:function(aView, idx, stop)
+    {
+        CGContextFillRect(context, [aView frame]);
+    }];
+}
+
+@end
+
+/*
+    Transparent view over the controls of the ContentView (its superview). It does not receive the events.
+    The subviews of the ContentView and the overlay share the same coordinate system (the overlay fills its superview).
+*/
+@implementation AlignmentOverlayView : CPView
 {
     BOOL showAlignRects;
     BOOL showIntrinsicSize;
@@ -81,28 +117,24 @@
 
 - (void)drawRect:(CGRect)aRect
 {
+    if (!showAlignRects && !showIntrinsicSize)
+        return;
+
     var context = [[CPGraphicsContext currentContext] graphicsPort];
 
-    [[self subviews] enumerateObjectsUsingBlock:function(aView, idx, stop)
+    [[[self superview] measuredSubviews] enumerateObjectsUsingBlock:function(aView, idx, stop)
     {
-        if ([aView tag] !== 999) {
-            const frame = [aView frame];
-            CGContextSetFillColor(context, [CPColor colorWithRed:0.8 green:0.8 blue:1 alpha: 0.3]);
-            CGContextFillRect(context, frame);
-
-            const alignmentRectForFrame = [aView alignmentRectForFrame:frame];
-            if (showAlignRects) {
-                [self strokeRect:alignmentRectForFrame withColor:[CPColor redColor] inContext:context];
-            }
-            if (showIntrinsicSize) {
-                const intrinsicSize = [aView intrinsicContentSize];
-                if (intrinsicSize.width > 0 || intrinsicSize.height > 0) {
-                    const intrinsicRect = CGRectMake(CGRectGetMinX(alignmentRectForFrame), CGRectGetMinY(alignmentRectForFrame), MAX(intrinsicSize.width, 0), MAX(intrinsicSize.height, 0));
-                    [self strokeRect:intrinsicRect withColor:[CPColor blueColor] inContext:context];
-                }
+        const alignmentRectForFrame = [aView alignmentRectForFrame:[aView frame]];
+        if (showAlignRects) {
+            [self strokeRect:alignmentRectForFrame withColor:[CPColor redColor] inContext:context];
+        }
+        if (showIntrinsicSize) {
+            const intrinsicSize = [aView intrinsicContentSize];
+            if (intrinsicSize.width > 0 || intrinsicSize.height > 0) {
+                const intrinsicRect = CGRectMake(CGRectGetMinX(alignmentRectForFrame), CGRectGetMinY(alignmentRectForFrame), MAX(intrinsicSize.width, 0), MAX(intrinsicSize.height, 0));
+                [self strokeRect:intrinsicRect withColor:[CPColor blueColor] inContext:context];
             }
         }
-
     }];
 }
 
@@ -126,7 +158,6 @@
     CGContextMoveToPoint(aContext, minx - offset, (miny + maxy) / 2);
     CGContextAddLineToPoint(aContext, maxx + offset, (miny + maxy) / 2);
     CGContextClosePath(aContext);
-    CGContextSetBlendMode(kCGBlendModeDestinationAtop);
     CGContextSetStrokeColor(aContext, [CPColor greenColor]);
     CGContextStrokePath(aContext);
 }

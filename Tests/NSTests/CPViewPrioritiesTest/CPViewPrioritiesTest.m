@@ -43,13 +43,13 @@
 
 @end
 
-@interface IntrinsicContentSize : XCTestCase
+@interface CPViewPrioritiesTest : XCTestCase
 {
     NSWindow           *window;
     IntrinsicView      *intrinsicView;
     NSLayoutConstraint *left;
     NSLayoutConstraint *right;
-    
+
     float leftPriority;
     float rightPriority;
     float compressionPriority;
@@ -59,7 +59,7 @@
 }
 @end
 
-@implementation IntrinsicContentSize
+@implementation CPViewPrioritiesTest
 
 - (void)setUp
 {
@@ -68,10 +68,10 @@
     intrinsicView = [[IntrinsicView alloc] initWithFrame:CGRectZero];
     [intrinsicView setTranslatesAutoresizingMaskIntoConstraints:NO];
     [[window contentView] addSubview:intrinsicView];
-    
+
     left = [NSLayoutConstraint constraintWithItem:intrinsicView
                                                             attribute:NSLayoutAttributeLeft relatedBy:NSLayoutRelationEqual toItem:[window contentView] attribute:NSLayoutAttributeLeft multiplier:1 constant:100];
-    
+
     right = [NSLayoutConstraint constraintWithItem:[window contentView]
                                                              attribute:NSLayoutAttributeRight
                                                              relatedBy:NSLayoutRelationEqual toItem:intrinsicView attribute:NSLayoutAttributeRight multiplier:1 constant:100];
@@ -79,7 +79,7 @@
     NSLayoutConstraint *top = [NSLayoutConstraint constraintWithItem:intrinsicView
                                                              attribute:NSLayoutAttributeTop
                                                              relatedBy:NSLayoutRelationEqual toItem:[window contentView] attribute:NSLayoutAttributeTop multiplier:1 constant:100];
-    
+
     top.active = YES;
 }
 
@@ -93,7 +93,7 @@
     newIntrinsicSize = 200;
 
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
-    
+
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
 
@@ -104,11 +104,11 @@
 
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
@@ -131,28 +131,28 @@
     newIntrinsicSize = 200;
 
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
-    
+
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
-    
+
     [intrinsicView setContentCompressionResistancePriority:compressionPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
     [intrinsicView setContentHuggingPriority:huggingPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
-    
+
     [NSLayoutConstraint activateConstraints:@[left, right]];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
@@ -168,28 +168,28 @@
     newIntrinsicSize = 200;
 
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
-    
+
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
-    
+
     [intrinsicView setContentCompressionResistancePriority:compressionPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
     [intrinsicView setContentHuggingPriority:huggingPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
-    
+
     [NSLayoutConstraint activateConstraints:@[left, right]];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 200);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
@@ -205,28 +205,28 @@
     newIntrinsicSize = 200;
 
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
-    
+
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
-    
+
     [intrinsicView setContentCompressionResistancePriority:compressionPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
     [intrinsicView setContentHuggingPriority:huggingPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
-    
+
     [NSLayoutConstraint activateConstraints:@[left, right]];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
@@ -242,28 +242,28 @@
     newIntrinsicSize = 200;
 
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
-    
+
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
-    
+
     [intrinsicView setContentCompressionResistancePriority:compressionPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
     [intrinsicView setContentHuggingPriority:huggingPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
-    
+
     [NSLayoutConstraint activateConstraints:@[left, right]];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 200);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 400);
@@ -279,28 +279,28 @@
     newIntrinsicSize = 200;
 
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
-    
+
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
-    
+
     [intrinsicView setContentCompressionResistancePriority:compressionPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
     [intrinsicView setContentHuggingPriority:huggingPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
-    
+
     [NSLayoutConstraint activateConstraints:@[left, right]];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 200);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 400);
@@ -316,28 +316,28 @@
     newIntrinsicSize = 200;
 
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
-    
+
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
-    
+
     [intrinsicView setContentCompressionResistancePriority:compressionPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
     [intrinsicView setContentHuggingPriority:huggingPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
-    
+
     [NSLayoutConstraint activateConstraints:@[left, right]];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 200);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
@@ -353,28 +353,28 @@
     newIntrinsicSize = 200;
 
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
-    
+
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
-    
+
     [intrinsicView setContentCompressionResistancePriority:compressionPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
     [intrinsicView setContentHuggingPriority:huggingPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
-    
+
     [NSLayoutConstraint activateConstraints:@[left, right]];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
@@ -388,29 +388,29 @@
     huggingPriority = 1;
     oldIntrinsicSize = 200;
     newIntrinsicSize = 100;
-    
+
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
-    
+
     [intrinsicView setContentCompressionResistancePriority:compressionPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
     [intrinsicView setContentHuggingPriority:huggingPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
-    
+
     [NSLayoutConstraint activateConstraints:@[left, right]];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 200);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 400);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 200);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 400);
@@ -426,28 +426,28 @@
     newIntrinsicSize = 100;
 
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
-    
+
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
-    
+
     [intrinsicView setContentCompressionResistancePriority:compressionPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
     [intrinsicView setContentHuggingPriority:huggingPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
-    
+
     [NSLayoutConstraint activateConstraints:@[left, right]];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 200);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 400);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 200);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 400);
@@ -463,28 +463,28 @@
     newIntrinsicSize = 100;
 
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
-    
+
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
-    
+
     [intrinsicView setContentCompressionResistancePriority:compressionPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
     [intrinsicView setContentHuggingPriority:huggingPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
-    
+
     [NSLayoutConstraint activateConstraints:@[left, right]];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 200);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
@@ -500,28 +500,28 @@
     newIntrinsicSize = 100;
 
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
-    
+
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
-    
+
     [intrinsicView setContentCompressionResistancePriority:compressionPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
     [intrinsicView setContentHuggingPriority:huggingPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
-    
+
     [NSLayoutConstraint activateConstraints:@[left, right]];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 200);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
@@ -537,28 +537,28 @@
     newIntrinsicSize = 100;
 
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
-    
+
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
-    
+
     [intrinsicView setContentCompressionResistancePriority:compressionPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
     [intrinsicView setContentHuggingPriority:huggingPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
-    
+
     [NSLayoutConstraint activateConstraints:@[left, right]];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 200);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 400);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
@@ -575,28 +575,28 @@
     newIntrinsicSize = 100;
 
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
-    
+
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
-    
+
     [intrinsicView setContentCompressionResistancePriority:compressionPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
     [intrinsicView setContentHuggingPriority:huggingPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
-    
+
     [NSLayoutConstraint activateConstraints:@[left, right]];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 200);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 400);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
@@ -613,28 +613,28 @@
     newIntrinsicSize = 100;
 
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
-    
+
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
-    
+
     [intrinsicView setContentCompressionResistancePriority:compressionPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
     [intrinsicView setContentHuggingPriority:huggingPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
-    
+
     [NSLayoutConstraint activateConstraints:@[left, right]];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 200);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
@@ -651,28 +651,28 @@
     newIntrinsicSize = 100;
 
     [intrinsicView setIntrinsicContentWidth:oldIntrinsicSize];
-    
+
     [left setPriority:leftPriority];
     [right setPriority:rightPriority];
-    
+
     [intrinsicView setContentCompressionResistancePriority:compressionPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
     [intrinsicView setContentHuggingPriority:huggingPriority forOrientation:NSLayoutConstraintOrientationHorizontal];
-    
+
     [NSLayoutConstraint activateConstraints:@[left, right]];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 200);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 400);
-    
+
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
-    
+
     [[window contentView] layoutSubtreeIfNeeded];
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
-    
+
     XCTAssertEqual(CGRectGetMinX([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([intrinsicView frame]), 100);
     XCTAssertEqual(CGRectGetWidth([[window contentView] frame]), 300);
