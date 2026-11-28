@@ -26,6 +26,30 @@
 
 @end
 
+@implementation InsetIntrinsicView : IntrinsicView
+{
+}
+
+- (CGInset)alignmentRectInsets
+{
+    // top, right, bottom, left
+    return CGInsetMake(1, 2, 3, 4);
+}
+
+@end
+
+// Without a theme (ojtest), -[CPProgressIndicator intrinsicContentSize] has no spinning image.
+@implementation TestSpinningProgressIndicator : CPProgressIndicator
+{
+}
+
+- (CGSize)intrinsicContentSize
+{
+    return CGSizeMake(32, 32);
+}
+
+@end
+
 @implementation AutolayoutIntrinsicSizeTest : OJTestCase
 {
     CPWindow           theWindow;
@@ -629,6 +653,120 @@
     XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
     XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
     XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
+}
+
+// Like Apple, the intrinsic content size is the size of the alignment rect: the frame includes the alignment insets.
+- (void)testIntrinsicContentSizeIsInAlignmentRect
+{
+    var insetView = [[InsetIntrinsicView alloc] initWithFrame:CGRectMakeZero()];
+    [insetView setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [insetView setIntrinsicContentWidth:100];
+    [insetView setContentCompressionResistancePriority:CPLayoutPriorityRequired forOrientation:CPLayoutConstraintOrientationHorizontal];
+    [insetView setContentHuggingPriority:CPLayoutPriorityRequired forOrientation:CPLayoutConstraintOrientationHorizontal];
+    [insetView setContentCompressionResistancePriority:CPLayoutPriorityRequired forOrientation:CPLayoutConstraintOrientationVertical];
+    [insetView setContentHuggingPriority:CPLayoutPriorityRequired forOrientation:CPLayoutConstraintOrientationVertical];
+    [[theWindow contentView] addSubview:insetView];
+
+    [[[insetView leftAnchor] constraintEqualToAnchor:[[theWindow contentView] leftAnchor] constant:20] setActive:YES];
+    [[[insetView topAnchor] constraintEqualToAnchor:[[theWindow contentView] topAnchor] constant:20] setActive:YES];
+
+    [[CPRunLoop mainRunLoop] performSelectors];
+
+    var frame = [insetView frame];
+    XCTAssertApprox(CGRectGetMinX(frame), 16, 0.5);
+    XCTAssertApprox(CGRectGetMinY(frame), 19, 0.5);
+    XCTAssertApprox(CGRectGetWidth(frame), 106, 0.5);
+    XCTAssertApprox(CGRectGetHeight(frame), 104, 0.5);
+
+    var alignmentRect = [insetView alignmentRectForFrame:frame];
+    XCTAssertApprox(CGRectGetWidth(alignmentRect), 100, 0.5);
+    XCTAssertApprox(CGRectGetHeight(alignmentRect), 100, 0.5);
+
+    // The constant of the solver constraint is updated with the frame based constant.
+    [insetView setIntrinsicContentWidth:150];
+    [insetView invalidateIntrinsicContentSize];
+
+    [[CPRunLoop mainRunLoop] performSelectors];
+
+    XCTAssertApprox(CGRectGetWidth([insetView frame]), 156, 0.5);
+    XCTAssertApprox(CGRectGetMinX([insetView frame]), 16, 0.5);
+}
+
+// The default priorities depend on the state of the view, the priorities set by the user always win.
+- (void)testTextFieldDefaultHuggingPrioritiesDependOnEditable
+{
+    var textField = [[CPTextField alloc] initWithFrame:CGRectMake(0, 0, 100, 30)];
+    [textField setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [textField setEditable:YES];
+    [[theWindow contentView] addSubview:textField];
+    [textField invalidateIntrinsicContentSize];
+    [[CPRunLoop mainRunLoop] performSelectors];
+
+    var H = CPLayoutConstraintOrientationHorizontal,
+        V = CPLayoutConstraintOrientationVertical;
+
+    XCTAssertEqual([textField contentHuggingPriorityForOrientation:H], CPLayoutPriorityDefaultLow);
+    XCTAssertEqual([textField contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultHigh);
+
+    [textField setEditable:NO];
+    XCTAssertEqual([textField contentHuggingPriorityForOrientation:H], 271);
+
+    // The existing content size constraints are updated.
+    var constraint = [textField _contentSizeConstraints][H];
+    XCTAssertTrue(constraint !== NULL);
+    XCTAssertEqual([constraint huggingPriority], 271);
+    [[CPRunLoop mainRunLoop] performSelectors];
+
+    [textField setContentHuggingPriority:300 forOrientation:H];
+    [textField setEditable:YES];
+    XCTAssertEqual([textField contentHuggingPriorityForOrientation:H], 300);
+    XCTAssertEqual([constraint huggingPriority], 300);
+}
+
+- (void)testButtonSquareBezelStyleKeepsUserHuggingPriorities
+{
+    var button = [[CPButton alloc] initWithFrame:CGRectMake(0, 0, 100, 30)],
+        H = CPLayoutConstraintOrientationHorizontal,
+        V = CPLayoutConstraintOrientationVertical;
+
+    XCTAssertEqual([button contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultHigh);
+
+    [button setBezelStyle:CPSmallSquareBezelStyle];
+    XCTAssertEqual([button contentHuggingPriorityForOrientation:H], CPLayoutPriorityDefaultLow);
+    XCTAssertEqual([button contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultLow);
+
+    [button setContentHuggingPriority:600 forOrientation:V];
+    XCTAssertEqual([button contentHuggingPriorityForOrientation:V], 600);
+    XCTAssertEqual([button contentHuggingPriorityForOrientation:H], CPLayoutPriorityDefaultLow);
+}
+
+- (void)testProgressIndicatorSpinningStyleKeepsUserHuggingPriorities
+{
+    var indicator = [[TestSpinningProgressIndicator alloc] initWithFrame:CGRectMake(0, 0, 32, 32)],
+        H = CPLayoutConstraintOrientationHorizontal;
+
+    [indicator setStyle:CPProgressIndicatorSpinningStyle];
+    XCTAssertEqual([indicator contentHuggingPriorityForOrientation:H], CPLayoutPriorityDefaultHigh);
+
+    [indicator setContentHuggingPriority:100 forOrientation:H];
+    XCTAssertEqual([indicator contentHuggingPriorityForOrientation:H], 100);
+}
+
+- (void)testBoxDefaultHuggingPrioritiesDependOnBoxType
+{
+    // A separator is horizontal when its height is 5 (-[CPBox _separatorBoxIsHorizontal]).
+    var box = [[CPBox alloc] initWithFrame:CGRectMake(0, 0, 200, 5)],
+        H = CPLayoutConstraintOrientationHorizontal,
+        V = CPLayoutConstraintOrientationVertical;
+
+    XCTAssertEqual([box contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultLow);
+
+    [box setBoxType:CPBoxSeparator];
+    XCTAssertEqual([box contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultHigh);
+    XCTAssertEqual([box contentHuggingPriorityForOrientation:H], CPLayoutPriorityDefaultLow);
+
+    [box setBoxType:CPBoxPrimary];
+    XCTAssertEqual([box contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultLow);
 }
 
 @end

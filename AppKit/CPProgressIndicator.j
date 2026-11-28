@@ -356,6 +356,11 @@ CPProgressIndicatorHUDBarStyle = 2;
     _style = aStyle;
 
     [self setNeedsLayout];
+
+    // The default hugging priorities depend on the style (see -_defaultContentHuggingPriorities).
+    [self _defaultContentPrioritiesDidChange];
+    // The intrinsic content size depends on the style (see -intrinsicContentSize).
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -592,12 +597,12 @@ CPProgressIndicatorHUDBarStyle = 2;
 // MARK: ConstraintBasedLayout
 @implementation CPProgressIndicator (ConstraintBasedLayout)
 
-- (CGSize)_contentHuggingPriorities
+- (CGSize)_defaultContentHuggingPriorities
 {
     if (_style == CPProgressIndicatorSpinningStyle)
         return CGSizeMake(CPLayoutPriorityDefaultHigh, CPLayoutPriorityDefaultHigh);
 
-    return [super _contentHuggingPriorities];
+    return [super _defaultContentHuggingPriorities];
 }
 
 - (CGSize)intrinsicContentSize

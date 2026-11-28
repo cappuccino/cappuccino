@@ -255,6 +255,9 @@ CPBelowBottom = 6;
 // MARK: -
 // MARK: ConstraintBasedLayout
     [self invalidateIntrinsicContentSize];
+
+    // The default hugging priorities depend on the box type (see -_defaultContentHuggingPriorities).
+    [self _defaultContentPrioritiesDidChange];
 }
 
 - (void)setTransparent:(BOOL)shouldBeTransparent
@@ -886,13 +889,16 @@ CPBelowBottom = 6;
         return ([self _separatorBoxIsHorizontal]) ? CGSizeMake(CPViewNoIntrinsicMetric, borderWidth) : CGSizeMake(borderWidth, CPViewNoIntrinsicMetric);
     }
 
-    if (_titlePosition == CPNoTitle || _boxType == CPBoxCustom)
+    if (_titlePosition == CPNoTitle || _boxType == CPBoxCustom || ![_title length])
         return CGSizeMake(CPViewNoIntrinsicMetric, CPViewNoIntrinsicMetric);
 
-    return [CPString sizeOfString:_title withFont:[self titleFont] forWidth:[self frameSize].width];
+    var titleWidth = [_title sizeWithFont:[self titleFont]].width + 1,
+        titleLeftOffset = [self valueForThemeAttribute:@"title-left-offset"];
+
+    return CGSizeMake(titleWidth + 2 * titleLeftOffset, CPViewNoIntrinsicMetric);
 }
 
-+ (CGSize)_defaultHuggingPriorities
+- (CGSize)_defaultContentHuggingPriorities
 {
     var result = CGSizeMake(CPLayoutPriorityDefaultLow, CPLayoutPriorityDefaultLow);
 

@@ -114,6 +114,10 @@ CPControlTextDidEndEditingNotification      = "CPControlTextDidEndEditingNotific
 
 var CPControlBlackColor = [CPColor blackColor];
 
+// MARK: ConstraintBasedLayout
+// See -[CPControl _alignmentThemeState].
+var CPControlTransientThemeStates = nil;
+
 /*!
     @ingroup appkit
     @class CPControl
@@ -247,6 +251,9 @@ var CPControlBlackColor = [CPColor blackColor];
 
     [self setNeedsLayout];
     [self setNeedsDisplay:YES];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -566,11 +573,6 @@ var CPControlBlackColor = [CPColor blackColor];
 {
     _value = anObject;
 
-// MARK: -
-// MARK: ConstraintBasedLayout
-
-    [self invalidateIntrinsicContentSize];
-
     [self setNeedsLayout];
     [self setNeedsDisplay:YES];
 }
@@ -834,6 +836,10 @@ var CPControlBlackColor = [CPColor blackColor];
 - (void)setVerticalAlignment:(CPVerticalTextAlignment)alignment
 {
     [self setValue:alignment forThemeAttribute:@"vertical-alignment"];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    // The baselines depend on the vertical alignment (see -_baselineMetrics): updates the layout engine.
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -932,6 +938,9 @@ var CPControlBlackColor = [CPColor blackColor];
 - (void)setFont:(CPFont)aFont
 {
     [self setValue:aFont forThemeAttribute:@"font"];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -958,6 +967,9 @@ var CPControlBlackColor = [CPColor blackColor];
 - (void)setImagePosition:(CPCellImagePosition)position
 {
     [self setValue:position forThemeAttribute:@"image-position"];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -1132,12 +1144,16 @@ var CPControlBlackColor = [CPColor blackColor];
 
 - (CGSize)intrinsicContentSize
 {
-    if ([self respondsToSelector:@selector(_minimumFrameSize)])
-        return [self _minimumFrameSize];
-    else if ([self hasThemeAttribute:@"min-size"])
-        return [self currentValueForThemeAttribute:@"min-size"];
+    var size;
 
-    return [super intrinsicContentSize];
+    if ([self respondsToSelector:@selector(_minimumFrameSize)])
+        size = [self _minimumFrameSize];
+    else if ([self hasThemeAttribute:@"min-size"])
+        size = [self currentValueForThemeAttribute:@"min-size"];
+    else
+        return [super intrinsicContentSize];
+
+    return [self _alignmentRectSizeForFrameSize:size];
 }
 
 - (CGInset)alignmentRectInsets

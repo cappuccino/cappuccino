@@ -1928,6 +1928,9 @@ TODO: implement
 
     if (_lastRow === -1)
         _nestingModeDidChange = NO;
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 
     [self setNeedsDisplay:YES];
     [_slices makeObjectsPerformSelector:@selector(_updateButtonVisibilities)];

@@ -919,6 +919,9 @@ NOT YET IMPLEMENTED
 
     [self setNeedsLayout];
     [self _markDrawingPassForDisplay];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!

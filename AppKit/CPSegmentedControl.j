@@ -201,6 +201,8 @@
 {
     [self setNeedsLayout];
     [self setNeedsDisplay:YES];
+
+    [self invalidateIntrinsicContentSize];
 }
 
 // MARK: - Attributes that the cell shares
@@ -810,6 +812,8 @@
 - (void)tile
 {
     [self setNeedsLayout];
+
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -820,6 +824,8 @@
 - (void)tileWithChangedSegment:(CPInteger)aSegment
 {
     [self setNeedsLayout];
+
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!

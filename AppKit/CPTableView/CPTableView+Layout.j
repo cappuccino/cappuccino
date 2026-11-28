@@ -599,6 +599,7 @@
     if ([_window isAutolayoutEnabled])
     {
         // TODO: implement tile behavior for ConstraintBasedLayout
+        [self invalidateIntrinsicContentSize];
     }
     else
     {
@@ -617,10 +618,12 @@
     [self _markDrawingPassForDisplay];
 }
 
-- (CGSize)_minimumFrameSize
+/*
+    The size of the columns and of the rows (used by -_minimumFrameSize and -intrinsicContentSize).
+*/
+- (CGSize)_columnsAndRowsSize
 {
     var width = _tableColumnRanges.length > 0 ? CPMaxRange([_tableColumnRanges lastObject]) : 0.0,
-        superview = [self superview],
         height = 0;
 
     if (![self _hasVariableRowHeights])
@@ -633,6 +636,16 @@
 
         height = [self _rowBottomOfHeightInfo:heightInfo];
     }
+
+    return CGSizeMake(width, height);
+}
+
+- (CGSize)_minimumFrameSize
+{
+    var size = [self _columnsAndRowsSize],
+        width = size.width,
+        height = size.height,
+        superview = [self superview];
 
     if ([superview isKindOfClass:[CPClipView class]])
     {
@@ -738,9 +751,14 @@
 
 - (CGSize)intrinsicContentSize
 {
-    //var min_size = [self _minimumFrameSize];
+    // -[CPControl initWithCoder:] invalidates the intrinsic content size before the table is decoded.
+    if (!_tableColumnRanges)
+        return CGSizeMake(CPViewNoIntrinsicMetric, CPViewNoIntrinsicMetric);
 
-    return CGSizeMake(CPViewNoIntrinsicMetric, CPViewNoIntrinsicMetric);
+    // The column ranges are updated lazily (see -tile).
+    [self _updateColumnRangesIfNecessary];
+
+    return [self _alignmentRectSizeForFrameSize:[self _columnsAndRowsSize]];
 }
 
 @end

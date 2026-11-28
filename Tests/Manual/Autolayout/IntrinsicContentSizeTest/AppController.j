@@ -41,24 +41,12 @@
 
 - (IBAction)showAlignRects:(id)sender
 {
-    var showAlignRects = [sender state];
-    [[theWindow contentView] setShowAlignRects:showAlignRects];
+    [[theWindow contentView] setShowAlignRects:[sender state]];
 }
 
 - (IBAction)fitAll:(id)sender
 {
-    var contentView = [theWindow contentView];
-
-    if ([sender state])
-    {
-        [CPLayoutConstraint activateConstraints:fittingConstraints];
-    } else
-    {
-        [CPLayoutConstraint deactivateConstraints:fittingConstraints];
-    }
-
-    [contentView layoutSubtreeIfNeeded];
-    [contentView setNeedsDisplay:YES];
+    [[theWindow contentView] setShowIntrinsicSize:[sender state]];
 }
 
 @end
@@ -66,6 +54,7 @@
 @implementation ContentView : CPView
 {
     BOOL showAlignRects;
+    BOOL showIntrinsicSize;
 }
 
 - (id)initWithFrame:(CGRect)aRect
@@ -73,6 +62,7 @@
     self = [super initWithFrame:aRect];
 
     showAlignRects = NO;
+    showIntrinsicSize = NO;
 
     return self;
 }
@@ -83,36 +73,50 @@
     [self setNeedsDisplay:YES];
 }
 
+- (void)setShowIntrinsicSize:(BOOL)show
+{
+    showIntrinsicSize = show;
+    [self setNeedsDisplay:YES];
+}
+
 - (void)drawRect:(CGRect)aRect
 {
-    if (!showAlignRects)
-        return;
-
     var context = [[CPGraphicsContext currentContext] graphicsPort];
 
-    [[self subviews] enumerateObjectsUsingBlock:function(view, idx, stop)
+    [[self subviews] enumerateObjectsUsingBlock:function(aView, idx, stop)
     {
-        //if ([view tag] !== 999)
-            [self drawAlignmentRectForView:view inContext:context];
+        if ([aView tag] !== 999) {
+            const frame = [aView frame];
+            CGContextSetFillColor(context, [CPColor colorWithRed:0.8 green:0.8 blue:1 alpha: 0.3]);
+            CGContextFillRect(context, frame);
+
+            const alignmentRectForFrame = [aView alignmentRectForFrame:frame];
+            if (showAlignRects) {
+                [self strokeRect:alignmentRectForFrame withColor:[CPColor redColor] inContext:context];
+            }
+            if (showIntrinsicSize) {
+                const intrinsicSize = [aView intrinsicContentSize];
+                if (intrinsicSize.width > 0 || intrinsicSize.height > 0) {
+                    const intrinsicRect = CGRectMake(CGRectGetMinX(alignmentRectForFrame), CGRectGetMinY(alignmentRectForFrame), MAX(intrinsicSize.width, 0), MAX(intrinsicSize.height, 0));
+                    [self strokeRect:intrinsicRect withColor:[CPColor blueColor] inContext:context];
+                }
+            }
+        }
+
     }];
 }
 
-- (void)drawAlignmentRectForView:(CPView)aView inContext:(id)aContext
+- (void)strokeRect:(CGRect)aRect withColor:(CPColor)aColor inContext:(CPGraphicsContext)aContext
 {
-    var frameRect = [aView frame],
-        alignmentRect = [aView alignmentRectForFrame:frameRect],
-        offset = 15,
+    var offset = 16,
         lw = aContext.lineWidth;
 
-    CGContextSetFillColor(aContext, [CPColor colorWithRed:0.8 green:0.8 blue:1 alpha: 0.3]);
-    CGContextFillRect(aContext, frameRect);
+    var minx = CGRectGetMinX(aRect),
+        maxx = CGRectGetMaxX(aRect),
+        miny = CGRectGetMinY(aRect),
+        maxy = CGRectGetMaxY(aRect);
 
-    var minx = CGRectGetMinX(alignmentRect),
-        maxx = CGRectGetMaxX(alignmentRect),
-        miny = CGRectGetMinY(alignmentRect),
-        maxy = CGRectGetMaxY(alignmentRect);
-
-    CGContextSetStrokeColor(aContext, [CPColor redColor]);
+    CGContextSetStrokeColor(aContext, aColor);
     CGContextStrokeLineSegments(aContext, [CGPointMake(minx - offset, miny - lw), CGPointMake(maxx + offset, miny - lw),
                                            CGPointMake(minx - offset, maxy), CGPointMake(maxx + offset, maxy),
                                            CGPointMake(minx - lw, miny - offset), CGPointMake(minx - lw, maxy + offset),
