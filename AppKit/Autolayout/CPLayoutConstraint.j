@@ -262,8 +262,9 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
 
     _solverConstant = constant;
 
-    var lhs_term = [firstAnchor expressionInContext:secondAnchor inEngine:anEngine];
-    var secondExp = (secondAnchor == nil) ? [CPLayoutConstraintEngine expressionFromConstant:0] : [secondAnchor expressionInContext:firstAnchor inEngine:anEngine];
+    var container = [self _loweringContainer],
+        lhs_term = [firstAnchor expressionInContext:container inEngine:anEngine],
+        secondExp = (secondAnchor == nil) ? [CPLayoutConstraintEngine expressionFromConstant:0] : [secondAnchor expressionInContext:container inEngine:anEngine];
     var rhs_term = secondExp.multiply(multiplier).plus(constant);
 
     if (lhs_term == NULL || rhs_term == NULL)
@@ -274,6 +275,24 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     var engine_constraint = new kiwi.Constraint(lhs_term, operator, rhs_term, strength);
 
     return [engine_constraint];
+}
+
+/*
+    The item in the coordinate space of which the anchors of the constraint are expressed in the engine.
+    nil: the anchors are not converted, the position of an item is its variable (in the coordinate space of its superview).
+*/
+- (id)_loweringContainer
+{
+    // Cappuccino addition: the position of one item (view.left == 10, held by the view) is expressed in the
+    // coordinate space of the superitem of the item, otherwise it would always be 0. Apple has no such constraint:
+    // -constraintEqualToConstant: is only defined for NSLayoutDimension.
+    // The superitem is nil for a detached view in its local engine: the variable is used.
+    if (_secondAnchor == nil && _container != nil && [_firstAnchor _nearestAncestorLayoutItem] === _container)
+    {
+        return [_container _superitem];
+    }
+
+    return _container;
 }
 
 - (void)_resetEngineConstraints

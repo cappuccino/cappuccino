@@ -59,6 +59,16 @@
     return @"AutoresizingConstraint";
 }
 
+/*
+    The autoresizing mask constraints express the frame of the view in the coordinate space of its superview.
+    The container is the superview, except for the constraints of the local engine of a detached view
+    (-[CPView _setupLocalEngine]): the container is the view itself, which has no superview.
+*/
+- (id)_loweringContainer
+{
+    return [[self viewForAutoresizingMask] _superitem];
+}
+
 + (CPArray)constraintsWithAutoresizingMask:(unsigned)aMask subitem:(id)subItem frame:(CGRect)aFrame superitem:(id)superItem bounds:(CGRect)bounds
 {
     var hconstraints = [CPAutoresizingMaskLayoutConstraint _constraintsWithAutoresizingMask:aMask subitem:subItem frame:aFrame superitem:superItem bounds:bounds orientation:CPLayoutConstraintOrientationHorizontal];

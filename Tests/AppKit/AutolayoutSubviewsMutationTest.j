@@ -287,6 +287,56 @@
     XCTAssertEqualRect([sibling frame], CGRectMake(45, 25, 40, 10));
 }
 
+// The anchors are expressed in the coordinate space of the container of the constraint (the common ancestor):
+// the positions of the intermediate ancestors are added (see -[CPLayoutAxisAnchor expressionInContext:inEngine:]).
+- (void)testConstraintBetweenCousinViews
+{
+    var box1 = [[CPView alloc] initWithFrame:CGRectMake(10, 20, 100, 100)],
+        box2 = [[CPView alloc] initWithFrame:CGRectMake(150, 60, 100, 100)],
+        a = [MutationIntrinsicView viewWithIntrinsicSize:CGSizeMake(30, 10)],
+        b = [MutationIntrinsicView viewWithIntrinsicSize:CGSizeMake(40, 10)];
+
+    [box1 addSubview:a];
+    [box2 addSubview:b];
+    [contentView addSubview:box1];
+    [contentView addSubview:box2];
+    [self activate:[[a leftAnchor] constraintEqualToAnchor:[box1 leftAnchor] constant:5]];
+    [self activate:[[a topAnchor] constraintEqualToAnchor:[box1 topAnchor] constant:7]];
+
+    var left = [self activate:[[b leftAnchor] constraintEqualToAnchor:[a rightAnchor] constant:-200]],
+        top = [self activate:[[b topAnchor] constraintEqualToAnchor:[a bottomAnchor] constant:3]];
+    [self layout];
+
+    XCTAssertEqual([left container], contentView);
+    XCTAssertEqual([top container], contentView);
+    XCTAssertEqualRect([a frame], CGRectMake(5, 7, 30, 10));
+    // a.right = 10 + 5 + 30 = 45 in contentView, b.x = 45 - 200 - 150 = -305 in box2.
+    // a.bottom = 20 + 7 + 10 = 37 in contentView, b.y = 37 + 3 - 60 = -20 in box2.
+    XCTAssertEqualRect([b frame], CGRectMake(-305, -20, 40, 10));
+
+    // The positions of the ancestors are variables of the engine: moving box1 moves b.
+    [box1 setFrameOrigin:CGPointMake(30, 20)];
+    [self layout];
+    XCTAssertEqualRect([b frame], CGRectMake(-285, -20, 40, 10));
+}
+
+- (void)testConstraintWithAGrandparentView
+{
+    var box = [[CPView alloc] initWithFrame:CGRectMake(10, 20, 100, 100)],
+        inner = [MutationIntrinsicView viewWithIntrinsicSize:CGSizeMake(30, 10)];
+
+    [box addSubview:inner];
+    [contentView addSubview:box];
+
+    var left = [self activate:[[inner leftAnchor] constraintEqualToAnchor:[contentView leftAnchor] constant:50]],
+        top = [self activate:[[inner topAnchor] constraintEqualToAnchor:[contentView topAnchor] constant:60]];
+    [self layout];
+
+    XCTAssertEqual([left container], contentView);
+    XCTAssertEqual([top container], contentView);
+    XCTAssertEqualRect([inner frame], CGRectMake(40, 40, 30, 10));
+}
+
 - (void)testRemovedAutoresizingViewKeepsItsFrameWhenAddedAgain
 {
     var box = [[CPView alloc] initWithFrame:CGRectMakeZero()],

@@ -538,15 +538,37 @@ const VALID_ANCHOR_ATTRIBUTES_AS_ENGINE_VARIABLE = new Uint8Array([CPLayoutAttri
     return CPLayoutAnchorTypeAxis;
 }
 
-- (Expression)expressionInContext:(id)otherAnchor inEngine:(CPLayoutConstraintEngine)anEngine
+// ‼️ HOT PATH
+- (Expression)expressionInContext:(id)aContainer inEngine:(CPLayoutConstraintEngine)anEngine
 {
-    // Are we the container ?
-    if ([self _isParentOfAnchor:otherAnchor])
+    let item = [self _referenceItem];
+
+    if (aContainer == nil || _attribute === CPLayoutAttributeNotAnAttribute)
+    {
+        return [CPLayoutConstraintEngine expressionFromVariable:[self variableInEngine:anEngine]];
+    }
+
+    if (item === aContainer)
     {
         return [CPLayoutConstraintEngine expressionFromConstant:0];
     }
 
-    return [CPLayoutConstraintEngine expressionFromVariable:[self variableInEngine:anEngine]];
+    let expression = [CPLayoutConstraintEngine expressionFromVariable:[self variableInEngine:anEngine]],
+        ancestor = [item _superitem];
+
+    while (ancestor !== aContainer)
+    {
+        if (ancestor == nil)
+        {
+            ENGINE_WARN("The container " + [aContainer _autolayoutId] + " of the constraint is not an ancestor of " + [item _autolayoutId]);
+            return [CPLayoutConstraintEngine expressionFromVariable:[self variableInEngine:anEngine]];
+        }
+
+        expression = expression.plus([[ancestor layoutAnchorForAttribute:_attribute] variableInEngine:anEngine]);
+        ancestor = [ancestor _superitem];
+    }
+
+    return expression;
 }
 
 - (CPCompositeLayoutXAxisAnchor)_anchorByOffsettingWithDimension:(CPLayoutDimension)aDimension
@@ -717,10 +739,6 @@ const VALID_ANCHOR_ATTRIBUTES_AS_ENGINE_VARIABLE = new Uint8Array([CPLayoutAttri
         exp2 = exp2.plus(constantExp);
     }
 
-    if ([_axisAnchor _isParentOfAnchor:otherAnchor])
-    {
-        return exp2;
-    }
 
     var exp1 = [_axisAnchor expressionInContext:otherAnchor inEngine:anEngine];
 
@@ -1143,10 +1161,11 @@ const VALID_ANCHOR_ATTRIBUTES_AS_ENGINE_VARIABLE = new Uint8Array([CPLayoutAttri
     return [_maxAnchor valueInLayoutSpace] - [_minAnchor valueInLayoutSpace];
 }
 
-- (Expression)expressionInContext:(id)aContext inEngine:(CPLayoutConstraintEngine)anEngine
+- (Expression)expressionInContext:(id)aContainer inEngine:(CPLayoutConstraintEngine)anEngine
 {
-    var expMax = [_maxAnchor expressionInContext:_minAnchor inEngine:anEngine],
-        expMin = [_minAnchor expressionInContext:_maxAnchor inEngine:anEngine];
+    var container = aContainer || [CPView _findCommonAncestorOfItem:[_maxAnchor _nearestAncestorLayoutItem] andItem:[_minAnchor _nearestAncestorLayoutItem]],
+        expMax = [_maxAnchor expressionInContext:container inEngine:anEngine],
+        expMin = [_minAnchor expressionInContext:container inEngine:anEngine];
 
     return expMax.plus(expMin.multiply(-1));
 }
