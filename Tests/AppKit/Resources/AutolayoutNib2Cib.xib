@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.Cocoa.XIB" version="3.0" toolsVersion="25408" targetRuntime="MacOSX.Cocoa" propertyAccessControl="none" useAutolayout="YES">
+    <dependencies>
+        <deployment identifier="macosx"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.CocoaPlugin" version="25408"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <objects>
+        <customObject id="-2" userLabel="File's Owner" customClass="AutolayoutNib2CibTest">
+            <connections>
+                <outlet property="container" destination="alc-cn-001" id="alc-oc-001"/>
+            </connections>
+        </customObject>
+        <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
+        <customObject id="-3" userLabel="Application" customClass="NSObject"/>
+        <customView identifier="container" id="alc-cn-001">
+            <rect key="frame" x="0.0" y="0.0" width="400" height="300"/>
+            <subviews>
+                <customView identifier="A" translatesAutoresizingMaskIntoConstraints="NO" id="alc-va-001">
+                    <rect key="frame" x="10" y="180" width="196" height="100"/>
+                    <constraints>
+                        <constraint firstAttribute="height" relation="lessThanOrEqual" constant="100" id="alc-ca-001"/>
+                    </constraints>
+                </customView>
+                <customView identifier="B" horizontalHuggingPriority="1" verticalCompressionResistancePriority="999" translatesAutoresizingMaskIntoConstraints="NO" id="alc-vb-001">
+                    <rect key="frame" x="25" y="142" width="40" height="30"/>
+                    <constraints>
+                        <constraint firstAttribute="width" constant="40" id="alc-cb-001"/>
+                        <constraint firstAttribute="height" constant="30" id="alc-cb-002"/>
+                    </constraints>
+                </customView>
+            </subviews>
+            <constraints>
+                <constraint firstItem="alc-va-001" firstAttribute="leading" secondItem="alc-cn-001" secondAttribute="leading" constant="10" id="alc-cc-001"/>
+                <constraint firstItem="alc-va-001" firstAttribute="top" relation="greaterThanOrEqual" secondItem="alc-cn-001" secondAttribute="top" constant="20" priority="750" identifier="top" id="alc-cc-002"/>
+                <constraint firstItem="alc-va-001" firstAttribute="width" secondItem="alc-cn-001" secondAttribute="width" multiplier="0.5" constant="-4" id="alc-cc-003"/>
+                <constraint firstItem="alc-vb-001" firstAttribute="leading" secondItem="alc-cn-001" secondAttribute="leadingMargin" constant="5" id="alc-cc-004"/>
+                <constraint firstItem="alc-vb-001" firstAttribute="top" secondItem="alc-va-001" secondAttribute="bottom" symbolic="YES" id="alc-cc-005"/>
+            </constraints>
+            <point key="canvasLocation" x="140" y="154"/>
+        </customView>
+    </objects>
+</document>
