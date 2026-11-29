@@ -36,7 +36,7 @@
     var theWindow = [[ResizingWindow alloc] initWithContentRect:CGRectMake(0, 0, 200, 200) styleMask:CPResizableWindowMask];
     contentView = [theWindow contentView];
     [contentView setIdentifier:"ContentView"];
-    [contentView setTranslatesAutoresizingMaskIntoConstraints:YES];
+    [contentView _engageAutolayout];
 
     [theWindow orderFront:self];
 

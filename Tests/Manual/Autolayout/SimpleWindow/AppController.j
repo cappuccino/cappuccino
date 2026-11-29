@@ -23,7 +23,7 @@
     [theWindow setTitle:@"SimpleWindow"];
     [contentView setIdentifier:@"contentView"];
     // Enable Autolayout in this window.
-    [contentView setTranslatesAutoresizingMaskIntoConstraints:YES];
+    [contentView _engageAutolayout];
 
     var view = [[ColorView alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
     [view setColor:[CPColor blueColor]];

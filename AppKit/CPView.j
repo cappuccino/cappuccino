@@ -1079,6 +1079,11 @@ var CPViewMaxUpdateConstraintsPasses = 8;
         [_window invalidateCursorRectsForView:self];
     }
 
+// MARK: -
+// MARK: ConstraintBasedLayout
+    if (_window && ![_window isAutolayoutEnabled] && ([self _needsLayoutEngine] || [self _holdsLayoutConstraints]))
+        [self _engageAutolayout];
+
     var count = [_subviews count];
 
     while (count--)
@@ -5071,6 +5076,28 @@ Returns whether the receiver depends on the constraint-based layout system.
     return NO;
 }
 
+/*
+    Like -[NSView _engageAutolayout]: the window of the view uses constraint based layout from now on.
+    Without window, autolayout is engaged when the view is added to a window (see -_setWindow:).
+*/
+- (void)_engageAutolayout
+{
+    [_window _autolayoutEngagedSomewhereInWindow];
+}
+
+- (BOOL)_needsLayoutEngine
+{
+    return [[self class] requiresConstraintBasedLayout] || (_viewClassFlags & CPViewHasDeclaredConstraints) !== 0;
+}
+
+- (BOOL)_holdsLayoutConstraints
+{
+    return _constraintsArray != nil && [_constraintsArray indexOfObjectPassingTest:function(aConstraint)
+    {
+        return ![aConstraint isKindOfClass:[CPContentSizeLayoutConstraint class]];
+    }] !== CPNotFound;
+}
+
 /*!
     Tells the Autolayout system to stop constraint updating in the subtree.
 
@@ -5993,6 +6020,9 @@ Adds a constraint on the layout of the receiving view or its subviews.
 
     [aConstraint setPendingFlags:CPLayoutConstraintPendingAdd];
     [_constraintsArray addObject:aConstraint];
+
+    if (![aConstraint isKindOfClass:[CPContentSizeLayoutConstraint class]])
+        [self _engageAutolayout];
 
     [self _setNeedsConstraintBasedLayout];
     [self setNeedsUpdateConstraints:YES];

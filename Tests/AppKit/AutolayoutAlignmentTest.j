@@ -28,7 +28,7 @@
 {
     var theWindow = [[CPWindow alloc] initWithContentRect:CGRectMake(0, 0, 1000, 1000) styleMask:CPResizableWindowMask];
     contentView = [theWindow contentView];
-    [contentView setTranslatesAutoresizingMaskIntoConstraints:YES];
+    [contentView _engageAutolayout];
     [theWindow orderFront:YES];
     XCTAssertTrue([theWindow isAutolayoutEnabled]);
 

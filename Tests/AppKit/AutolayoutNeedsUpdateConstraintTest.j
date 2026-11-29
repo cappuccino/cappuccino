@@ -55,7 +55,7 @@
 - (void)testNeedsUpdateConstraintsAfterInvalidateIntrinsicSize
 {
     var theWindow = [[CPWindow alloc] initWithContentRect:CGRectMake(0, 0, 300, 300) styleMask:CPTitledWindowMask];
-    [[theWindow contentView] setTranslatesAutoresizingMaskIntoConstraints:YES];
+    [[theWindow contentView] _engageAutolayout];
 
     [theWindow orderFront:YES];
     XCTAssertTrue([theWindow isAutolayoutEnabled]);
@@ -72,7 +72,7 @@
 - (void)testNeedsUpdateConstraintsAfterLayout
 {
     var theWindow = [[CPWindow alloc] initWithContentRect:CGRectMake(0, 0, 300, 300) styleMask:CPTitledWindowMask];
-    [[theWindow contentView] setTranslatesAutoresizingMaskIntoConstraints:YES];
+    [[theWindow contentView] _engageAutolayout];
 
     [theWindow orderFront:YES];
     XCTAssertTrue([theWindow isAutolayoutEnabled]);

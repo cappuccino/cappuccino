@@ -23,7 +23,7 @@
     [theWindow setTitle:@"EmbeddedAutosize"];
     [contentView setIdentifier:@"contentView"];
     // Enable Autolayout in this window.
-    [contentView setTranslatesAutoresizingMaskIntoConstraints:YES];
+    [contentView _engageAutolayout];
 
     // Autosize view
     var view = [[AutosizeLayout alloc] initWithFrame:CGRectMake(200, 200, 200, 200)];

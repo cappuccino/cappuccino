@@ -301,6 +301,8 @@ var CPWindowActionMessageKeys = [
 // MARK: ConstraintBasedLayout
     CPLayoutConstraintEngine            _layoutEngine @accessors;
     BOOL                                _autolayoutEnabled @accessors(getter=isAutolayoutEnabled, setter=setAutolayoutEnabled:);
+    // A view of the window has constraints or requires constraint based layout (see -_autolayoutEngagedSomewhereInWindow).
+    BOOL                                _autolayoutRequested;
     // A contraint needs update in one or more subviews of this window.
     BOOL                                _needsLayout @accessors;
     BOOL                                _inhibitUpdateTrackingAreas;    // Used by the CPView when updating tracking areas
@@ -456,8 +458,8 @@ CPTexturedBackgroundWindowMask
         _hasBecomeKeyWindow = NO;
 // MARK: -
 // MARK: ConstraintBasedLayout
-        [contentView setTranslatesAutoresizingMaskIntoConstraints:NO];
         _autolayoutEnabled = NO;
+        _autolayoutRequested = NO;
         _needsLayout = NO;
         _layoutEngine = NULL;
 
@@ -861,6 +863,13 @@ CPTexturedBackgroundWindowMask
 
                 [_windowView setFrameSize:size];
 
+                if (_autolayoutEnabled)
+                {
+                    [_windowView _setIntrinsicSize:CGSizeMakeCopy(size)];
+                    [_windowView invalidateIntrinsicContentSize];
+                    [self setNeedsLayout];
+                }
+
                 if (_hasShadow)
                     [_shadowView setNeedsLayout];
             }
@@ -1052,6 +1061,9 @@ CPTexturedBackgroundWindowMask
     if (!CPDOMAvailable)
     {
         // In DOM, this happens in AppKit/Platform/DOM/CPPlatformWindow+DOM.j - (void)order:window:relativeTo:
+        // Like in DOM, so that -_autolayoutEngagedSomewhereInWindow engages autolayout immediately once the
+        // window has been ordered in.
+        _hasBeenOrderedIn = YES;
         [self _engageAutolayoutIfNeeded];
     }
 }
@@ -5746,7 +5758,21 @@ Subclasses should not override this method.
 
 - (BOOL)_shouldEngageAutolayout
 {
-    return [_contentView translatesAutoresizingMaskIntoConstraints];
+    return _autolayoutRequested;
+}
+
+- (void)_autolayoutEngagedSomewhereInWindow
+{
+    if (_autolayoutRequested)
+        return;
+
+    _autolayoutRequested = YES;
+
+    // Like Apple, the content view fills the window.
+    [_contentView setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+
+    if (_hasBeenOrderedIn)
+        [self _engageAutolayoutIfNeeded];
 }
 
 @end

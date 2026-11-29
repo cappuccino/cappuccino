@@ -44,7 +44,7 @@ var CountingClass = function(aClass)
 - (void)setUp
 {
     theWindow = [[CPWindow alloc] initWithContentRect:CGRectMake(0, 0, 500, 500) styleMask:CPTitledWindowMask];
-    [[theWindow contentView] setTranslatesAutoresizingMaskIntoConstraints:YES];
+    [[theWindow contentView] _engageAutolayout];
     [theWindow orderFront:nil];
 
     XCTAssertTrue([theWindow isAutolayoutEnabled]);
