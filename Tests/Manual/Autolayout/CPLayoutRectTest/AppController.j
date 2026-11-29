@@ -47,7 +47,7 @@ CPLogRegister(CPLogConsole);
 
 }
 
-- (void)engine:(CPLayoutConstraintEngine)anEngine didChangeAnchor:(CPLayoutAnchor)anAnchor
+- (void)valueOfAnchor:(CPLayoutAnchor)anAnchor didChangeInEngine:(CPLayoutConstraintEngine)anEngine
 {
     console.log([self className], [anEngine identifier], [anAnchor name], [anAnchor valueInEngine:anEngine]);
 }
@@ -77,28 +77,10 @@ CPLogRegister(CPLogConsole);
 
     [[CPBezierPath bezierPathWithOvalInRect:rect] stroke];
     [[CPBezierPath bezierPathWithRect:rect] stroke];
-/*
-    var wpath = [CPBezierPath bezierPath];
-    [wpath moveToPoint:rect.origin];
-    [wpath lineToPoint:CGPointMake(CGRectGetMaxX(rect), CGRectGetMinY(rect))];
-    [wpath moveToPoint:CGPointMake(CGRectGetMinX(rect), CGRectGetMaxY(rect))];
-    [wpath lineToPoint:CGPointMake(CGRectGetMaxX(rect), CGRectGetMaxY(rect))];
-    [wpath stroke];
-
-    var hpath = [CPBezierPath bezierPath];
-    [hpath moveToPoint:rect.origin];
-    [hpath lineToPoint:CGPointMake(CGRectGetMinX(rect), CGRectGetMaxY(rect))];
-    [hpath moveToPoint:CGPointMake(CGRectGetMaxX(rect), CGRectGetMinY(rect))];
-    [hpath lineToPoint:CGPointMake(CGRectGetMaxX(rect), CGRectGetMaxY(rect))];
-    [hpath stroke];
-*/
 }
 
 - (void)mouseDown:(CPEvent)anEvent
 {
-//    var layoutRect = [[CPApp delegate] layoutRect];
-//    [[layoutRect _layoutEngine] solve];
-//    [self setNeedsDisplay:YES];
     console.log("ContentView\n", [[self _layoutEngine] description]);
 }
 
