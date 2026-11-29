@@ -913,6 +913,11 @@ var CPViewMaxUpdateConstraintsPasses = 8;
 
     [_superview willRemoveSubview:self];
     [self _postViewWillDisappearNotification];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    // Removes the constraints referring to the subtree from the ancestors, and the constraints of the subtree
+    // from the engine. Done before leaving the superview: the ancestors and the engine are still reachable.
+    [self _constraintBasedLayoutWillRemoveFromSuperview];
 
     [_superview._subviews removeObjectIdenticalTo:self];
 
@@ -6378,6 +6383,125 @@ And get identical, added, removed, constant change, priority change
           // propagate subview display/draw/willdraw flags to superview flags
           _viewClassFlags |= ([aView _viewClassFlags] << 3);
           [aView _constraintBasedLayoutSubtreeInit];
+    }];
+}
+
+/*
+    Called by -_removeFromSuperview (-removeFromSuperview, -replaceSubview:with:, -setSubviews:, or when the view
+    is moved to another superview), while the view is still in its superview.
+
+    Like Apple: the constraints held by the ancestors that refer to the view or to a view of its subtree are removed
+    and deactivated. The constraints held by the subtree are kept: they are removed from the engine of the window (or
+    the local engine) and will be added to the engine again when the subtree is added to a view using constraint based
+    layout. The autoresizing mask constraints of the subtree are removed: they are created again, in particular because
+    those of the view refer to its superview.
+
+    As in Apple, the kept constraints of the subtree stay active (-isActive); they are not in an engine (-isInEngine)
+    until the next constraints update pass after the subtree is added again.
+*/
+- (void)_constraintBasedLayoutWillRemoveFromSuperview
+{
+    var engine = [self _layoutEngineIfExists];
+
+    // 1. The constraints of the ancestors referring to the subtree.
+    var ancestor = _superview,
+        isInSubtree = function(anItem)
+        {
+            return anItem && [anItem isKindOfClass:[CPView class]] && [anItem isDescendantOf:self];
+        };
+
+    while (ancestor)
+    {
+        var referring = [ancestor._constraintsArray filteredArrayUsingBlock:function(aConstraint)
+        {
+            return isInSubtree([aConstraint firstItem]) || isInSubtree([aConstraint secondItem]);
+        }];
+
+        if ([referring count])
+            [ancestor _removeConstraintsNow:referring fromEngine:engine];
+
+        ancestor = ancestor._superview;
+    }
+
+    // 2. The constraints of the subtree.
+    [self _removeSubtreeConstraintsFromEngineUntilReAdded:engine];
+}
+
+/*
+    Removes constraints held by the receiver without waiting for the next constraints update pass: they are
+    deactivated (removed from anEngine) immediately, and they are no longer held by the receiver.
+*/
+- (void)_removeConstraintsNow:(CPArray)constraints fromEngine:(CPLayoutConstraintEngine)anEngine
+{
+    var inEngine = anEngine ? [constraints filteredArrayUsingBlock:function(aConstraint)
+    {
+        return [aConstraint isInEngine:anEngine];
+    }] : @[];
+
+    // -[CPLayoutConstraintEngine removeConstraints:] fails for all the constraints if one of them is not in the solver.
+    if ([inEngine count])
+        [anEngine removeConstraints:inEngine];
+
+    [self willChangeValueForKey:"constraints"];
+
+    [constraints enumerateObjectsUsingBlock:function(aConstraint)
+    {
+        [aConstraint removePendingFlags];
+        [aConstraint _setContainer:nil];
+        [_constraintsArray removeObjectIdenticalTo:aConstraint];
+    }];
+
+    [self didChangeValueForKey:"constraints"];
+}
+
+/*
+    Removes the constraints of the subtree from anEngine. The constraints held by the views stay held and become
+    pending additions; the autoresizing mask constraints are removed (they are created again by -updateConstraints).
+    The views of the subtree need to update their constraints when they are added again.
+*/
+- (void)_removeSubtreeConstraintsFromEngineUntilReAdded:(CPLayoutConstraintEngine)anEngine
+{
+    if (anEngine)
+    {
+        var inEngine = [_constraintsArray filteredArrayUsingBlock:function(aConstraint)
+        {
+            return [aConstraint isInEngine:anEngine];
+        }];
+
+        if (_autoresizingConstraints !== NULL)
+        {
+            [inEngine addObjectsFromArray:[_autoresizingConstraints filteredArrayUsingBlock:function(aConstraint)
+            {
+                return [aConstraint isInEngine:anEngine];
+            }]];
+        }
+
+        if ([inEngine count])
+            [anEngine removeConstraints:inEngine];
+    }
+
+    // The constraints pending removal are removed now; the others are added again at the next pass.
+    var pendingRemove = [_constraintsArray filteredArrayUsingBlock:function(aConstraint)
+    {
+        return ([aConstraint constraintFlags] & CPLayoutConstraintPendingRemove) !== 0;
+    }];
+
+    [pendingRemove makeObjectsPerformSelector:@selector(_setContainer:) withObject:nil];
+    [_constraintsArray removeObjectsInArray:pendingRemove];
+
+    [_constraintsArray enumerateObjectsUsingBlock:function(aConstraint)
+    {
+        [aConstraint setPendingFlags:CPLayoutConstraintPendingAdd];
+    }];
+
+    [_autoresizingConstraints makeObjectsPerformSelector:@selector(_setContainer:) withObject:nil];
+    _autoresizingConstraints = NULL;
+
+    [self setNeedsUpdateConstraints:YES];
+
+    [_subviews enumerateObjectsUsingBlock:function(aView)
+    {
+        [aView _removeSubtreeConstraintsFromEngineUntilReAdded:anEngine];
     }];
 }
 
