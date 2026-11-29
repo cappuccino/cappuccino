@@ -4981,7 +4981,15 @@ var CPViewAutoresizingMaskKey       = @"CPViewAutoresizingMask",
     [aCoder encodeObject:[self _trackingAreasWithoutCursorRects] forKey:CPViewTrackingAreasKey];
 // MARK: -
 // MARK: ConstraintBasedLayout
-    var constraints = [_internalConstraints filteredArrayUsingBlock:_CPLayoutConstraintNeedArchivingBlock];
+    var heldConstraints = _internalConstraints ? [_internalConstraints copy] : @[];
+
+    [_constraintsArray enumerateObjectsUsingBlock:function(aConstraint)
+    {
+        if (([aConstraint constraintFlags] & CPLayoutConstraintPendingRemove) === 0 && ![heldConstraints containsObjectIdenticalTo:aConstraint])
+            [heldConstraints addObject:aConstraint];
+    }];
+
+    var constraints = [heldConstraints filteredArrayUsingBlock:_CPLayoutConstraintNeedArchivingBlock];
 
     if ([constraints count])
         [aCoder encodeObject:constraints forKey:CPViewConstraints];
