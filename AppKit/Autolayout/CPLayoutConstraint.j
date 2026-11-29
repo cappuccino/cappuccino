@@ -108,6 +108,8 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
 // Private ivars
     CPInteger           _constraintFlags  @accessors(property=constraintFlags);
     CPString            _symbolicConstant;
+    // Added: multiplies the value of the symbolic constant (Apple: -symbolicConstantMultiplier, 1 by default).
+    float               _symbolicConstantMultiplier;
     // The _solverCache serves two purposes:
     // 1. Modify the solver constraints. Used in -setConstant and -setProperty.
     // 2. Check if the solver constraints generated from the CPLayoutConstraint are actually in the solver.
@@ -184,6 +186,7 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     _shouldBeArchived = NO;
     _constant = 0;
     _symbolicConstant = nil;
+    _symbolicConstantMultiplier = 1;
 
     [self _init];
 
@@ -575,6 +578,39 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     }
 }
 
+- (CPString)symbolicConstant
+{
+    return _symbolicConstant;
+}
+
+/*!
+    The multiplier of the symbolic constant (1 by default). Like Apple, it can only be set when the constant is
+    symbolic (an exception is raised otherwise). The constant is resolved again if the constraint is held by a view.
+*/
+- (float)symbolicConstantMultiplier
+{
+    return _symbolicConstantMultiplier;
+}
+
+- (void)setSymbolicConstantMultiplier:(float)aMultiplier
+{
+    if (_symbolicConstant == nil)
+        [CPException raise:CPInvalidArgumentException format:@"Cannot set symbolic constant multiplier when the constant is not symbolic"];
+
+    if (aMultiplier === _symbolicConstantMultiplier)
+        return;
+
+    _symbolicConstantMultiplier = aMultiplier;
+
+    if (_container == nil)
+        return;
+
+    var constant = _constant;
+
+    if ([self resolvedConstant:@ref(constant) forSymbolicConstant:_symbolicConstant error:nil])
+        [self setConstant:constant];
+}
+
 - (BOOL)resolvedConstant:(@ref)refConstant forSymbolicConstant:(CPString)symbol error:(@ref)refError
 {
     var error = nil,
@@ -595,10 +631,10 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
 
             if (firstItem == _container || secondItem == _container)
             {
-                constant = 20.0;
+                constant = 20.0 * _symbolicConstantMultiplier;
             }
             else if (firstItem !== nil && secondItem !== nil)
-                constant = 8.0;
+                constant = 8.0 * _symbolicConstantMultiplier;
 
             result = YES;
         }
@@ -658,6 +694,7 @@ var CPFirstAnchorKey       = @"CPFirstAnchorKey",
     CPRelationKey          = @"CPRelationKey",
     CPMultiplierKey        = @"CPMultiplierKey",
     CPSymbolicConstantKey  = @"CPSymbolicConstantKey",
+    CPSymbolicConstantMultiplierKey = @"CPSymbolicConstantMultiplierKey",
     CPConstantKey          = @"CPConstantKey",
     CPShouldBeArchivedKey  = @"CPShouldBeArchivedKey",
     CPPriorityKey          = @"CPPriorityKey",
@@ -667,66 +704,83 @@ var CPFirstAnchorKey       = @"CPFirstAnchorKey",
 
 - (void)encodeWithCoder:(CPCoder)aCoder
 {
-    [aCoder encodeInt:[_firstAnchor attribute] forKey:CPFirstAttributeKey];
-    [aCoder encodeConditionalObject:[_firstAnchor _referenceItem] forKey:CPFirstItemKey];
+    var firstItem = [_firstAnchor _referenceItem],
+        firstAttribute = [_firstAnchor attribute];
+
+    if (firstItem && firstAttribute !== CPLayoutAttributeNotAnAttribute)
+    {
+        [aCoder encodeObject:firstItem forKey:CPFirstItemKey];
+        [aCoder encodeInt:firstAttribute forKey:CPFirstAttributeKey];
+    }
+    else
+    {
+        [aCoder encodeObject:_firstAnchor forKey:CPFirstAnchorKey];
+    }
+
+    if (_relation !== CPLayoutRelationEqual)
+        [aCoder encodeInt:_relation forKey:CPRelationKey];
+
+    if (_coefficient !== 1)
+        [aCoder encodeDouble:_coefficient forKey:CPMultiplierKey];
 
     if (_secondAnchor)
     {
-        [aCoder encodeConditionalObject:[_secondAnchor _referenceItem] forKey:CPSecondItemKey];
-    }
+        var secondItem = [_secondAnchor _referenceItem],
+            secondAttribute = [_secondAnchor attribute];
 
-    [aCoder encodeInt:([_secondAnchor attribute] || CPLayoutAttributeNotAnAttribute) forKey:CPSecondAttributeKey];
-
-    if (_relation !== CPLayoutRelationEqual)
-    {
-        [aCoder encodeInt:_relation forKey:CPRelationKey];
-    }
-
-    if (_coefficient !== 1)
-    {
-        [aCoder encodeDouble:_coefficient forKey:CPMultiplierKey];
+        if (secondItem && secondAttribute !== CPLayoutAttributeNotAnAttribute)
+        {
+            [aCoder encodeObject:secondItem forKey:CPSecondItemKey];
+            [aCoder encodeInt:secondAttribute forKey:CPSecondAttributeKey];
+        }
+        else
+        {
+            [aCoder encodeObject:_secondAnchor forKey:CPSecondAnchorKey];
+        }
     }
 
     if (_constant !== 0)
-    {
         [aCoder encodeDouble:_constant forKey:CPConstantKey];
-    }
 
     if (_symbolicConstant)
     {
         [aCoder encodeObject:_symbolicConstant forKey:CPSymbolicConstantKey];
+
+        // Like Apple, archived with the symbolic constant, when it is not 1.
+        if (_symbolicConstantMultiplier !== 1)
+            [aCoder encodeDouble:_symbolicConstantMultiplier forKey:CPSymbolicConstantMultiplierKey];
     }
+
+    [aCoder encodeBool:_shouldBeArchived forKey:CPShouldBeArchivedKey];
 
     if (_priority !== CPLayoutPriorityRequired)
-    {
         [aCoder encodeInt:_priority forKey:CPPriorityKey];
-    }
 
     if (_identifier)
-    {
         [aCoder encodeObject:_identifier forKey:CPLayoutIdentifierKey];
-    }
-
-    if (_shouldBeArchived)
-    {
-        [aCoder encodeBool:_shouldBeArchived forKey:CPShouldBeArchivedKey];
-    }
 }
 
 - (id)initWithCoder:(CPCoder)aCoder
 {
     self = [super init];
 
+    if (!self)
+        return nil;
+
+    _symbolicConstant = nil;
+    _symbolicConstantMultiplier = 1;
+    [self _init];
+
     if ([aCoder containsValueForKey:CPFirstAnchorKey])
     {
         _firstAnchor = [aCoder decodeObjectForKey:CPFirstAnchorKey];
     }
-    else if ([aCoder containsValueForKey:CPFirstItemKey])
+    else
     {
-        var item1 = [aCoder decodeObjectForKey:CPFirstItemKey],
-            attr1 = [aCoder decodeIntForKey:CPFirstAttributeKey];
+        var item1 = [aCoder decodeObjectForKey:CPFirstItemKey];
 
-        _firstAnchor = [item1 layoutAnchorForAttribute:attr1];
+        if (item1)
+            _firstAnchor = [item1 layoutAnchorForAttribute:[aCoder decodeIntForKey:CPFirstAttributeKey]];
     }
 
     if (_firstAnchor == nil)
@@ -734,39 +788,31 @@ var CPFirstAnchorKey       = @"CPFirstAnchorKey",
         [CPException raise:CPInvalidArgumentException format:@"CPLayoutConstraint decoding: firstAnchor should not be nil"];
     }
 
-    var hasKey = [aCoder containsValueForKey:CPMultiplierKey];
-    _coefficient = (hasKey) ? [aCoder decodeDoubleForKey:CPMultiplierKey] : 1;
+    _relation = [aCoder containsValueForKey:CPRelationKey] ? [aCoder decodeIntForKey:CPRelationKey] : CPLayoutRelationEqual;
+    _coefficient = [aCoder containsValueForKey:CPMultiplierKey] ? [aCoder decodeDoubleForKey:CPMultiplierKey] : 1;
+
+    _secondAnchor = nil;
 
     if ([aCoder containsValueForKey:CPSecondAnchorKey])
     {
         _secondAnchor = [aCoder decodeObjectForKey:CPSecondAnchorKey];
     }
-    else if ([aCoder containsValueForKey:CPSecondItemKey] && _coefficient !== 0)
+    else if (_coefficient !== 0)
     {
-        var item2 = [aCoder decodeObjectForKey:CPSecondItemKey],
-            attr2 = [aCoder decodeIntForKey:CPSecondAttributeKey];
+        var item2 = [aCoder decodeObjectForKey:CPSecondItemKey];
 
-        _secondAnchor = [item2 layoutAnchorForAttribute:attr2];
+        if (item2)
+            _secondAnchor = [item2 layoutAnchorForAttribute:[aCoder decodeIntForKey:CPSecondAttributeKey]];
     }
-    else
-    {
-        _secondAnchor = nil;
-    }
-
-    var hasKey = [aCoder containsValueForKey:CPRelationKey];
-    _relation = (hasKey) ? [aCoder decodeIntForKey:CPRelationKey] : CPLayoutRelationEqual;
 
     _constant = [aCoder decodeDoubleForKey:CPConstantKey] || 0;
     _symbolicConstant = [aCoder decodeObjectForKey:CPSymbolicConstantKey];
+    _symbolicConstantMultiplier = [aCoder containsValueForKey:CPSymbolicConstantMultiplierKey] ? [aCoder decodeDoubleForKey:CPSymbolicConstantMultiplierKey] : 1;
+    _shouldBeArchived = [aCoder decodeBoolForKey:CPShouldBeArchivedKey];
     _identifier = [aCoder decodeObjectForKey:CPLayoutIdentifierKey];
+    _priority = [aCoder containsValueForKey:CPPriorityKey] ? [aCoder decodeIntForKey:CPPriorityKey] : CPLayoutPriorityRequired;
 
-    var hasKey = [aCoder containsValueForKey:CPPriorityKey];
-    _priority = (hasKey) ? [aCoder decodeIntForKey:CPPriorityKey] : CPLayoutPriorityRequired;
-
-    var hasKey = [aCoder containsValueForKey:CPShouldBeArchivedKey];
-    _shouldBeArchived = hasKey ? [aCoder decodeBoolForKey:CPShouldBeArchivedKey] : NO;
-
-    [self _init];
+    [self resolveConstant];
 
     return self;
 }

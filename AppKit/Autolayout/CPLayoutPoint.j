@@ -124,24 +124,21 @@
 
 @end
 
-/*
+var CPLayoutPointXAxisAnchorKey = @"CPLayoutXAxisAnchor",
+    CPLayoutPointYAxisAnchorKey = @"CPLayoutYAxisAnchor";
+
 @implementation CPLayoutPoint (CPCoding)
 
-- (id)initWithCoder:(id)aCoder
+- (id)initWithCoder:(CPCoder)aCoder
 {
-    self = [super init];
-
-    _xAxisAnchor = [aCoder decodeObjectForKey:@"CPLayoutXAxisAnchor"];
-    _yAxisAnchor = [aCoder decodeObjectForKey:@"CPLayoutYAxisAnchor"];
-
-    return self;
+    return [self initWithXAxisAnchor:[aCoder decodeObjectForKey:CPLayoutPointXAxisAnchorKey]
+                         yAxisAnchor:[aCoder decodeObjectForKey:CPLayoutPointYAxisAnchorKey]];
 }
 
-- (void)encodeWithCoder:(id)aCoder
+- (void)encodeWithCoder:(CPCoder)aCoder
 {
-    [aCoder encodeObject:_xAxisAnchor forKey:@"CPLayoutXAxisAnchor"];
-    [aCoder encodeObject:_yAxisAnchor forKey:@"CPLayoutYAxisAnchor"];
+    [aCoder encodeObject:_xAxisAnchor forKey:CPLayoutPointXAxisAnchorKey];
+    [aCoder encodeObject:_yAxisAnchor forKey:CPLayoutPointYAxisAnchorKey];
 }
 
 @end
-*/

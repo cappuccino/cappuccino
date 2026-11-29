@@ -1155,26 +1155,69 @@ const VALID_ANCHOR_ATTRIBUTES_AS_ENGINE_VARIABLE = new Uint8Array([CPLayoutAttri
 
 @end
 
-var CPLayoutAnchorTypeKey      = @"CPLayoutAnchorTypeKey",
-    CPLayoutAnchorItemKey      = @"CPLayoutAnchorItemKey",
-    CPLayoutAnchorAttributeKey = @"CPLayoutAnchorAttributeKey";
+var CPLayoutAnchorItemKey              = @"CPLayoutAnchorItemKey",
+    CPLayoutAnchorAttributeKey         = @"CPLayoutAnchorAttributeKey",
+    CPLayoutAnchorNameKey              = @"CPLayoutAnchorNameKey",
+    CPLayoutAnchorFirstChildAnchorKey  = @"CPLayoutAnchorFirstChildAnchorKey",
+    CPLayoutAnchorSecondChildAnchorKey = @"CPLayoutAnchorSecondChildAnchorKey",
+    CPLayoutAnchorMultiplierKey        = @"CPLayoutAnchorMultiplierKey",
+    CPLayoutAnchorConstantKey          = @"CPLayoutAnchorConstantKey";
+
+var _CPLayoutAnchorDecodeRequiredAnchor = function(aCoder, aKey, anAnchor, aDescription)
+{
+    var anchor = [aCoder decodeObjectForKey:aKey];
+
+    if (anchor == nil)
+        [CPException raise:CPInvalidArgumentException format:@"%@ decoded with empty %@", [anAnchor className], aDescription];
+
+    return anchor;
+};
 
 @implementation CPLayoutAnchor (CPCoding)
 
-- (id)initWithCoder:(id)aCoder
+- (id)initWithCoder:(CPCoder)aCoder
 {
-/*
-    var hasKey = [aCoder containsValueForKey:CPLayoutAnchorTypeKey];
-    var type = hasKey ? [aCoder decodeIntForKey:CPLayoutAnchorTypeKey] : 2; // simple or composite
-*/
+    var item = [aCoder decodeObjectForKey:CPLayoutAnchorItemKey],
+        attribute = [aCoder containsValueForKey:CPLayoutAnchorAttributeKey] ? [aCoder decodeIntForKey:CPLayoutAnchorAttributeKey] : CPLayoutAttributeNotAnAttribute,
+        name = [aCoder decodeObjectForKey:CPLayoutAnchorNameKey];
 
-    var item = [aCoder decodeObjectForKey:CPLayoutAnchorItemKey];
+    return [self initWithItem:item attribute:attribute name:name];
+}
 
-    var hasKey = [aCoder containsValueForKey:CPLayoutAnchorAttributeKey],
-        attr = hasKey ? [aCoder decodeIntForKey:CPLayoutAnchorAttributeKey] : CPLayoutAttributeNotAnAttribute;
+- (void)encodeWithCoder:(CPCoder)aCoder
+{
+    [aCoder encodeConditionalObject:_item forKey:CPLayoutAnchorItemKey];
 
-    // The name will be lazily resolved.
-    self = [self initWithItem:item attribute:attr name:nil];
+    if (_name)
+        [aCoder encodeObject:_name forKey:CPLayoutAnchorNameKey];
+
+    if (_attribute !== CPLayoutAttributeNotAnAttribute)
+        [aCoder encodeInt:_attribute forKey:CPLayoutAnchorAttributeKey];
+}
+
+@end
+
+@implementation CPCompositeLayoutAxisAnchor (CPCoding)
+
+- (id)initWithCoder:(CPCoder)aCoder
+{
+    self = [super initWithCoder:aCoder];
+
+    if (self)
+    {
+        _axisAnchor = _CPLayoutAnchorDecodeRequiredAnchor(aCoder, CPLayoutAnchorFirstChildAnchorKey, self, @"base anchor");
+        _dimension = [aCoder decodeObjectForKey:CPLayoutAnchorSecondChildAnchorKey];
+
+        if ([aCoder containsValueForKey:CPLayoutAnchorMultiplierKey])
+            _dimensionMultiplier = [aCoder decodeDoubleForKey:CPLayoutAnchorMultiplierKey];
+        else
+            _dimensionMultiplier = _dimension ? 1 : 0;
+
+        _constant = [aCoder decodeDoubleForKey:CPLayoutAnchorConstantKey] || 0;
+
+        if (_item == nil)
+            _item = [_axisAnchor _referenceItem];
+    }
 
     return self;
 }
@@ -1183,8 +1226,114 @@ var CPLayoutAnchorTypeKey      = @"CPLayoutAnchorTypeKey",
 {
     [super encodeWithCoder:aCoder];
 
-    [aCoder encodeConditionalObject:_item forKey:CPLayoutAnchorItemKey];
-    [aCoder encodeInt:_attribute forKey:CPLayoutAnchorAttributeKey];
+    [aCoder encodeObject:_axisAnchor forKey:CPLayoutAnchorFirstChildAnchorKey];
+
+    if (_dimension)
+    {
+        [aCoder encodeObject:_dimension forKey:CPLayoutAnchorSecondChildAnchorKey];
+
+        if (_dimensionMultiplier !== 1)
+            [aCoder encodeDouble:_dimensionMultiplier forKey:CPLayoutAnchorMultiplierKey];
+    }
+
+    if (_constant !== 0)
+        [aCoder encodeDouble:_constant forKey:CPLayoutAnchorConstantKey];
+}
+
+@end
+
+@implementation CPCompositeLayoutDimension (CPCoding)
+
+- (id)initWithCoder:(CPCoder)aCoder
+{
+    self = [super initWithCoder:aCoder];
+
+    if (self)
+    {
+        _firstLayoutDimension = _CPLayoutAnchorDecodeRequiredAnchor(aCoder, CPLayoutAnchorFirstChildAnchorKey, self, @"first dimension");
+        _secondLayoutDimension = _CPLayoutAnchorDecodeRequiredAnchor(aCoder, CPLayoutAnchorSecondChildAnchorKey, self, @"second dimension");
+        _secondLayoutDimensionMultiplier = [aCoder containsValueForKey:CPLayoutAnchorMultiplierKey] ? [aCoder decodeDoubleForKey:CPLayoutAnchorMultiplierKey] : 1;
+
+        if (_item == nil)
+            _item = [_firstLayoutDimension _referenceItem];
+    }
+
+    return self;
+}
+
+- (void)encodeWithCoder:(CPCoder)aCoder
+{
+    [super encodeWithCoder:aCoder];
+
+    [aCoder encodeObject:_firstLayoutDimension forKey:CPLayoutAnchorFirstChildAnchorKey];
+    [aCoder encodeObject:_secondLayoutDimension forKey:CPLayoutAnchorSecondChildAnchorKey];
+
+    if (_secondLayoutDimensionMultiplier !== 1)
+        [aCoder encodeDouble:_secondLayoutDimensionMultiplier forKey:CPLayoutAnchorMultiplierKey];
+}
+
+@end
+
+@implementation CPArithmeticLayoutDimension (CPCoding)
+
+- (id)initWithCoder:(CPCoder)aCoder
+{
+    self = [super initWithCoder:aCoder];
+
+    if (self)
+    {
+        _rootLayoutDimension = _CPLayoutAnchorDecodeRequiredAnchor(aCoder, CPLayoutAnchorFirstChildAnchorKey, self, @"root dimension");
+        _multiplier = [aCoder containsValueForKey:CPLayoutAnchorMultiplierKey] ? [aCoder decodeDoubleForKey:CPLayoutAnchorMultiplierKey] : 1;
+        _constant = [aCoder decodeDoubleForKey:CPLayoutAnchorConstantKey] || 0;
+
+        if (_item == nil)
+            _item = [_rootLayoutDimension _referenceItem];
+    }
+
+    return self;
+}
+
+- (void)encodeWithCoder:(CPCoder)aCoder
+{
+    [super encodeWithCoder:aCoder];
+
+    [aCoder encodeObject:_rootLayoutDimension forKey:CPLayoutAnchorFirstChildAnchorKey];
+
+    if (_multiplier !== 1)
+        [aCoder encodeDouble:_multiplier forKey:CPLayoutAnchorMultiplierKey];
+
+    if (_constant !== 0)
+        [aCoder encodeDouble:_constant forKey:CPLayoutAnchorConstantKey];
+}
+
+@end
+
+/*
+    Apple archives the minuend (max anchor) as the first child anchor and the subtrahend (min anchor) as the second one.
+*/
+@implementation CPDistanceLayoutDimension (CPCoding)
+
+- (id)initWithCoder:(CPCoder)aCoder
+{
+    self = [super initWithCoder:aCoder];
+
+    if (self)
+    {
+        _maxAnchor = _CPLayoutAnchorDecodeRequiredAnchor(aCoder, CPLayoutAnchorFirstChildAnchorKey, self, @"first anchor (minuend)");
+        _minAnchor = _CPLayoutAnchorDecodeRequiredAnchor(aCoder, CPLayoutAnchorSecondChildAnchorKey, self, @"second anchor (subtrahend)");
+        // The item (nearest common ancestor of the anchors) is archived. It is not computed here: the view hierarchy
+        // is not complete while decoding, and -_nearestAncestorLayoutItem caches the referenced items.
+    }
+
+    return self;
+}
+
+- (void)encodeWithCoder:(CPCoder)aCoder
+{
+    [super encodeWithCoder:aCoder];
+
+    [aCoder encodeObject:_maxAnchor forKey:CPLayoutAnchorFirstChildAnchorKey];
+    [aCoder encodeObject:_minAnchor forKey:CPLayoutAnchorSecondChildAnchorKey];
 }
 
 @end

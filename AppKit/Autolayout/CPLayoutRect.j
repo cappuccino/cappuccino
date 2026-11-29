@@ -497,3 +497,42 @@
 }
 
 @end
+
+var CPLayoutRectLeadingAnchorKey = @"CPLayoutLeadingAnchor",
+    CPLayoutRectTopAnchorKey     = @"CPLayoutTopAnchor",
+    CPLayoutRectWidthAnchorKey   = @"CPLayoutWidthAnchor",
+    CPLayoutRectHeightAnchorKey  = @"CPLayoutHeightAnchor",
+    CPLayoutRectNameKey          = @"CPLayoutName",
+    CPLayoutRectSuperItemKey     = @"CPLayoutRectSuperItem";
+
+@implementation CPLayoutRect (CPCoding)
+
+- (id)initWithCoder:(CPCoder)aCoder
+{
+    self = [self initWithLeadingAnchor:[aCoder decodeObjectForKey:CPLayoutRectLeadingAnchorKey]
+                             topAnchor:[aCoder decodeObjectForKey:CPLayoutRectTopAnchorKey]
+                           widthAnchor:[aCoder decodeObjectForKey:CPLayoutRectWidthAnchorKey]
+                          heightAnchor:[aCoder decodeObjectForKey:CPLayoutRectHeightAnchorKey]
+                                  name:[aCoder decodeObjectForKey:CPLayoutRectNameKey]];
+
+    if (self)
+        _superItem = [aCoder decodeObjectForKey:CPLayoutRectSuperItemKey];
+
+    return self;
+}
+
+- (void)encodeWithCoder:(CPCoder)aCoder
+{
+    [aCoder encodeObject:_leadingAnchor forKey:CPLayoutRectLeadingAnchorKey];
+    [aCoder encodeObject:_topAnchor forKey:CPLayoutRectTopAnchorKey];
+    [aCoder encodeObject:_widthAnchor forKey:CPLayoutRectWidthAnchorKey];
+    [aCoder encodeObject:_heightAnchor forKey:CPLayoutRectHeightAnchorKey];
+
+    if (_name)
+        [aCoder encodeObject:_name forKey:CPLayoutRectNameKey];
+
+    if (_superItem)
+        [aCoder encodeConditionalObject:_superItem forKey:CPLayoutRectSuperItemKey];
+}
+
+@end
