@@ -413,7 +413,21 @@
 
 - (CPLayoutConstraintEngine)_layoutEngine
 {
-    return [[self _superItem] _layoutEngine];
+    return [[self _nearestAncestorLayoutItem] _layoutEngine];
+}
+
+// Common ancestor of the nearest ancestor layout items of the four anchors.
+- (id)_nearestAncestorLayoutItem
+{
+    var leadingItem = [[self leadingAnchor] _nearestAncestorLayoutItem],
+        topItem = [[self topAnchor] _nearestAncestorLayoutItem],
+        widthItem = [[self widthAnchor] _nearestAncestorLayoutItem],
+        heightItem = [[self heightAnchor] _nearestAncestorLayoutItem];
+
+    var ancestor1 = [CPView _findCommonAncestorOfItem:leadingItem andItem:topItem],
+        ancestor2 = [CPView _findCommonAncestorOfItem:ancestor1 andItem:widthItem];
+
+    return [CPView _findCommonAncestorOfItem:ancestor2 andItem:heightItem];
 }
 
 - (id)_superitem
@@ -423,16 +437,7 @@
         return _superItem;
     }
 
-    var leadingItem = [[self leadingAnchor] _nearestAncestorLayoutItem],
-        topItem = [[self topAnchor] _nearestAncestorLayoutItem],
-        widthItem = [[self widthAnchor] _nearestAncestorLayoutItem],
-        heightItem = [[self heightAnchor] _nearestAncestorLayoutItem];
-
-    var ancestor1 = [leadingItem _ancestorSharedWithItem:topItem],
-        ancestor2 = [ancestor1 _ancestorSharedWithItem:widthItem],
-        ancestor3 = [ancestor2 _ancestorSharedWithItem:heightItem];
-
-    return [ancestor3 _superitem];
+    return [[self _nearestAncestorLayoutItem] _superitem];
 }
 
 - (CPString)_autolayoutId
@@ -455,10 +460,6 @@
     return _CPLayoutItemAnchorForAttribute(self, anAttribute);
 }
 
-- (void)engine:(CPLayoutConstraintEngine)anEngine didChangeAnchor:(CPLayoutAnchor)anAnchor
-{
-    // Layout the reference item OR do nothing but warn if no delegate is set with this method implemented.
-}
 
 - (CGInset)alignmentRectInsets
 {

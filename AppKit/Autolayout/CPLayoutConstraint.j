@@ -433,11 +433,18 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
 
     if (shouldActivate)
     {
-        var container = _container || [CPView _findCommonAncestorOfItem:[self firstItem] andItem:[self secondItem]];
+        var firstAncestor = [_firstAnchor _nearestAncestorLayoutItem],
+            container = _container || firstAncestor;
+
+        if (container != nil && _container == nil && _secondAnchor != nil)
+        {
+            var secondAncestor = [_secondAnchor _nearestAncestorLayoutItem];
+            container = secondAncestor ? [CPView _findCommonAncestorOfItem:firstAncestor andItem:secondAncestor] : nil;
+        }
 
         if (container == nil)
         {
-            [CPException raise:CPGenericException format:@"Unable to activate constraint with items %@ and %@ because they have no common ancestor. Does the constraint reference items in different view hierarchies ? That's illegal.", [self firstItem], [self secondItem]];
+            [CPException raise:CPGenericException format:@"Unable to activate constraint with anchors %@ and %@ because they have no common ancestor. Does the constraint or its anchors reference items in different view hierarchies? That's illegal.", _firstAnchor, _secondAnchor];
         }
         else
         {

@@ -158,9 +158,9 @@ const VALID_ANCHOR_ATTRIBUTES_AS_ENGINE_VARIABLE = new Uint8Array([CPLayoutAttri
 
 - (void)setDelegate:(id)aDelegate
 {
-    if (![aDelegate respondsToSelector:@selector(engine:didChangeAnchor:)])
+    if (![aDelegate respondsToSelector:@selector(valueOfAnchor:didChangeInEngine:)])
     {
-        [CPException raise:CPInvalidArgumentException format:@"Delegate %@ should implement -engine:didChangeAnchor:"];
+        [CPException raise:CPInvalidArgumentException format:@"Delegate %@ should implement -valueOfAnchor:didChangeInEngine:"];
     }
 
     _delegate = aDelegate;

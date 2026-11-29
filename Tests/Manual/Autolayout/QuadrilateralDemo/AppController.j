@@ -114,7 +114,7 @@
     return myLayoutPoint;
 }
 
-- (void)engine:(CPLayoutConstraintEngine)anEngine didChangeAnchor:(CPLayoutAnchor)anAnchor
+- (void)valueOfAnchor:(CPLayoutAnchor)anAnchor didChangeInEngine:(CPLayoutConstraintEngine)anEngine
 {
     [container setNeedsDisplay:YES];
 }
