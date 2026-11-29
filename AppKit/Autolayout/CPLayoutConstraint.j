@@ -110,7 +110,7 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     CPString            _symbolicConstant;
     // The _solverCache serves two purposes:
     // 1. Modify the solver constraints. Used in -setConstant and -setProperty.
-    // 2. Check if the solver constraints generated from the CPLayoutConstraint are actually in the solver. Used in -isActive.
+    // 2. Check if the solver constraints generated from the CPLayoutConstraint are actually in the solver.
     Map                 _solverCache;
     // The frame based constant of the solver constraints (see -_updateConstantInEngine:).
     float               _solverConstant;
@@ -400,14 +400,23 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     return anItem;
 }
 
-
-// Means active in at least one engine
 - (BOOL)isActive
+{
+    return _container != nil && (_constraintFlags & CPLayoutConstraintPendingRemove) === 0;
+}
+
+/*!
+    YES when the solver constraints generated from the constraint are in at least one engine.
+*/
+- (BOOL)isInEngine
 {
     return _solverCache.size > 0;
 }
 
-- (BOOL)isActiveInEngine:(CPLayoutConstraintEngine)anEngine
+/*!
+    YES when the solver constraints generated from the constraint are in anEngine.
+*/
+- (BOOL)isInEngine:(CPLayoutConstraintEngine)anEngine
 {
     return _solverCache.has(anEngine);
 }
@@ -421,20 +430,15 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
 
     if (shouldActivate)
     {
-        var container = _container;
+        var container = _container || [CPView _findCommonAncestorOfItem:[self firstItem] andItem:[self secondItem]];
 
-        if (_container == nil)
-        {
-            _container = [CPView _findCommonAncestorOfItem:[self firstItem] andItem:[self secondItem]];
-        }
-
-        if (_container == nil)
+        if (container == nil)
         {
             [CPException raise:CPGenericException format:@"Unable to activate constraint with items %@ and %@ because they have no common ancestor. Does the constraint reference items in different view hierarchies ? That's illegal.", [self firstItem], [self secondItem]];
         }
         else
         {
-            [_container addConstraint:self];
+            [container addConstraint:self];
         }
     }
     else
@@ -452,7 +456,8 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     {
         _constant = roundedConstant;
 
-        if ([self isActive])
+        // A constraint not yet in the engine reads its constant when it is added.
+        if ([self isInEngine])
         {
             _constraintFlags |= CPLayoutConstraintPendingUpdateConstant;
             [_container setNeedsUpdateConstraints:YES];
@@ -466,7 +471,7 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
 */
 - (void)_setNeedsUpdateConstant
 {
-    if ([self isActive])
+    if ([self isInEngine])
     {
         _constraintFlags |= CPLayoutConstraintPendingUpdateConstant;
         [_container setNeedsUpdateConstraints:YES];
@@ -487,13 +492,13 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
 
     if (priority !== _priority)
     {
-        if ([self isActive])
+        if ([self isActive] && (_priority === CPLayoutPriorityRequired || priority === CPLayoutPriorityRequired))
         {
-            if (_priority === CPLayoutPriorityRequired || priority === CPLayoutPriorityRequired)
-            {
-                [CPException raise:CPInvalidArgumentException format:@"Priority cannot switch between required and not required (%d to %d)", _priority, priority];
-            }
+            [CPException raise:CPInvalidArgumentException format:@"Priority cannot switch between required and not required (%d to %d)", _priority, priority];
+        }
 
+        if ([self isInEngine])
+        {
             _constraintFlags |= CPLayoutConstraintPendingUpdatePriority;
             [_container setNeedsUpdateConstraints:YES];
         }
@@ -508,19 +513,6 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
         _priority = aPriority;
     }
 }
-
-/*
-- (void)_updateConstantInEngine:(CPLayoutConstraintEngine)anEngine
-{
-    let engine_constraints = [self _solverConstraintsInEngine:anEngine createIfNeeded:NO];
-
-    CPAssert(engine_constraints !== NULL, _cmd + " Engine solver constraints cache should not be NULL for constraint %@", [self description]);
-
-    for (let i = 0; i < engine_constraints.length; i++) {
-        [anEngine _updateSolverConstraint:engine_constraints[i] toConstant:_constant];
-    }
-}
-*/
 
 - (void)_updateConstantInEngine:(CPLayoutConstraintEngine)anEngine
 {

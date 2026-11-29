@@ -56,7 +56,10 @@ const CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate = 1 << 0,
         _huggingPriority = huggingPriority;
         _compressPriority = compressionResistancePriority;
         _constant = value;
-        _container = anItem;
+        // The container is set by -[CPView addConstraint:] (-_addOrRemoveContentSizeConstraint:). With the
+        // Cocoa meaning of -isActive (held by a view), a container set here would make the constraint look active and
+        // the view would not add it.
+        // _container = anItem;
         var attribute = (anOrientation === CPLayoutConstraintOrientationHorizontal) ? CPLayoutAttributeWidth : CPLayoutAttributeHeight;
         _firstAnchor = [CPLayoutDimension anchorWithItem:anItem attribute:attribute];
         _secondAnchor = nil;
@@ -136,7 +139,22 @@ const CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate = 1 << 0,
 
     if (priority !== _compressPriority)
     {
+        /*
         if ([self isActive])
+        {
+            if (_compressPriority === CPLayoutPriorityRequired || priority === CPLayoutPriorityRequired)
+            {
+                [CPException raise:CPInvalidArgumentException format:@"Priority cannot switch between required and not required"];
+            }
+
+            _constraintFlags |= CPLayoutConstraintPendingUpdatePriority;
+            _contentSizeConstraintFlags |= CPContentSizeLayoutConstraintPendingCompressPriorityUpdate;
+        }
+        */
+
+        // A content size constraint is always held by its view (always active):
+        // the priority can switch between required and not required as long as it is not in the engine.
+        if ([self isInEngine])
         {
             if (_compressPriority === CPLayoutPriorityRequired || priority === CPLayoutPriorityRequired)
             {
@@ -157,7 +175,22 @@ const CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate = 1 << 0,
 
     if (priority !== _huggingPriority)
     {
+        /*
         if ([self isActive])
+        {
+            if (_huggingPriority === CPLayoutPriorityRequired || priority === CPLayoutPriorityRequired)
+            {
+                [CPException raise:CPInvalidArgumentException format:@"Priority cannot switch between required and not required"];
+            }
+
+            _constraintFlags |= CPLayoutConstraintPendingUpdatePriority;
+            _contentSizeConstraintFlags |= CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate;
+        }
+        */
+
+        // A content size constraint is always held by its view (always active):
+        // the priority can switch between required and not required as long as it is not in the engine.
+        if ([self isInEngine])
         {
             if (_huggingPriority === CPLayoutPriorityRequired || priority === CPLayoutPriorityRequired)
             {

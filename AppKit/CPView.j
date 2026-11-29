@@ -5933,6 +5933,9 @@ Adds a constraint on the layout of the receiving view or its subviews.
     [self didChangeValueForKey:"constraints"];
 }
 
+// A constraint pending removal is not active but still
+// held by its container (and still in the engine): added again to the same view, the removal is cancelled; added to
+// another view, it is removed from its container first.
 - (BOOL)_addConstraint:(CPLayoutConstraint)aConstraint
 {
     if ([aConstraint isActive])
@@ -5946,12 +5949,20 @@ Adds a constraint on the layout of the receiving view or its subviews.
     {
         if (newConstraintFlags & CPLayoutConstraintPendingRemove)
         {
-            [aConstraint removePendingFlags];
-            [_constraintsArray removeObject:aConstraint];
+            // Keeps the other pending changes (constant, priority) made while the constraint was in the engine.
+            [aConstraint removeFlag:CPLayoutConstraintPendingRemove];
             return YES;
         }
 
         return NO;
+    }
+
+    var oldContainer = [aConstraint container];
+
+    if (oldContainer && [oldContainer isKindOfClass:[CPView class]] && [oldContainer._constraintsArray containsObjectIdenticalTo:aConstraint])
+    {
+        [oldContainer _removeConstraintsNow:@[aConstraint] fromEngine:[oldContainer _layoutEngineIfExists]];
+        newConstraintFlags = [aConstraint constraintFlags];
     }
 
     [aConstraint _setContainer:self];
@@ -6031,7 +6042,9 @@ Removes the specified constraints from the view.
     {
         if ([constraints indexOfObjectIdenticalTo:aConstraint] !== CPNotFound)
         {
-            if ([aConstraint isActive])
+            // A constraint removed before reaching the engine is no longer held
+            // (inactive) immediately: its container is reset.
+            if ([aConstraint isInEngine])
             {
                 [aConstraint setPendingFlags:CPLayoutConstraintPendingRemove];
                 [self setNeedsUpdateConstraints:YES];
@@ -6039,6 +6052,7 @@ Removes the specified constraints from the view.
             else
             {
                 [aConstraint removePendingFlags];
+                [aConstraint _setContainer:nil];
                 [removeIndexes addIndex:idx];
             }
         }
@@ -6283,6 +6297,9 @@ Update constraints for the view.
         [aConstraint removePendingFlags];
     }];
 
+    // The removed constraints are no longer held by the receiver (Cocoa meaning of -isActive).
+    [[_constraintsArray objectsAtIndexes:removeIndexes] makeObjectsPerformSelector:@selector(_setContainer:) withObject:nil];
+
     [_constraintsArray removeObjectsAtIndexes:removeIndexes];
 
     return changed;
@@ -6386,6 +6403,8 @@ And get identical, added, removed, constant change, priority change
     else if (_translatesAutoresizingMaskIntoConstraints === NO && _autoresizingConstraints !== NULL)
     {
         [[self _layoutEngine] removeConstraints:_autoresizingConstraints];
+        // Added: the autoresizing mask constraints are no longer held by the superview (Cocoa meaning of -isActive).
+        [_autoresizingConstraints makeObjectsPerformSelector:@selector(_setContainer:) withObject:nil];
         _autoresizingConstraints = NULL;
 
         return YES;
