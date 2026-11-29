@@ -7247,6 +7247,20 @@ var _FrameDidExplicitChangeInConstraintBasedLayout = function(view, autoResizing
 
     if (autoResizingConstraints !== NULL)
     {
+        var engine = [view _layoutEngineIfExists];
+
+        if (engine)
+        {
+            var inEngine = [autoResizingConstraints filteredArrayUsingBlock:function(aConstraint)
+            {
+                return [aConstraint isInEngine:engine];
+            }];
+
+            if ([inEngine count])
+                [engine removeConstraints:inEngine];
+        }
+
+        [autoResizingConstraints makeObjectsPerformSelector:@selector(_setContainer:) withObject:nil];
         // this will regenerate the autoresizing constraints with the new frame in -updateConstraints
         [view _setAutoresizingConstraints:NULL];
     }
