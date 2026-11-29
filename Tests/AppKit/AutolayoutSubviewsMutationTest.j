@@ -390,4 +390,104 @@
     XCTAssertEqualRect([added frame], CGRectMake(100, 100, 60, 30));
     XCTAssertFalse([self engineHasConstraint:removedPosition[0]]);
 }
+
+
+// -isActive has the Cocoa meaning (held by a view), -isInEngine tells if the constraint is in the engine.
+- (void)testIsActiveAndIsInEngine
+{
+    var view = [MutationIntrinsicView viewWithIntrinsicSize:CGSizeMake(30, 10)];
+    [contentView addSubview:view];
+
+    var left = [[view leftAnchor] constraintEqualToAnchor:[contentView leftAnchor] constant:10];
+
+    XCTAssertFalse([left isActive]);
+    XCTAssertFalse([left isInEngine]);
+
+    // Active as soon as it is held, in the engine after the update pass.
+    [left setActive:YES];
+    XCTAssertTrue([left isActive]);
+    XCTAssertTrue([left container] === contentView);
+    XCTAssertFalse([left isInEngine]);
+
+    [self layout];
+    XCTAssertTrue([left isActive]);
+    XCTAssertTrue([left isInEngine]);
+
+    // Inactive as soon as it is removed, removed from the engine at the next update pass.
+    [left setActive:NO];
+    XCTAssertFalse([left isActive]);
+    XCTAssertFalse([[contentView constraints] containsObjectIdenticalTo:left]);
+    XCTAssertTrue([left isInEngine]);
+
+    [self layout];
+    XCTAssertFalse([left isActive]);
+    XCTAssertFalse([left isInEngine]);
+    XCTAssertTrue([left container] == nil);
+
+    // Activated again: held by the common ancestor.
+    [left setActive:YES];
+    [self layout];
+    XCTAssertTrue([left isActive]);
+    XCTAssertTrue([left isInEngine]);
+    XCTAssertEqual(CGRectGetMinX([view frame]), 10);
+}
+
+- (void)testDeactivatedBeforeUpdatePassIsInactive
+{
+    var view = [MutationIntrinsicView viewWithIntrinsicSize:CGSizeMake(30, 10)],
+        left = [[view leftAnchor] constraintEqualToAnchor:[contentView leftAnchor] constant:10];
+
+    [contentView addSubview:view];
+    [left setActive:YES];
+    [left setActive:NO];
+
+    XCTAssertFalse([left isActive]);
+    XCTAssertFalse([left isInEngine]);
+    XCTAssertTrue([left container] == nil);
+
+    [self layout];
+    XCTAssertFalse([left isInEngine]);
+}
+
+// Activated again before the update pass that removes it from the engine: the removal is cancelled.
+- (void)testReactivatedBeforeUpdatePassStaysInEngine
+{
+    var view = [MutationIntrinsicView viewWithIntrinsicSize:CGSizeMake(30, 10)];
+
+    [contentView addSubview:view];
+
+    var left = [self activate:[[view leftAnchor] constraintEqualToAnchor:[contentView leftAnchor] constant:10]];
+    [self activate:[[view topAnchor] constraintEqualToAnchor:[contentView topAnchor] constant:10]];
+    [self layout];
+
+    [left setActive:NO];
+    [left setConstant:20];
+    [left setActive:YES];
+
+    XCTAssertTrue([left isActive]);
+    XCTAssertTrue([[contentView constraints] containsObjectIdenticalTo:left]);
+
+    [self layout];
+
+    XCTAssertTrue([left isInEngine]);
+    XCTAssertTrue([self engineHasConstraint:left]);
+    // The constant changed while the removal was pending is applied.
+    XCTAssertEqual(CGRectGetMinX([view frame]), 20);
+}
+
+// Held by a view which is not in a window: active, but in no engine.
+- (void)testConstraintOfViewOutsideWindowIsActive
+{
+    var container = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)],
+        view = [MutationIntrinsicView viewWithIntrinsicSize:CGSizeMake(30, 10)];
+
+    [container addSubview:view];
+
+    var left = [[view leftAnchor] constraintEqualToAnchor:[container leftAnchor] constant:10];
+    [left setActive:YES];
+
+    XCTAssertTrue([left isActive]);
+    XCTAssertFalse([left isInEngine]);
+}
+
 @end
