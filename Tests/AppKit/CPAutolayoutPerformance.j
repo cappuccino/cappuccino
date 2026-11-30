@@ -47,7 +47,7 @@
         autosizeViews = [self _addViewsWithMask:aMask toWindow:autosizeWindow];
 
     // Engage autolayout in the window.
-    [[autolayoutWindow contentView] setTranslatesAutoresizingMaskIntoConstraints:YES];
+    [[autolayoutWindow contentView] _engageAutolayout];
     [autolayoutWindow orderFront:self];
 
     [self assertTrue:[autolayoutWindow isAutolayoutEnabled] message:@"Autolayout should be enabled"];
