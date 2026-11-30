@@ -172,6 +172,26 @@ var _CPStandardWindowViewDividerViewHeight = 1.0;
     return contentRect;
 }
 
+/*
+    2026-11-30: a content rect converted to a frame and back lost 2 points in width and
+    2 in height, so a window made with a content rect had a smaller content view, and each
+    toolbar change shrank the window again. Cause: this class insets the frame by the border
+    and the divider above, but did not add them back in the reverse conversion, which it
+    inherited unchanged. The two conversions are now inverses, as in NSWindow.
+*/
++ (CGRect)frameRectForContentRect:(CGRect)aContentRect
+{
+    var frameRect = [super frameRectForContentRect:aContentRect];
+    frameRect.origin.x -= 1;
+    frameRect.size.width += 2;
+    frameRect.size.height += 1;
+
+    frameRect.origin.y -= _CPStandardWindowViewDividerViewHeight;
+    frameRect.size.height += _CPStandardWindowViewDividerViewHeight;
+
+    return frameRect;
+}
+
 - (id)initWithFrame:(CGRect)aFrame styleMask:(unsigned)aStyleMask
 {
     self = [super initWithFrame:aFrame styleMask:aStyleMask];

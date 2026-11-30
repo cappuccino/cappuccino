@@ -525,6 +525,42 @@
     [self assert:@"Redo Delete" equals:[redoItem title]];
 }
 
+/*
+    A titled window converts between its frame and its content rect through its window
+    view. The two conversions must be inverses, or every conversion changes the content
+    size. These tests use a titled window, whose window view draws a border and a divider.
+*/
+- (void)testATitledWindowGivesItsContentViewTheContentRectSize
+{
+    var window = [[CPWindow alloc] initWithContentRect:CGRectMake(196.0, 540.0, 480.0, 270.0)
+                                             styleMask:CPTitledWindowMask | CPClosableWindowMask];
+
+    [self assertTrue:CGSizeEqualToSize([[window contentView] frameSize], CGSizeMake(480.0, 270.0))
+             message:@"content view size " + CPStringFromSize([[window contentView] frameSize]) + " should be {480, 270}"];
+}
+
+- (void)testATitledWindowConvertsAContentRectToAFrameAndBack
+{
+    var window = [[CPWindow alloc] initWithContentRect:CGRectMake(196.0, 540.0, 480.0, 270.0)
+                                             styleMask:CPTitledWindowMask | CPClosableWindowMask],
+        contentRect = CGRectMake(10.0, 20.0, 300.0, 200.0),
+        roundTrip = [window contentRectForFrameRect:[window frameRectForContentRect:contentRect]];
+
+    [self assertTrue:CGRectEqualToRect(roundTrip, contentRect)
+             message:@"round trip " + CPStringFromRect(roundTrip) + " should be " + CPStringFromRect(contentRect)];
+}
+
+- (void)testAddingAToolbarToATitledWindowKeepsTheContentSize
+{
+    var window = [[CPWindow alloc] initWithContentRect:CGRectMake(196.0, 540.0, 480.0, 270.0)
+                                             styleMask:CPTitledWindowMask | CPClosableWindowMask];
+
+    [window setToolbar:[[CPToolbar alloc] initWithIdentifier:@"CPWindowTestToolbar"]];
+
+    [self assertTrue:CGSizeEqualToSize([[window contentView] frameSize], CGSizeMake(480.0, 270.0))
+             message:@"content view size " + CPStringFromSize([[window contentView] frameSize]) + " should be {480, 270}"];
+}
+
 @end
 
 /*
