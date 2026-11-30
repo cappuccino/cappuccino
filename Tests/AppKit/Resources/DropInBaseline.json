@@ -781,7 +781,6 @@
    "close-image": "CPNull",
    "close-image-origin": "CPNull",
    "close-image-size": "CPNull",
-   "frame-outset": "{\"bottom\":0,\"left\":0,\"right\":0,\"top\":0}",
    "minimize-image-origin": "CPNull",
    "minimize-image-size": "CPNull",
    "resize-indicator": "CPNull",
