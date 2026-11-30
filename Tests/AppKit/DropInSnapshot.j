@@ -184,6 +184,37 @@ function DropInDescribeValue(aValue)
         if ([aValue isKindOfClass:[CPArray class]])
             return "[" + aValue.map(DropInDescribeValue).join(", ") + "]";
 
+        /*
+            2026-11-30: an attributed string was recorded by its class name. So the snapshot
+            compared which class held the text, which no application depends on, and did not
+            compare the text and its attributes, which applications do depend on. Cause: the
+            generic case below records any object by class. An attributed string is now
+            recorded by its string and its attribute runs, whatever its class.
+        */
+        if ([aValue isKindOfClass:[CPAttributedString class]])
+        {
+            var runs = [],
+                length = [aValue length],
+                index = 0;
+
+            while (index < length)
+            {
+                var range = CPMakeRange(0, 0),
+                    attributes = [aValue attributesAtIndex:index effectiveRange:range],
+                    described = {};
+
+                [[attributes allKeys] sortedArrayUsingSelector:@selector(compare:)].forEach(function(aKey)
+                {
+                    described[aKey] = DropInDescribeValue([attributes objectForKey:aKey]);
+                });
+
+                runs.push({ @"location": range.location, @"length": range.length, @"attributes": described });
+                index = CPMaxRange(range) > index ? CPMaxRange(range) : index + 1;
+            }
+
+            return "CPAttributedString:" + DropInSafeJSONStringify({ @"string": [aValue string], @"runs": runs });
+        }
+
         return aValue.isa.name;
     }
 
@@ -300,6 +331,15 @@ function DropInViewTreeState(aView)
          */
         if (aGetter === @"stringValue" && [aView respondsToSelector:@selector(objectValue)] && [[aView objectValue] isKindOfClass:[CPDate class]])
             value = [aView objectValue];
+
+        /*
+            2026-11-30: the hidden flag was recorded as set, also for a view with an empty
+            frame. Such a view shows nothing whether the flag is set or not, so the snapshot
+            reported a difference no application can observe. Cause: the flag was read
+            without the frame. A view with an empty frame is now recorded as hidden.
+        */
+        if (aGetter === @"isHidden")
+            value = value || CGRectIsEmpty([aView frame]);
 
         state[aGetter] = DropInDescribeValue(DropInBooleanGetters.indexOf(aGetter) !== -1 ? !!value : value);
     });
