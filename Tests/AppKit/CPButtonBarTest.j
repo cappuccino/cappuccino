@@ -47,6 +47,15 @@
     [[theWindow contentView] addSubview:buttonBar];
 }
 
+/*
+    Where a view sits in its superview is the caller's choice, as for an NSView
+    made in code: the bar must not set its own autoresizing mask.
+*/
+- (void)testAButtonBarMadeInCodeHasNoAutoresizingMask
+{
+    [self assert:CPViewNotSizable equals:[[[CPButtonBar alloc] initWithFrame:CGRectMake(0.0, 0.0, 300.0, 26.0)] autoresizingMask]];
+}
+
 - (void)assertButtonHasStandardSize:(CPView)aButton
 {
     [self assert:35.0 equals:CGRectGetWidth([aButton frame])];

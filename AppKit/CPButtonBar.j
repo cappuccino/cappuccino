@@ -360,8 +360,15 @@ var ButtonBarItemSetBordered = function(anItem, shouldBeBordered)
                 frameSize.height = MIN(maxSize.height, frameSize.height);
         }
 
+        /*
+            2026-11-30: this method set the autoresizing mask to CPViewWidthSizable |
+            CPViewMinYMargin, which pins the bar to the bottom of its superview. Where a
+            view sits in its superview is the caller's choice: an NSView made in code has
+            no autoresizing mask, and a cib sets it from the archive. The mask came in
+            with the expanded class, so a bar placed anywhere but the bottom moved when
+            its superview resized.
+        */
         [self setFrameSize:frameSize];
-        [self setAutoresizingMask:CPViewWidthSizable | CPViewMinYMargin];
 
         // This is needed when compiling themes
         [self _loadThemeValues];
