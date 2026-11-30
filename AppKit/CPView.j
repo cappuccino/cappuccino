@@ -360,6 +360,11 @@ var CPViewMaxUpdateConstraintsPasses = 8;
     BOOL     _needsConstraintBasedLayout;
     BOOL     _layoutLock;
 
+    JSObject       _minXVariable;
+    JSObject       _minYVariable;
+    JSObject       _widthVariable;
+    JSObject       _heightVariable;
+
     CPLayoutAnchor _leftAnchor;
     CPLayoutAnchor _rightAnchor;
     CPLayoutAnchor _widthAnchor;
@@ -5139,6 +5144,11 @@ Returns whether the receiver depends on the constraint-based layout system.
     _alignmentMetricsIntrinsicContentSize = nil;
     _layoutAnchorDelegateBlock = NULL;
 
+    _minXVariable = NULL;
+    _minYVariable = NULL;
+    _widthVariable = NULL;
+    _heightVariable = NULL;
+
     _leftAnchor = NULL;
     _rightAnchor = NULL;
     _widthAnchor = NULL;
@@ -6639,22 +6649,42 @@ Updates the layout of the receiving view and its subviews based on the current v
 // Variable uniqueness is done in the layout engine.
 - (Variable)_variableMinX
 {
-    return [[self leftAnchor] variableInEngine:[self _layoutEngine]];
+    if (_minXVariable === nil)
+    {
+        _minXVariable = [[self leftAnchor] variableInEngine:[self _layoutEngine]];
+    }
+
+    return _minXVariable;
 }
 
 - (Variable)_variableMinY
 {
-    return [[self topAnchor] variableInEngine:[self _layoutEngine]];
+    if (_minYVariable === nil)
+    {
+        _minYVariable = [[self topAnchor] variableInEngine:[self _layoutEngine]];
+    }
+
+    return _minYVariable;
 }
 
 - (Variable)_variableWidth
 {
-    return [[self widthAnchor] variableInEngine:[self _layoutEngine]];
+    if (_widthVariable === nil)
+    {
+        _widthVariable = [[self widthAnchor] variableInEngine:[self _layoutEngine]];
+    }
+
+    return _widthVariable;
 }
 
 - (Variable)_variableHeight
 {
-    return [[self heightAnchor] variableInEngine:[self _layoutEngine]];
+    if (_heightVariable === nil)
+    {
+        _heightVariable = [[self heightAnchor] variableInEngine:[self _layoutEngine]];
+    }
+
+    return _heightVariable;
 }
 
 - (CGRect)engine_frame
