@@ -6450,6 +6450,8 @@ And get identical, added, removed, constant change, priority change
     [_autoresizingConstraints makeObjectsPerformSelector:@selector(_setContainer:) withObject:nil];
     _autoresizingConstraints = NULL;
 
+    [self _resetLayoutVariables];
+
     [self setNeedsUpdateConstraints:YES];
 
     [_subviews enumerateObjectsUsingBlock:function(aView)
@@ -6671,6 +6673,14 @@ Updates the layout of the receiving view and its subviews based on the current v
         [self _updateGeometry];
         _geometryDirtyMask = 0;
     }
+}
+
+- (void)_resetLayoutVariables
+{
+    _minXVariable = NULL;
+    _minYVariable = NULL;
+    _widthVariable = NULL;
+    _heightVariable = NULL;
 }
 
 // Variable uniqueness is done in the layout engine.

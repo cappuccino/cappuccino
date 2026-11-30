@@ -137,4 +137,38 @@
     XCTAssertEqualRect([view frame], CGRectMake(5, 5, 20, 20));
 }
 
+// The variables of a view cached for -_updateGeometry belong to the engine of its window.
+- (void)testTheFrameOfAViewMovedToAnotherWindowIsSetFromTheEngineOfTheNewWindow
+{
+    var view = [[CPView alloc] initWithFrame:CGRectMakeZero()];
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [contentView addSubview:view];
+    [self activateConstraintsWithInset:10 forView:view inView:contentView];
+    [contentView layoutSubtreeIfNeeded];
+    XCTAssertEqualRect([view frame], CGRectMake(10, 10, 280, 180));
+
+    var otherWindow = [[CPWindow alloc] initWithContentRect:CGRectMake(0, 0, 300, 200) styleMask:CPBorderlessWindowMask],
+        otherContentView = [otherWindow contentView];
+
+    [otherContentView _engageAutolayout];
+    [otherWindow orderFront:self];
+    [[CPRunLoop mainRunLoop] performSelectors];
+
+    [otherContentView addSubview:view];
+    [self activateConstraintsWithInset:20 forView:view inView:otherContentView];
+    [otherContentView layoutSubtreeIfNeeded];
+
+    XCTAssertEqualRect([view frame], CGRectMake(20, 20, 260, 160));
+}
+
+- (void)activateConstraintsWithInset:(float)anInset forView:(CPView)aView inView:(CPView)aSuperview
+{
+    [CPLayoutConstraint activateConstraints:@[
+        [[aView leftAnchor] constraintEqualToAnchor:[aSuperview leftAnchor] constant:anInset],
+        [[aView topAnchor] constraintEqualToAnchor:[aSuperview topAnchor] constant:anInset],
+        [[aSuperview rightAnchor] constraintEqualToAnchor:[aView rightAnchor] constant:anInset],
+        [[aSuperview bottomAnchor] constraintEqualToAnchor:[aView bottomAnchor] constant:anInset]
+    ]];
+}
+
 @end
