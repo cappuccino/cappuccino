@@ -9257,7 +9257,6 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
      [@"body-color",                            bezelCssColor],
      [@"title-bar-height",                      31],
      [@"title-margin",                          4],
-     [@"frame-outset",                          CGInsetMake(1, 1, 1, 1)],
 
      // --- FRAME SHAPE (window view corners, and frame border above the content) ---
      [@"border-top-left-radius",                @"6px"],

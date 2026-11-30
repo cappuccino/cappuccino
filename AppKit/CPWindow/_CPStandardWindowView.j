@@ -153,17 +153,23 @@ var _CPStandardWindowViewDividerViewHeight = 1.0;
         };
 }
 
+/*
+    2026-11-30: the content was inset by a fixed 1 point for the frame border, here, in the
+    reverse conversion and in -tile, while the border is drawn from the theme's
+    frame-border-width (default 0). Without a theme the content was inset for a border that
+    was not drawn, and a theme with another width put the content off its border. Cause: the
+    inset dates from image-drawn windows, whose images held the border; the theme value came
+    later and the layout was not changed to read it. The conversions and -tile now inset the
+    content by +frameBorderWidth on the left, right and bottom; the title bar holds the top edge.
+*/
 + (CGRect)contentRectForFrameRect:(CGRect)aFrameRect
 {
-    /*
-        This window view class draws a frame.
-        So we have to inset the content rect to be inside the frame.
-        The top coordinate has already been adjusted by _CPTitleableWindowView.
-    */
-    var contentRect = [super contentRectForFrameRect:aFrameRect];
-    contentRect.origin.x += 1;
-    contentRect.size.width -= 2;
-    contentRect.size.height -= 1;
+    var contentRect = [super contentRectForFrameRect:aFrameRect],
+        borderWidth = [self frameBorderWidth];
+
+    contentRect.origin.x += borderWidth;
+    contentRect.size.width -= 2 * borderWidth;
+    contentRect.size.height -= borderWidth;
 
     // Adjust for the divider
     contentRect.origin.y += _CPStandardWindowViewDividerViewHeight;
@@ -181,10 +187,12 @@ var _CPStandardWindowViewDividerViewHeight = 1.0;
 */
 + (CGRect)frameRectForContentRect:(CGRect)aContentRect
 {
-    var frameRect = [super frameRectForContentRect:aContentRect];
-    frameRect.origin.x -= 1;
-    frameRect.size.width += 2;
-    frameRect.size.height += 1;
+    var frameRect = [super frameRectForContentRect:aContentRect],
+        borderWidth = [self frameBorderWidth];
+
+    frameRect.origin.x -= borderWidth;
+    frameRect.size.width += 2 * borderWidth;
+    frameRect.size.height += borderWidth;
 
     frameRect.origin.y -= _CPStandardWindowViewDividerViewHeight;
     frameRect.size.height += _CPStandardWindowViewDividerViewHeight;
@@ -311,8 +319,19 @@ var _CPStandardWindowViewDividerViewHeight = 1.0;
 
     [self _layoutTitleField];
 
-    var contentFrame = [_bodyView frame];
-    [[theWindow contentView] setFrame:CGRectInset(contentFrame, 1.0, 1.0)];
+    /*
+        The content view lies below the divider and inside the frame border, as the frame rect
+        conversions place it.
+    */
+    var borderWidth = [[self class] frameBorderWidth],
+        contentFrame = CGRectMakeCopy([_bodyView frame]);
+
+    contentFrame.origin.x += borderWidth;
+    contentFrame.size.width -= 2 * borderWidth;
+    contentFrame.origin.y += _CPStandardWindowViewDividerViewHeight;
+    contentFrame.size.height -= _CPStandardWindowViewDividerViewHeight + borderWidth;
+
+    [[theWindow contentView] setFrame:contentFrame];
 }
 
 /*

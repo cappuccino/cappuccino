@@ -562,9 +562,64 @@
 }
 
 /*
+    The content view lies inside the frame border that the theme draws, below the title bar
+    and the 1-point divider. Under a theme with Aristo3's window values (a 31-point title bar
+    and a 1-point frame border), and under the same theme with no border, a content rect
+    converted to a frame and back is unchanged, and the content view has the size of the
+    content rect the window was made with.
+*/
+- (CPTheme)themeWithTitleBarHeight:(float)aHeight frameBorderWidth:(float)aWidth
+{
+    var theme = [[CPTheme alloc] initWithName:@"CPWindowTestWindowValues"],
+        template = [[_CPStandardWindowView alloc] initWithFrame:CGRectMake(0.0, 0.0, 400.0, 300.0) styleMask:CPTitledWindowMask];
+
+    [template setValue:aHeight forThemeAttribute:@"title-bar-height"];
+    [template setValue:aWidth forThemeAttribute:@"frame-border-width"];
+    [theme takeThemeFromObject:template];
+
+    return theme;
+}
+
+- (void)assertContentViewFrame:(CGRect)anExpectedFrame underThemeWithFrameBorderWidth:(float)aWidth
+{
+    var defaultTheme = [CPTheme defaultTheme];
+
+    [CPTheme setDefaultTheme:[self themeWithTitleBarHeight:31.0 frameBorderWidth:aWidth]];
+
+    try
+    {
+        var window = [[CPWindow alloc] initWithContentRect:CGRectMake(196.0, 540.0, 480.0, 270.0)
+                                                 styleMask:CPTitledWindowMask | CPClosableWindowMask],
+            contentRect = CGRectMake(10.0, 20.0, 300.0, 200.0),
+            roundTrip = [window contentRectForFrameRect:[window frameRectForContentRect:contentRect]],
+            contentFrame = [[window contentView] frame];
+
+        [self assertTrue:CGRectEqualToRect(roundTrip, contentRect)
+                 message:@"border " + aWidth + ": round trip " + CPStringFromRect(roundTrip) + " should be " + CPStringFromRect(contentRect)];
+        [self assertTrue:CGRectEqualToRect(contentFrame, anExpectedFrame)
+                 message:@"border " + aWidth + ": content view frame " + CPStringFromRect(contentFrame) + " should be " + CPStringFromRect(anExpectedFrame)];
+    }
+    finally
+    {
+        [CPTheme setDefaultTheme:defaultTheme];
+    }
+}
+
+- (void)testATitledWindowPlacesItsContentViewInsideTheThemeFrameBorder
+{
+    [self assertContentViewFrame:CGRectMake(1.0, 32.0, 480.0, 270.0) underThemeWithFrameBorderWidth:1.0];
+}
+
+- (void)testATitledWindowWithNoFrameBorderInsetsItsContentViewForNone
+{
+    [self assertContentViewFrame:CGRectMake(0.0, 32.0, 480.0, 270.0) underThemeWithFrameBorderWidth:0.0];
+}
+
+/*
     A theme need not set every attribute. Where it sets no title bar height, a titled
     window uses the default its window view class declares: 32 points for the standard
-    window view. The content view starts below the title bar and the 1-point divider.
+    window view. The content view starts below the title bar and the 1-point divider, and,
+    with no frame border (the default width is 0), at the left edge.
 */
 - (void)testATitledWindowUsesTheDefaultTitleBarHeightWhenTheThemeSetsNone
 {
@@ -579,8 +634,8 @@
             contentFrame = [[window contentView] frame];
 
         [self assert:32 equals:[_CPStandardWindowView titleBarHeight]];
-        [self assertTrue:CGRectEqualToRect(contentFrame, CGRectMake(1.0, 33.0, 480.0, 270.0))
-                 message:@"content view frame " + CPStringFromRect(contentFrame) + " should be {{1, 33}, {480, 270}}"];
+        [self assertTrue:CGRectEqualToRect(contentFrame, CGRectMake(0.0, 33.0, 480.0, 270.0))
+                 message:@"content view frame " + CPStringFromRect(contentFrame) + " should be {{0, 33}, {480, 270}}"];
     }
     finally
     {

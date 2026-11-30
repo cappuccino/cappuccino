@@ -259,42 +259,41 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
     BOOL        _isTracking @accessors(getter=_isTracking);
 }
 
+/*
+    2026-11-30: with Aristo3, a window's content view was 2 points wider and 2 points taller
+    than the content rect it was made with. Cause: Aristo3 set a frame-outset of 1 on each side
+    for the standard window view. No layout code honoured the outset: it only made up for the
+    border and divider that _CPStandardWindowView's frame-to-content conversion removed but its
+    reverse conversion did not add. Once that reverse conversion added them, the outset counted
+    them a second time, and the frame-to-content conversion read no outset at all, because it
+    looked the value up for _CPWindowView. The attribute is removed. The frame rect is the
+    window as drawn, as in NSWindow, so this class adds nothing to the content rect; the
+    border is inset by +frameBorderWidth, which the drawing reads too.
+*/
 + (CGRect)contentRectForFrameRect:(CGRect)aFrameRect
 {
-    // First, we have to check if we are compiling a theme or running an application because if working on a theme,
-    // we can't use theme attributes to determine the inset ! This would be a kind of circular reference...
-
-    var compilingATheme = [[[CPBundle mainBundle] objectForInfoDictionaryKey:@"CPApplicationDelegateClass"] isEqualToString:@"BKShowcaseController"],
-        frameOutset = compilingATheme ? CGInsetMakeZero() : [[CPTheme defaultTheme] valueForAttributeWithName:@"frame-outset" forClass:_CPWindowView];
-
-    if (!frameOutset)
-        // No value found in theme. Get default value.
-        frameOutset = [[self themeAttributes] objectForKey:@"frame-outset"];
-
-    if (!frameOutset)
-        // No value found in defaults. Get default value for _CPWindowView (we know here that the window class is not _CPWindowView)
-        frameOutset = [[_CPWindowView themeAttributes] objectForKey:@"frame-outset"];
-
-    return CGRectMake(aFrameRect.origin.x - frameOutset.left, aFrameRect.origin.y - frameOutset.top, aFrameRect.size.width + frameOutset.left + frameOutset.right, aFrameRect.size.height + frameOutset.top + frameOutset.bottom);
+    return CGRectMakeCopy(aFrameRect);
 }
 
 + (CGRect)frameRectForContentRect:(CGRect)aContentRect
 {
-    // First, we have to check if we are compiling a theme or running an application because if working on a theme,
-    // we can't use theme attributes to determine the inset ! This would be a kind of circular reference...
+    return CGRectMakeCopy(aContentRect);
+}
 
-    var compilingATheme = [[[CPBundle mainBundle] objectForInfoDictionaryKey:@"CPApplicationDelegateClass"] isEqualToString:@"BKShowcaseController"],
-        frameOutset = compilingATheme ? CGInsetMakeZero() : [[CPTheme defaultTheme] valueForAttributeWithName:@"frame-outset" forClass:[self class]]; // _CPWindowView - [self class]
+/*
+    Returns the width of the frame border that the receiver's class draws: the theme's
+    frame-border-width, else the default that the class or a superclass declares. The frame
+    rect conversions and the layout inset the content by this width, so the content lies
+    inside the border that -_updateFrameBorder draws, whatever width the theme gives.
+*/
++ (float)frameBorderWidth
+{
+    var width = [[CPTheme defaultTheme] valueForAttributeWithName:@"frame-border-width" forClass:[self class]];
 
-    if (!frameOutset)
-        // No value found in theme. Get default value.
-        frameOutset = [[self themeAttributes] objectForKey:@"frame-outset"];
+    for (var theClass = self; width == nil && theClass && theClass !== [CPObject class]; theClass = [theClass superclass])
+        width = [[theClass themeAttributes] objectForKey:@"frame-border-width"];
 
-    if (!frameOutset)
-        // No value found in theme. Get default value for _CPWindowView
-        frameOutset = [[_CPWindowView themeAttributes] objectForKey:@"frame-outset"];
-
-    return CGRectMake(aContentRect.origin.x - frameOutset.left, aContentRect.origin.y - frameOutset.top, aContentRect.size.width + frameOutset.left + frameOutset.right, aContentRect.size.height + frameOutset.top + frameOutset.bottom);
+    return width || 0;
 }
 
 + (CPString)defaultThemeClass
@@ -335,7 +334,6 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
             @"minimize-image-size": [CPNull null],
             @"zoom-image-origin": [CPNull null],
             @"zoom-image-size": [CPNull null],
-            @"frame-outset": CGInsetMakeZero(),
             @"frame-border-color": [CPNull null],
             @"frame-border-width": 0,
             @"sheet-vertical-offset": -1
