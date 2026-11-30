@@ -3340,6 +3340,8 @@ Perform layout in concert with the constraint-based layout system.
 {
     _needsLayout = NO;
 
+    [self _updateGeometryOfSubviewsIfNeeded];
+
     /*
         A view lays out with its effective appearance as the current drawing appearance, so
         that dynamic colours and images resolve for this view.
@@ -6585,6 +6587,7 @@ Updates the layout of the receiving view and its subviews based on the current v
         if (didUpdateSomeConstraintsInSubtree)
         {
             [[self _layoutEngine] updateVariables];
+            [self _updateGeometryFromLayoutEngine];
         }
 
         // Another pass for the views invalidated during this pass (including those requesting an extra pass) or while solving.
@@ -6624,8 +6627,7 @@ Updates the layout of the receiving view and its subviews based on the current v
             ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anAnchor name] + ' to ' + [anAnchor valueInEngine:layoutEngine], 'red');
             ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 3) & 0x0F));
             _geometryDirtyMask |= [anAnchor _anchorType];
-            [self _updateGeometryIfNeeded];
-            [self setNeedsLayout];
+            [_superview setNeedsLayout];
         };
     }
 
@@ -6635,6 +6637,34 @@ Updates the layout of the receiving view and its subviews based on the current v
 - (void)_updateGeometryDirtyMask:(int)aMask
 {
     _geometryDirtyMask |= aMask;
+}
+
+/*
+    Sets the frames computed by the layout engine of the subviews whose variables changed (called by -layout).
+*/
+- (void)_updateGeometryOfSubviewsIfNeeded
+{
+    // Without engine (no window), nothing to apply: an explicit frame change of a subview marks it too.
+    if ([self _layoutEngineIfExists] == nil)
+        return;
+
+    for (var i = 0, count = _subviews.length; i < count; i++)
+    {
+        var subview = _subviews[i];
+
+        if (subview._geometryDirtyMask !== 0)
+            [subview _updateGeometryIfNeeded];
+    }
+}
+
+/*
+    Applies the values of the variables changed by -updateVariables. The window view, which has no superview,
+    sets its frame (and the frame of its window); the superviews of the other changed views lay them out now (see
+    -_updateGeometryOfSubviewsIfNeeded), so that the frames are up to date when -layoutSubtreeIfNeeded returns.
+*/
+- (void)_updateGeometryFromLayoutEngine
+{
+    [[_window _windowView] _updateGeometryIfNeeded];
 }
 
 - (void)_updateGeometryIfNeeded
@@ -7007,8 +7037,7 @@ Updates the layout of the receiving view and its subviews based on the current v
     ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 3) & 0x0F));
 
     _geometryDirtyMask |= [anAnchor _anchorType];
-    [self _updateGeometryIfNeeded];
-    [self setNeedsLayout];
+    [_superview setNeedsLayout];
 }
 
 - (void)engine:(CPLayoutConstraintEngine)anEngine constraintDidChangeInContainer:(id)aContainer
@@ -7234,7 +7263,8 @@ var _CPViewGetTransform = function(/*CPView*/ fromView, /*CPView */ toView)
 var _FrameDidExplicitChangeInConstraintBasedLayout = function(view, autoResizingConstraints, updateOrigin, updateSize)
 {
     var mask = (updateOrigin * 2) | (updateSize * 4);
-    [view _updateGeometryDirtyMask:mask];
+    if (![view translatesAutoresizingMaskIntoConstraints])
+        [view _updateGeometryDirtyMask:mask];
 
     if (autoResizingConstraints !== NULL)
     {
