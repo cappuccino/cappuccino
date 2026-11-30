@@ -460,8 +460,6 @@
    "image-find": "CPNull",
    "image-search": "CPNull",
    "image-search-inset": "{\"bottom\":0,\"left\":5,\"right\":0,\"top\":0}",
-   "layout-function": "CPNull",
-   "search-button-rect-function": "CPNull",
    "search-menu-offset": "{\"x\":10,\"y\":-4}",
    "search-right-margin": "2"
   },
