@@ -7734,7 +7734,7 @@
    "alignment": "0",
    "autoresizingMask": "0",
    "backgroundColor": "nil",
-   "bezelStyle": "12",
+   "bezelStyle": "1",
    "controlSize": "{\"_stateNameCount\":1,\"_stateNameString\":\"controlSizeRegular\",\"_stateNames\":{\"controlSizeRegular\":true}}",
    "isBordered": "true",
    "isEnabled": "true",

@@ -92,13 +92,19 @@ function DropInWindowButton(aStyleMask, aName)
     [self assertFalse:[DropInWindowButton(CPTitledWindowMask | CPClosableWindowMask, @"_zoomButton") isEnabled]];
 }
 
-- (void)testPopUpButtonKeepsTheDefaultButtonBezelStyle
+/*
+    2026-11-30: this test required a pop-up button to have the same bezel style
+    as a plain button. Cocoa has no such rule; the shared value on main came from
+    inheritance. In Cocoa a pop-up button has the rounded bezel style, and
+    Interface Builder writes bezelStyle="rounded" for a new one. A cib sets the
+    bezel style from the archive, so this covers pop-up buttons made in code.
+*/
+- (void)testAPopUpButtonMadeInCodeHasTheRoundedBezelStyle
 {
-    var frame = CGRectMake(0.0, 0.0, 100.0, 24.0),
-        popUpButton = [[CPPopUpButton alloc] initWithFrame:frame pullsDown:NO],
-        button = [[CPButton alloc] initWithFrame:frame];
+    var frame = CGRectMake(0.0, 0.0, 100.0, 24.0);
 
-    [self assert:[button bezelStyle] equals:[popUpButton bezelStyle]];
+    [self assert:CPRoundedBezelStyle equals:[[[CPPopUpButton alloc] initWithFrame:frame pullsDown:NO] bezelStyle]];
+    [self assert:CPRoundedBezelStyle equals:[[[CPPopUpButton alloc] initWithFrame:frame pullsDown:YES] bezelStyle]];
 }
 
 - (void)testTableViewGridColorHasAClassDefault
