@@ -106,7 +106,7 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
 // Private ivars
     CPInteger           _constraintFlags  @accessors(property=constraintFlags);
     CPString            _symbolicConstant;
-    // Added: multiplies the value of the symbolic constant (Apple: -symbolicConstantMultiplier, 1 by default).
+    // Multiplies the value of the symbolic constant (Apple: 1 by default).
     float               _symbolicConstantMultiplier;
     // The _solverCache serves two purposes:
     // 1. Modify the solver constraints. Used in -setConstant and -setProperty.
@@ -256,16 +256,15 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     var firstAnchor       = [self firstAnchor],
         secondAnchor      = [self secondAnchor],
         multiplier        = [self multiplier],
-        constant          = [self _frameBasedConstant],
         strength          = [CPLayoutConstraintEngine _strengthForPriority:[self priority]],
         operator          = OperatorForRelation([self relation]);
 
-    _solverConstant = constant;
+    _solverConstant = [self _frameBasedConstant];
 
     var container = [self _loweringContainer],
         lhs_term = [firstAnchor expressionInContext:container inEngine:anEngine],
         secondExp = (secondAnchor == nil) ? [CPLayoutConstraintEngine expressionFromConstant:0] : [secondAnchor expressionInContext:container inEngine:anEngine];
-    var rhs_term = secondExp.multiply(multiplier).plus(constant);
+    var rhs_term = secondExp.multiply(multiplier).plus(_solverConstant);
 
     if (lhs_term == NULL || rhs_term == NULL)
     {

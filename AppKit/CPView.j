@@ -5691,7 +5691,6 @@ Invalidates the view’s intrinsic content size.
     {
         let wConstraint = [self _contentSizeConstraintsInOrientation:CPLayoutConstraintOrientationHorizontal];
         [wConstraint setConstant:GetInstrinsicMetricInOrientation(intrinsicContentSize, CPLayoutConstraintOrientationHorizontal)];
-        // [self _addOrRemoveContentSizeConstraint:wConstraint];
         [self _addOrRemoveContentSizeConstraint:wConstraint withIntrinsicContentSize:intrinsicContentSize];
     }
 
@@ -5699,7 +5698,6 @@ Invalidates the view’s intrinsic content size.
     {
         let hConstraint = [self _contentSizeConstraintsInOrientation:CPLayoutConstraintOrientationVertical];
         [hConstraint setConstant:GetInstrinsicMetricInOrientation(intrinsicContentSize, CPLayoutConstraintOrientationVertical)];
-        // [self _addOrRemoveContentSizeConstraint:hConstraint];
         [self _addOrRemoveContentSizeConstraint:hConstraint withIntrinsicContentSize:intrinsicContentSize];
     }
 
