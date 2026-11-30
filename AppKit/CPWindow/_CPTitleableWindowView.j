@@ -33,7 +33,20 @@
 
 + (int)titleBarHeight
 {
-    return [[CPTheme defaultTheme] valueForAttributeWithName:@"title-bar-height" forClass:[self class]];
+    var titleBarHeight = [[CPTheme defaultTheme] valueForAttributeWithName:@"title-bar-height" forClass:[self class]];
+
+    /*
+        2026-11-30: without a default theme, or with a theme that sets no title bar height,
+        this method returned nil. The frame and content rect conversions then gave the
+        window no title bar, and the content view started at the top of the window. The
+        cause: the method read only the theme and ignored the default value that the
+        class and its superclasses declare in +themeAttributes. It now uses that default,
+        as a view does for its other theme attributes.
+    */
+    for (var theClass = self; titleBarHeight == nil && theClass && theClass !== [CPObject class]; theClass = [theClass superclass])
+        titleBarHeight = [[theClass themeAttributes] objectForKey:@"title-bar-height"];
+
+    return titleBarHeight;
 }
 
 + (CGRect)contentRectForFrameRect:(CGRect)aFrameRect

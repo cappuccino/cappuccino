@@ -561,6 +561,33 @@
              message:@"content view size " + CPStringFromSize([[window contentView] frameSize]) + " should be {480, 270}"];
 }
 
+/*
+    A theme need not set every attribute. Where it sets no title bar height, a titled
+    window uses the default its window view class declares: 32 points for the standard
+    window view. The content view starts below the title bar and the 1-point divider.
+*/
+- (void)testATitledWindowUsesTheDefaultTitleBarHeightWhenTheThemeSetsNone
+{
+    var defaultTheme = [CPTheme defaultTheme];
+
+    [CPTheme setDefaultTheme:[[CPTheme alloc] initWithName:@"CPWindowTestNoTitleBarHeight"]];
+
+    try
+    {
+        var window = [[CPWindow alloc] initWithContentRect:CGRectMake(196.0, 540.0, 480.0, 270.0)
+                                                 styleMask:CPTitledWindowMask | CPClosableWindowMask],
+            contentFrame = [[window contentView] frame];
+
+        [self assert:32 equals:[_CPStandardWindowView titleBarHeight]];
+        [self assertTrue:CGRectEqualToRect(contentFrame, CGRectMake(1.0, 33.0, 480.0, 270.0))
+                 message:@"content view frame " + CPStringFromRect(contentFrame) + " should be {{1, 33}, {480, 270}}"];
+    }
+    finally
+    {
+        [CPTheme setDefaultTheme:defaultTheme];
+    }
+}
+
 @end
 
 /*
