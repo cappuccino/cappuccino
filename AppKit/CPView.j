@@ -6676,12 +6676,12 @@ Updates the layout of the receiving view and its subviews based on the current v
 
     if (_geometryDirtyMask & 2) // CPLayoutAnchorTypeAxis
     {
-        [self setFrameOrigin:CGPointMake([engine valueOfVariable:[self _variableMinX]], [engine valueOfVariable:[self _variableMinY]])];
+        [self setFrameOrigin:CGPointMake([self _variableMinX].value(), [self _variableMinY].value())];
     }
 
     if (_geometryDirtyMask & 4) // CPLayoutAnchorTypeDimension
     {
-        [self setFrameSize:CGSizeMake([engine valueOfVariable:[self _variableWidth]], [engine valueOfVariable:[self _variableHeight]])];
+        [self setFrameSize:CGSizeMake([self _variableWidth].value(), [self _variableHeight].value())];
     }
 
     _engineIsUpdatingGeometry = NO;
