@@ -6665,6 +6665,7 @@ Updates the layout of the receiving view and its subviews based on the current v
 - (void)_updateGeometryFromLayoutEngine
 {
     [[_window _windowView] _updateGeometryIfNeeded];
+    _CPDisplayServerLayoutIfNeeded();
 }
 
 - (void)_updateGeometryIfNeeded
