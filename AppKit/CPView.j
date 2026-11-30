@@ -870,10 +870,6 @@ var CPViewMaxUpdateConstraintsPasses = 8;
 // MARK: -
 // MARK: ConstraintBasedLayout
 
-    // The autoresizing mask constraints of aSubview that are not in an engine were created for its previous
-    // superview (or without superview, e.g. by -fittingSize): they are created again for the new one.
-    [aSubview _resetAutoresizingConstraintsNotInEngine];
-
     if ([_window isAutolayoutEnabled])
         [aSubview _constraintBasedLayoutSubtreeInit];
 
