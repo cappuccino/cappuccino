@@ -328,34 +328,24 @@
     [[[constraintView heightAnchor] constraintEqualToConstant:40] setActive:YES];
 
     XCTAssertEqual([[constraintView constraints] count], 4);
-    // The view has no window and no local engine for the moment
-    var localEngine = [constraintView _localEngineIfExists];
-    XCTAssertTrue(localEngine == nil);
 
-    // Layout the view
+    // Without window, the view has no engine and -layoutSubtreeIfNeeded does nothing.
     [constraintView layoutSubtreeIfNeeded];
+    XCTAssertTrue([constraintView _layoutEngineIfExists] == nil);
+    XCTAssertTrue([constraintView _layoutEngine] == nil);
+    XCTAssertEqualRect([constraintView frame], CGRectMakeZero());
 
-    // The view has no window and now has a local engine
-    var localEngine = [constraintView _localEngineIfExists];
-    XCTAssertTrue(localEngine !== nil);
-
-    // The frame have been constrained.
-    XCTAssertTrue(CGRectEqualToRect([constraintView frame], CGRectMake(10, 20, 30, 40)));
-
-    // The window does not have any engine yet.
-    XCTAssertTrue([contentView _layoutEngineIfExists] == nil);
-
-    // Now we add the view to a window.
+    // Added to a window, the constraints are solved in the engine of the window.
     [contentView addSubview:constraintView];
+    [[CPRunLoop mainRunLoop] performSelectors];
 
-    //The previous local engine have been nulled.
-    XCTAssertTrue([constraintView _localEngineIfExists] == nil);
+    XCTAssertTrue([constraintView _layoutEngine] == [[contentView window] _layoutEngineIfExists]);
+    XCTAssertEqualRect([constraintView frame], CGRectMake(10, 20, 30, 40));
 }
 
 - (void)testLayoutSubtreeIfNeededWithoutWindow
 {
     var topView = [[CPView alloc] initWithFrame:CGRectMake(30,30,300,300)];
-    //[[[topView widthAnchor] constraintEqualToConstant:300] setActive:YES];
     [topView setIdentifier:@"topView"];
 
     var subView = [[CPView alloc] initWithFrame:CGRectMake(20,20,200,200)];
@@ -367,44 +357,46 @@
     [subView addSubview:subsubView];
     [topView addSubview:subView];
 
-    [[[subView widthAnchor] constraintGreaterThanOrEqualToConstant:10] setActive:YES];
+    [[[subView widthAnchor] constraintGreaterThanOrEqualToConstant:250] setActive:YES];
     [topView layoutSubtreeIfNeeded];
 
-    // there is one layout engine and it is hosted by the top level view.
-    XCTAssertTrue([subView _layoutEngine] == [topView _layoutEngineIfExists]);
-    XCTAssertTrue([subsubView _layoutEngine] == [topView _layoutEngineIfExists]);
-
-    // The subviews frames have been constrained.
-    XCTAssertTrue(CGRectEqualToRect([topView frame], CGRectMake(30, 30, 300, 300)));
-//    XCTAssertTrue(CGRectEqualToRect([subView frame], CGRectMake(20, 20, 200, 200)));
-    XCTAssertTrue(CGRectEqualToRect([subsubView frame], CGRectMake(10, 10, 100, 100)));
+    // There is no engine: nothing was laid out.
+    XCTAssertTrue([topView _layoutEngineIfExists] == nil);
+    XCTAssertTrue([subView _layoutEngineIfExists] == nil);
+    XCTAssertTrue([subsubView _layoutEngineIfExists] == nil);
+    XCTAssertEqualRect([subView frame], CGRectMake(20, 20, 200, 200));
+    XCTAssertEqualRect([subsubView frame], CGRectMake(10, 10, 100, 100));
 }
 
-- (void)testLocalEngine
+- (void)testDetachedSubtreeIsLaidOutInTheWindow
 {
-    var topView = [[CPView alloc] initWithFrame:CGRectMake(30,30,300,300)];
-    [[[topView widthAnchor] constraintEqualToConstant:300] setActive:YES];
-    [topView setIdentifier:@"topView"];
-
-    var subView = [[CPView alloc] initWithFrame:CGRectMake(20,20,200,200)];
-    [subView setIdentifier:@"subView"];
-
-    var subsubView = [[CPView alloc] initWithFrame:CGRectMake(10,10,100,100)];
-    [subsubView setIdentifier:@"subsubView"];
+    var topView = [[CPView alloc] initWithFrame:CGRectMake(30,30,150,150)];
+    var subView = [[CPView alloc] initWithFrame:CGRectMake(20,20,100,100)];
+    var subsubView = [[CPView alloc] initWithFrame:CGRectMake(10,10,50,50)];
 
     [subView addSubview:subsubView];
     [topView addSubview:subView];
 
-    [[[subView widthAnchor] constraintGreaterThanOrEqualToConstant:10] setActive:YES];
+    [subView setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [[[subView leftAnchor] constraintEqualToAnchor:[topView leftAnchor] constant:5] setActive:YES];
+    [[[subView topAnchor] constraintEqualToAnchor:[topView topAnchor] constant:6] setActive:YES];
+    [[[subView widthAnchor] constraintEqualToConstant:110] setActive:YES];
+    [[[subView heightAnchor] constraintEqualToConstant:120] setActive:YES];
     [topView layoutSubtreeIfNeeded];
+    XCTAssertEqualRect([subView frame], CGRectMake(20, 20, 100, 100));
 
-    // there is one layout engine and it is hosted by he topmost view.
-    XCTAssertTrue([subView _layoutEngine] == [topView _layoutEngineIfExists]);
-    XCTAssertTrue([subsubView _layoutEngine] == [topView _layoutEngineIfExists]);
-    // The subviews frames have been constrained.
-    // TODO: the top view autoresizing constraints are not in the engine. They are normally added to the superview.
-//    XCTAssertTrue(CGRectEqualToRect([subView frame], CGRectMake(20, 20, 200, 200)));
-//    XCTAssertTrue(CGRectEqualToRect([subsubView frame], CGRectMake(10, 10, 100, 100)));
+    [contentView addSubview:topView];
+    [[CPRunLoop mainRunLoop] performSelectors];
+
+    // One engine, the engine of the window.
+    var engine = [[contentView window] _layoutEngineIfExists];
+    XCTAssertTrue(engine != nil);
+    XCTAssertTrue([topView _layoutEngine] == engine);
+    XCTAssertTrue([subsubView _layoutEngine] == engine);
+
+    XCTAssertEqualRect([topView frame], CGRectMake(30, 30, 150, 150));
+    XCTAssertEqualRect([subView frame], CGRectMake(5, 6, 110, 120));
+    XCTAssertEqualRect([subsubView frame], CGRectMake(10, 10, 50, 50));
 }
 
 - (void)observeValueForKeyPath:(CPString)keyPath ofObject:(id)object change:(CPDictionary)change                        context:(void)context

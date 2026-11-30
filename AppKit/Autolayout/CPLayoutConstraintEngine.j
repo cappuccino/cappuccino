@@ -41,6 +41,8 @@
     id            _delegate             @accessors(getter=delegate, setter=_setDelegate:);
     CPString      _identifier           @accessors(property=identifier);
     BOOL          _optimize;
+    // NO for a disposable engine (-[CPView fittingSize])
+    BOOL          _observesVariables    @accessors(getter=_observesVariables, setter=_setObservesVariables:);
 }
 
 + (void)initialize
@@ -78,6 +80,7 @@
 
     _delegate = aDelegate;
     _optimize = YES;
+    _observesVariables = YES; // Added
 
     _simplexSolver = new kiwi.Solver();
 
@@ -342,7 +345,7 @@
     variable.setOwner(ownerId);
     variable.setContext({type:anchorType});
 
-    if (anchorDelegate !== NULL)
+    if (anchorDelegate !== NULL && _observesVariables)
     {
         // If the delegate is a view, we use a faster and reusable function with -layoutAnchorDelegateBlock
         // 10% speed gain

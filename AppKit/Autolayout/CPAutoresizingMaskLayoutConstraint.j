@@ -61,8 +61,7 @@
 
 /*
     The autoresizing mask constraints express the frame of the view in the coordinate space of its superview.
-    The container is the superview, except for the constraints of the local engine of a detached view
-    (-[CPView _setupLocalEngine]): the container is the view itself, which has no superview.
+    The container is the superview.
 */
 - (id)_loweringContainer
 {

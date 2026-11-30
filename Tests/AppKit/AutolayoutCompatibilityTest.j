@@ -3,6 +3,8 @@
 @import <Foundation/Foundation.j>
 #include "macros.h"
 
+[CPApplication sharedApplication];
+
 @implementation AutolayoutCompatibilityTest : OJTestCase
 {
     CPView contentView;
@@ -10,8 +12,13 @@
 
 - (void)setUp
 {
-     contentView = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+     var theWindow = [[CPWindow alloc] initWithContentRect:CGRectMake(0, 0, 100, 100) styleMask:CPBorderlessWindowMask];
+     contentView = [theWindow contentView];
      [contentView setTranslatesAutoresizingMaskIntoConstraints:YES];
+     [contentView _engageAutolayout];
+     [theWindow orderFront:nil];
+     // The first layout of the window: the window view is sized by its content size constraints.
+     [[CPRunLoop mainRunLoop] performSelectors];
 }
 
 - (void)testSetFrameConflictsWithExplicitConstraint
@@ -28,7 +35,10 @@
 
     [contentView layoutSubtreeIfNeeded];
 
-    XCTAssertEqual([[contentView constraints] count], 2);
+    XCTAssertEqual([[[contentView constraints] filteredArrayUsingBlock:function(aConstraint)
+    {
+        return ![aConstraint isKindOfClass:[CPAutoresizingMaskLayoutConstraint class]];
+    }] count], 2);
     XCTAssertEqual([[sub constraints] count], 2);
     XCTAssertEqual(CGRectGetWidth([sub frame]), 50);
 

@@ -329,7 +329,6 @@ var CPViewMaxUpdateConstraintsPasses = 8;
     BOOL                _forceUpdates           @accessors(setter=_setForceUpdates);
 // MARK: -
 // MARK: ConstraintBasedLayout
-    CPLayoutConstraintEngine _localEngine       @accessors(getter=_localEngineIvar);
     CPArray       _constraintsArray             @accessors(property=_constraintsArray);
     CPArray       _declaredConstraints          @accessors(getter=_declaredConstraints);
     CPArray       _autoresizingConstraints      @accessors;
@@ -359,7 +358,6 @@ var CPViewMaxUpdateConstraintsPasses = 8;
 
     BOOL     _engineIsUpdatingGeometry;
     BOOL     _needsConstraintBasedLayout;
-    BOOL     _localEngineSetupDone;
     BOOL     _layoutLock;
 
     CPLayoutAnchor _leftAnchor;
@@ -866,11 +864,13 @@ var CPViewMaxUpdateConstraintsPasses = 8;
     }
 // MARK: -
 // MARK: ConstraintBasedLayout
+
+    // The autoresizing mask constraints of aSubview that are not in an engine were created for its previous
+    // superview (or without superview, e.g. by -fittingSize): they are created again for the new one.
+    [aSubview _resetAutoresizingConstraintsNotInEngine];
+
     if ([_window isAutolayoutEnabled])
-    {
-        [aSubview _removeLocalEngineIfExists];
         [aSubview _constraintBasedLayoutSubtreeInit];
-    }
 
     [self didAddSubview:aSubview];
 }
@@ -5120,13 +5120,11 @@ Returns whether the receiver depends on the constraint-based layout system.
 // Common ivars for CPView -initWithFrame and -initWithCoder
 - (void)_initAutolayoutIvars
 {
-    _localEngine = nil;
     _needsConstraintBasedLayout = NO;
     _engineIsUpdatingGeometry = NO;
     _needsUpdateConstraints = YES;
     _needsUpdateDeclaredConstraints = (_viewClassFlags & CPViewHasDeclaredConstraints) !== 0;
     _subtreeNeedsUpdateConstraint = 0;
-    _localEngineSetupDone = NO;
     _layoutLock = NO;
     _geometryDirtyMask = 0;
     _autoresizingConstraints = NULL;
@@ -5169,58 +5167,12 @@ Returns whether the receiver depends on the constraint-based layout system.
 
 - (CPLayoutConstraintEngine)_layoutEngine
 {
-    if (_window == nil)
-    {
-        return [[self topLevelView] _localEngine];
-    }
-
     return [_window _layoutEngine];
 }
 
-- (CPLayoutConstraintEngine)_localEngine
+- (CPLayoutConstraintEngine)_layoutEngineIfExists
 {
-    if (_superview !== nil)
-    {
-        [CPException raise:CPInternalInconsistencyException format:@"The local engine exists only for detached views."];
-    }
-
-    if (_localEngine == nil)
-    {
-        _localEngine = [[CPLayoutConstraintEngine alloc] initWithDelegate:self];
-        [_localEngine setIdentifier:"local"];
-        [self _setupLocalEngine];
-    }
-
-    return _localEngine;
-}
-
-- (void)_setupLocalEngine
-{
-    if (_translatesAutoresizingMaskIntoConstraints && !_localEngineSetupDone)
-    {
-        var frame = [self frame],
-            left = [CPAutoresizingMaskLayoutConstraint constraintWithItem:self attribute:CPLayoutAttributeLeft relatedBy:CPLayoutRelationEqual toItem:nil attribute:0 multiplier:1 constant:CGRectGetMinX(frame)],
-            top = [CPAutoresizingMaskLayoutConstraint constraintWithItem:self attribute:CPLayoutAttributeTop relatedBy:CPLayoutRelationEqual toItem:nil attribute:0 multiplier:1 constant:CGRectGetMinY(frame)],
-            width = [CPAutoresizingMaskLayoutConstraint constraintWithItem:self attribute:CPLayoutAttributeWidth relatedBy:CPLayoutRelationEqual toItem:nil attribute:0 multiplier:1 constant:CGRectGetWidth(frame)],
-            height = [CPAutoresizingMaskLayoutConstraint constraintWithItem:self attribute:CPLayoutAttributeHeight relatedBy:CPLayoutRelationEqual toItem:nil attribute:0 multiplier:1 constant:CGRectGetHeight(frame)];
-
-        var constraints = @[left, top, width, height];
-        [constraints makeObjectsPerformSelector:@selector(_setContainer:) withObject:self];
-        [_localEngine addConstraints:constraints];
-        _localEngineSetupDone = YES;
-        ENGINE_INFO('Local engine created for ' + [self _autolayoutId]);
-    }
-}
-
-- (void)_removeLocalEngineIfExists
-{
-    if (_localEngine !== NULL)
-    {
-        [self _removeSubtreeConstraintsFromEngine:_localEngine];
-        [CPLayoutAnchor _deleteCachedVariablesFromEngine:_localEngine];
-
-        _localEngine = NULL;
-    }
+    return [_window _layoutEngineIfExists];
 }
 
 - (CPView)topLevelView
@@ -5236,61 +5188,6 @@ Returns whether the receiver depends on the constraint-based layout system.
     return result;
 }
 
-- (CPLayoutConstraintEngine)_localEngineIfExists
-{
-    return [[self topLevelView] _localEngineIvar];
-}
-
-- (BOOL)_hasLocalEngine
-{
-    var result = (_localEngine !== nil);
-
-    if (result && _superview !== nil)
-        [CPException raise:CPInternalInconsistencyException format:@"The view %@ has a local engine but is not a top level view. This should never happen.", self];
-
-    return result;
-}
-
-- (CPLayoutConstraintEngine)_layoutEngineIfExists
-{
-    if (_window !== nil)
-        return [_window _layoutEngineIfExists];
-    else
-        return [self _localEngineIfExists];
-}
-/*
-- (void)_promoteLocalEngineToWindowEngine
-{
-    var windowEngine = [_window _layoutEngineIfExists];
-
-    if (windowEngine)
-    {
-        let constraints_without_local = [];
-        let local_engine_constraints = [_localEngine getSolverConstraints];
-
-        local_engine_constraints.forEach(cst => {
-            if (cst.localOnly == true)
-            {
-                delete cst.localOnly;
-            }
-            else
-            {
-                constraints_without_local.push(cst);
-            }
-        });
-
-        [windowEngine _addSolverConstraints:constraints_without_local];
-        ENGINE_INFO('Local engine promoted to window engine');
-        [_localEngine _discard];
-        // TODO: We may need to solve if there was a change in engine constraints.
-    }
-    else
-    {
-        [_window _setLayoutEngine:_localEngine];
-        [_localEngine _setDelegate:_window];
-    }
-}
-*/
 - (CPString)_autolayoutId
 {
     if ([self className] == "_CPCibCustomView")
@@ -5426,22 +5323,25 @@ Returns whether the receiver depends on the constraint-based layout system.
     [constraints addObject:fittingHeightConstraint];
 
     let fittingEngine = [[CPLayoutConstraintEngine alloc] initWithDelegate:nil];
+    // Computing the fitting size does not change the frames of the subtree.
+    [fittingEngine _setObservesVariables:NO];
     [fittingEngine addConstraints:constraints];
 
     [fittingEngine updateVariables];
 
-    return CGSizeMake([[self widthAnchor] valueInEngine:fittingEngine], [[self heightAnchor] valueInEngine:fittingEngine]);
+    let result = CGSizeMake([[self widthAnchor] valueInEngine:fittingEngine], [[self heightAnchor] valueInEngine:fittingEngine]);
+
+    [constraints enumerateObjectsUsingBlock:function(aConstraint)
+    {
+        [aConstraint _removeFromCacheEngine:fittingEngine];
+    }];
+
+    [CPLayoutAnchor _deleteCachedVariablesFromEngine:fittingEngine];
+    [fittingEngine _discard];
+
+    return result;
 }
-/*
-// AutoresizingConstraints, regular constraints active and inactive.
-- (CPArray)_constraintsExcludingContentSizeConstraints
-{
-    return [[self constraints] filteredArrayUsingBlock:function(aConstraint, idx, stop)
-           {
-                return (![aConstraint isKindOfClass:[CPContentSizeLayoutConstraint class]]);
-           }];
-}
-*/
+
 - (void)_getSubtreeConstraintsRecursively:(CPArray)result
 {
     [self updateConstraints];
@@ -6307,6 +6207,9 @@ Update constraints for the view.
 
     var engine = [self _layoutEngine];
 
+    if (engine == nil)
+        return NO;
+
     if ([removeIndexes count])
     {
         [engine removeConstraints:[_constraintsArray objectsAtIndexes:removeIndexes]];
@@ -6413,9 +6316,16 @@ And get identical, added, removed, constant change, priority change
     }];
 }
 
+// the constraints created while the subtree had no engine (no window) are added to the engine of the
+// window at the next constraints update pass.
 - (void)_constraintBasedLayoutSubtreeInit
 {
     [self invalidateIntrinsicContentSize];
+
+    [self _resetAutoresizingConstraintsNotInEngine];
+
+    if ([self _hasPendingConstraintChanges])
+        [self setNeedsUpdateConstraints:YES];
 
     [[self subviews] enumerateObjectsUsingBlock:function(aView, idx, stop) {
           // propagate subview display/draw/willdraw flags to superview flags
@@ -6429,8 +6339,8 @@ And get identical, added, removed, constant change, priority change
     is moved to another superview), while the view is still in its superview.
 
     Like Apple: the constraints held by the ancestors that refer to the view or to a view of its subtree are removed
-    and deactivated. The constraints held by the subtree are kept: they are removed from the engine of the window (or
-    the local engine) and will be added to the engine again when the subtree is added to a view using constraint based
+    and deactivated. The constraints held by the subtree are kept: they are removed from the engine of the window (if
+    any) and will be added to the engine again when the subtree is added to a view using constraint based
     layout. The autoresizing mask constraints of the subtree are removed: they are created again, in particular because
     those of the view refer to its superview.
 
@@ -6476,8 +6386,7 @@ And get identical, added, removed, constant change, priority change
         return [aConstraint isInEngine:anEngine];
     }] : @[];
 
-    // -[CPLayoutConstraintEngine removeConstraints:] fails for all the constraints if one of them is not in the solver.
-    if ([inEngine count])
+    if ([inEngine count] > 0)
         [anEngine removeConstraints:inEngine];
 
     [self willChangeValueForKey:"constraints"];
@@ -6543,13 +6452,37 @@ And get identical, added, removed, constant change, priority change
     }];
 }
 
-- (void)_removeSubtreeConstraintsFromEngine:(CPLayoutConstraintEngine)anEngine
+/*
+    The autoresizing mask constraints that are not in an engine (created while the view had no window, e.g. by
+    -fittingSize) are removed: -updateConstraints creates them again, for the current superview and frame.
+*/
+- (void)_resetAutoresizingConstraintsNotInEngine
 {
-    [anEngine removeConstraints:[self constraints]];
+    if (_autoresizingConstraints === NULL)
+        return;
 
-    [[self subviews] enumerateObjectsUsingBlock:function(aView, idx, stop) {
-          [aView _removeSubtreeConstraintsFromEngine:anEngine];
-    }];
+    if ([_autoresizingConstraints indexOfObjectPassingTest:function(aConstraint)
+    {
+        return [aConstraint isInEngine];
+    }] !== CPNotFound)
+        return;
+
+    [_autoresizingConstraints makeObjectsPerformSelector:@selector(_setContainer:) withObject:nil];
+    _autoresizingConstraints = NULL;
+
+    [self setNeedsUpdateConstraints:YES];
+}
+
+/*
+    YES when a constraint held by the view has a change not applied to the engine yet (addition, removal,
+    constant or priority).
+*/
+- (BOOL)_hasPendingConstraintChanges
+{
+    return [_constraintsArray indexOfObjectPassingTest:function(aConstraint)
+    {
+        return ([aConstraint constraintFlags] & 0x780) !== 0;
+    }] !== CPNotFound;
 }
 
 - (BOOL)_updateAutoresizingConstraints
@@ -6565,7 +6498,6 @@ And get identical, added, removed, constant change, priority change
     else if (_translatesAutoresizingMaskIntoConstraints === NO && _autoresizingConstraints !== NULL)
     {
         [[self _layoutEngine] removeConstraints:_autoresizingConstraints];
-        // Added: the autoresizing mask constraints are no longer held by the superview (Cocoa meaning of -isActive).
         [_autoresizingConstraints makeObjectsPerformSelector:@selector(_setContainer:) withObject:nil];
         _autoresizingConstraints = NULL;
 
@@ -6621,9 +6553,10 @@ Updates the layout of the receiving view and its subviews based on the current v
 @note Subclasses should not override this method.
 */
 
+// Does nothing for a view without window (no engine).
 - (void)layoutSubtreeIfNeeded
 {
-    if (_layoutLock || ![self _needsUpdateConstraintsInSubtree])
+    if (_layoutLock || _window == nil || ![self _needsUpdateConstraintsInSubtree])
     {
         return;
     }

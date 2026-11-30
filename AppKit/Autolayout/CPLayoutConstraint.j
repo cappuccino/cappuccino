@@ -283,10 +283,6 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
 */
 - (id)_loweringContainer
 {
-    // Cappuccino addition: the position of one item (view.left == 10, held by the view) is expressed in the
-    // coordinate space of the superitem of the item, otherwise it would always be 0. Apple has no such constraint:
-    // -constraintEqualToConstant: is only defined for NSLayoutDimension.
-    // The superitem is nil for a detached view in its local engine: the variable is used.
     if (_secondAnchor == nil && _container != nil && [_firstAnchor _nearestAncestorLayoutItem] === _container)
     {
         return [_container _superitem];
