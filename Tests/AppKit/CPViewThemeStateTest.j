@@ -68,6 +68,20 @@
 
 @end
 
+// Counts the appearance computations of the view.
+@implementation _CPAppearanceCountingView : CPView
+{
+    CPInteger   appearanceUpdateCount @accessors;
+}
+
+- (void)_recomputeAppearanceWithSuperviewEffectiveAppearance:(CPAppearance)anAppearance
+{
+    appearanceUpdateCount++;
+    [super _recomputeAppearanceWithSuperviewEffectiveAppearance:anAppearance];
+}
+
+@end
+
 @implementation CPViewThemeStateTest : OJTestCase
 {
     CPWindow                        firstWindow;
@@ -403,6 +417,54 @@
     [_CPDisplayServer run];
 
     [self assertTrue:[lateView hasThemeState:CPThemeStateAppearanceVibrantDark]];
+}
+
+// The states are updated by -setAppearance:, without waiting for a layout.
+- (void)testSettingTheAppearanceUpdatesTheStatesOfTheSubtreeImmediately
+{
+    [parentView setAppearance:[CPAppearance appearanceNamed:CPAppearanceNameVibrantDark]];
+
+    [self assertTrue:[parentView hasThemeState:CPThemeStateAppearanceVibrantDark]];
+    [self assertTrue:[childView hasThemeState:CPThemeStateAppearanceVibrantDark]];
+}
+
+// The states of a view added to a superview follow its new superview, without waiting for a layout.
+- (void)testAViewAddedBelowAnAppearanceGainsItsStateWithoutLayout
+{
+    var lateView = [[CPView alloc] initWithFrame:CGRectMakeZero()],
+        lateSubview = [[CPView alloc] initWithFrame:CGRectMakeZero()];
+
+    [lateView addSubview:lateSubview];
+    [parentView setAppearance:[CPAppearance appearanceNamed:CPAppearanceNameVibrantDark]];
+    [childView addSubview:lateView];
+
+    [self assertTrue:[lateView hasThemeState:CPThemeStateAppearanceVibrantDark]];
+    [self assertTrue:[lateSubview hasThemeState:CPThemeStateAppearanceVibrantDark]];
+
+    // Moved to a view without appearance.
+    [[[CPView alloc] initWithFrame:CGRectMakeZero()] addSubview:lateView];
+
+    [self assertFalse:[lateView hasThemeState:CPThemeStateAppearanceVibrantDark]];
+    [self assertFalse:[lateSubview hasThemeState:CPThemeStateAppearanceVibrantDark]];
+}
+
+// The appearance is not computed again for the subtree at each layout.
+- (void)testTheAppearanceIsNotComputedAgainAtEachLayout
+{
+    var view = [[_CPAppearanceCountingView alloc] initWithFrame:CGRectMakeZero()];
+
+    [parentView setAppearance:[CPAppearance appearanceNamed:CPAppearanceNameVibrantDark]];
+    [childView addSubview:view];
+    [_CPDisplayServer run];
+    [view setAppearanceUpdateCount:0];
+
+    [parentView setNeedsLayout];
+    [childView setNeedsLayout];
+    [view setNeedsLayout];
+    [_CPDisplayServer run];
+
+    [self assert:0 equals:[view appearanceUpdateCount]];
+    [self assertTrue:[view hasThemeState:CPThemeStateAppearanceVibrantDark]];
 }
 
 @end
