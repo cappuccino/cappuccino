@@ -11,7 +11,8 @@ var testResponderChainActionCalled;
 
 - (async void)setUp
 {
-    bundle = [CPBundle bundleWithPath:@"Tests/AppKit/BundleTest"];
+    bundle = [CPBundle bundleWithPath:[CPString stringWithFormat:"%@/BundleTest", [[CPBundle bundleForClass:CPViewControllerTest] bundlePath]]];
+
     await [bundle loadWithDelegate:self];
 }
 
