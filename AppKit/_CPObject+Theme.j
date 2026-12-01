@@ -181,7 +181,16 @@ var CPViewThemeClassKey             = @"CPViewThemeClassKey",
 {
     _themeClass = theClass;
 
-    [self _loadThemeAttributes];
+    /*
+        The theme class selects the theme's values; the values set on the object itself stay.
+        The attributes were loaded again from the class cache, which holds only the theme's
+        values, so a value set with -setValue:forThemeAttribute: was lost when the theme
+        class changed.
+    */
+    if (_themeAttributes)
+        [self _setThemeAttributeParents];
+    else
+        [self _loadThemeAttributes];
 }
 
 var NULL_THEME = {};
@@ -269,6 +278,15 @@ var NULL_THEME = {};
 }
 
 - (void)objectDidChangeTheme
+{
+    [self _setThemeAttributeParents];
+}
+
+/*
+    Gives each attribute the value of the current theme and theme class as its parent. The
+    values set on the object itself are kept.
+*/
+- (void)_setThemeAttributeParents
 {
     if (!_themeAttributes)
         return;
