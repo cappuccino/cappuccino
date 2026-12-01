@@ -438,20 +438,6 @@
 
 // MARK: -
 
-@implementation _CPMenuItemStandardView (CSSTheming)
-
-// MARK: Override
-
-- (void)_setThemeIncludingDescendants:(CPTheme)aTheme
-{
-    [self setTheme:aTheme];
-    [[self subviews] makeObjectsPerformSelector:@selector(_setThemeIncludingDescendants:) withObject:aTheme];
-}
-
-@end
-
-// MARK: -
-
 @implementation _CPMenuItemSubmenuIndicatorView : CPView
 {
     CPColor _color;

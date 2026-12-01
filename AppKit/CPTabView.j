@@ -901,14 +901,17 @@ var CPTabViewItemsKey               = "CPTabViewItemsKey",
 
 - (void)_setThemeIncludingDescendants:(CPTheme)aTheme
 {
-    [self setTheme:aTheme];
-    [[self subviews] makeObjectsPerformSelector:@selector(_setThemeIncludingDescendants:) withObject:aTheme];
+    [super _setThemeIncludingDescendants:aTheme];
 
-    // Items must also perform this (without this, only the selected item does)
+    /*
+        The views of the items that are not selected are outside the hierarchy, so they are
+        visited here with the theme they would inherit from the receiver.
+    */
+    var theme = [self theme];
 
     for (var i = 0, allItems = [self items], count = allItems.length; i < count; i++)
         if (allItems[i] != _selectedTabViewItem)
-            [[allItems[i] view] _setThemeIncludingDescendants:aTheme];
+            [[allItems[i] view] _setThemeIncludingDescendants:theme];
 }
 
 @end

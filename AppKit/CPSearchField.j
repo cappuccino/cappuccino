@@ -965,7 +965,7 @@ var CPAutosavedRecentsChangedNotification = @"CPAutosavedRecentsChangedNotificat
 */
 - (void)_layoutSubviews
 {
-    var previousAppearance = _CPAppearanceBeginDrawing([self effectiveAppearance]);
+    var previousDrawingValues = _CPViewBeginDrawing(self);
 
     try
     {
@@ -996,7 +996,7 @@ var CPAutosavedRecentsChangedNotification = @"CPAutosavedRecentsChangedNotificat
     }
     finally
     {
-        _CPAppearanceEndDrawing(previousAppearance);
+        _CPViewEndDrawing(previousDrawingValues);
     }
 }
 

@@ -138,6 +138,26 @@ var CPViewFlags                     = { },
 var CPViewHighDPIDrawingEnabled = YES;
 
 /*
+    Makes aView's effective appearance the current drawing appearance and its theme the
+    current drawing theme while it lays out, draws or resolves a colour, and returns the
+    previous values for _CPViewEndDrawing(). Colours and images resolve under both: the
+    appearance selects the variant, the theme gives the values (see _CPThemeCurrentDrawing()).
+*/
+function _CPViewBeginDrawing(aView)
+{
+    return [_CPAppearanceBeginDrawing([aView effectiveAppearance]), _CPThemeBeginDrawing([aView theme])];
+}
+
+/*
+    Restores the values that _CPViewBeginDrawing() returned.
+*/
+function _CPViewEndDrawing(aPreviousValues)
+{
+    _CPThemeEndDrawing(aPreviousValues[1]);
+    _CPAppearanceEndDrawing(aPreviousValues[0]);
+}
+
+/*
     Returns YES when the resolved colours aColor and anotherColor give the same output, so that
     a setter can skip its DOM write. -[CPColor isEqual:] compares components and pattern images
     but not CSS dictionaries, so a CSS-based colour or a pattern colour counts as unchanged
@@ -272,6 +292,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     BOOL                _allowsVibrancy         @accessors(property=allowsVibrancy);
     CPAppearance        _appearance             @accessors(getter=appearance);
     CPAppearance        _appliedAppearance;
+    CPTheme             _explicitTheme;
 
     CPMutableArray      _trackingAreas          @accessors(getter=trackingAreas, copy);
 
@@ -731,6 +752,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
         [aSubview _setWindow:nil];
 
     [aSubview _recomputeAppearanceWithSuperviewEffectiveAppearance:[self effectiveAppearance]];
+    [aSubview _recomputeThemeWithInheritedTheme:[self theme]];
 
     if (isNewAddOrMove)
         [aSubview _postViewDidAppearNotification];
@@ -777,6 +799,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     {
         [self _setWindow:nil];
         [self _recomputeAppearanceWithSuperviewEffectiveAppearance:[self _inheritedEffectiveAppearance]];
+        [self _recomputeThemeWithInheritedTheme:[self _inheritedTheme]];
     }
 }
 
@@ -2123,7 +2146,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     if (![aResolvedColor isCSSBased] || !_CPCSSObjectIsAppearanceDependent(aResolvedColor))
         return nil;
 
-    var previousAppearance = _CPAppearanceBeginDrawing([self effectiveAppearance]);
+    var previousDrawingValues = _CPViewBeginDrawing(self);
 
     try
     {
@@ -2131,7 +2154,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     }
     finally
     {
-        _CPAppearanceEndDrawing(previousAppearance);
+        _CPViewEndDrawing(previousDrawingValues);
     }
 }
 
@@ -2147,7 +2170,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     if (![aColor isKindOfClass:_CPDynamicColor])
         return aColor;
 
-    var previousAppearance = _CPAppearanceBeginDrawing([self effectiveAppearance]);
+    var previousDrawingValues = _CPViewBeginDrawing(self);
 
     try
     {
@@ -2155,7 +2178,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     }
     finally
     {
-        _CPAppearanceEndDrawing(previousAppearance);
+        _CPViewEndDrawing(previousDrawingValues);
     }
 }
 
@@ -2278,7 +2301,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
             named colour inside the CSS dictionaries then took the application's value. The
             write now runs in the receiver's effective appearance.
         */
-        var previousAppearance = _CPAppearanceBeginDrawing([self effectiveAppearance]);
+        var previousDrawingValues = _CPViewBeginDrawing(self);
 
         try
         {
@@ -2289,7 +2312,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
         }
         finally
         {
-            _CPAppearanceEndDrawing(previousAppearance);
+            _CPViewEndDrawing(previousDrawingValues);
         }
     }
     else if (_backgroundType === BackgroundTrivialColor || _backgroundType === BackgroundTransparentColor)
@@ -2922,7 +2945,7 @@ setBoundsOrigin:
         A view draws with its effective appearance as the current drawing appearance, so that
         dynamic colours and images resolve for this view.
     */
-    var previousAppearance = _CPAppearanceBeginDrawing([self effectiveAppearance]);
+    var previousDrawingValues = _CPViewBeginDrawing(self);
 
     try
     {
@@ -2932,7 +2955,7 @@ setBoundsOrigin:
     }
     finally
     {
-        _CPAppearanceEndDrawing(previousAppearance);
+        _CPViewEndDrawing(previousDrawingValues);
     }
 
     _dirtyRect = NULL;
@@ -3050,7 +3073,7 @@ setBoundsOrigin:
         A view lays out with its effective appearance as the current drawing appearance, so
         that dynamic colours and images resolve for this view.
     */
-    var previousAppearance = _CPAppearanceBeginDrawing([self effectiveAppearance]);
+    var previousDrawingValues = _CPViewBeginDrawing(self);
 
     try
     {
@@ -3064,7 +3087,7 @@ setBoundsOrigin:
     }
     finally
     {
-        _CPAppearanceEndDrawing(previousAppearance);
+        _CPViewEndDrawing(previousDrawingValues);
     }
 }
 
@@ -3076,7 +3099,7 @@ setBoundsOrigin:
 */
 - (void)_layoutSubviewsInEffectiveAppearance
 {
-    var previousAppearance = _CPAppearanceBeginDrawing([self effectiveAppearance]);
+    var previousDrawingValues = _CPViewBeginDrawing(self);
 
     try
     {
@@ -3084,7 +3107,7 @@ setBoundsOrigin:
     }
     finally
     {
-        _CPAppearanceEndDrawing(previousAppearance);
+        _CPViewEndDrawing(previousDrawingValues);
     }
 }
 
@@ -3717,10 +3740,69 @@ setBoundsOrigin:
 
 // MARK: Theme Attributes
 
+/*
+    Sets the receiver's theme. nil makes the receiver inherit its theme: a view's theme is the
+    theme set on it, else its superview's theme, else the application's active theme. The
+    receiver and every subview that inherits from it apply the new theme at once.
+
+    2026-12-01: a view took a copy of the active theme when it was made or decoded and kept
+    it, so its theme depended on when it was created, not on where it sits. A theme set on a
+    view did not reach its subviews, and colours that a view passes to its subviews, such as a
+    split view's divider colour, resolved against the subviews' copies. The theme is now
+    inherited down the hierarchy, as the effective appearance is.
+*/
+- (void)setTheme:(CPTheme)aTheme
+{
+    if (_explicitTheme === aTheme)
+        return;
+
+    _explicitTheme = aTheme;
+
+    [self _recomputeThemeWithInheritedTheme:[self _inheritedTheme]];
+}
+
+/*
+    Returns the theme the receiver inherits: its superview's theme, else the application's
+    active theme.
+*/
+- (CPTheme)_inheritedTheme
+{
+    return _superview ? [_superview theme] : [CPTheme defaultTheme];
+}
+
+/*
+    Applies the theme set on the receiver, else anInheritedTheme, and then visits every
+    subview. A view whose theme changes re-reads its theme attributes and is marked for
+    layout and display (see -objectDidChangeTheme).
+*/
+- (void)_recomputeThemeWithInheritedTheme:(CPTheme)anInheritedTheme
+{
+    var theme = _explicitTheme || anInheritedTheme;
+
+    if (_theme !== theme)
+    {
+        _theme = theme;
+
+        [self objectDidChangeTheme];
+    }
+
+    var subviews = [_subviews copy];
+
+    for (var i = 0, count = subviews.length; i < count; i++)
+        [subviews[i] _recomputeThemeWithInheritedTheme:theme];
+}
+
+/*
+    Applies aTheme as the theme the receiver inherits, and visits every subview. A theme
+    switch calls this on each window's views with the new active theme. A view whose theme was
+    set explicitly keeps it.
+
+    2026-12-01: this method set aTheme on every view as if it had been set explicitly, so a
+    theme set on a view or a subtree was lost at the next switch.
+*/
 - (void)_setThemeIncludingDescendants:(CPTheme)aTheme
 {
-    [self setTheme:aTheme];
-    [[self subviews] makeObjectsPerformSelector:@selector(_setThemeIncludingDescendants:) withObject:aTheme];
+    [self _recomputeThemeWithInheritedTheme:aTheme];
 }
 
 - (void)objectDidChangeTheme
@@ -3828,9 +3910,13 @@ setBoundsOrigin:
     _DOMElement.className = aClassName;
 }
 
+/*
+    2026-11-30: this method read the default theme, so a view whose theme was set explicitly
+    answered for the default theme. It now asks the receiver's theme.
+*/
 - (BOOL)isCSSBased
 {
-    return [[CPTheme defaultTheme] valueForAttributeWithName:@"css-based" forClass:CPView];
+    return [[self actualTheme] isCSSBased];
 }
 
 @end
@@ -3969,7 +4055,7 @@ setBoundsOrigin:
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 
-    var previousAppearance = _CPAppearanceBeginDrawing(anAppearance);
+    var previousDrawingValues = [_CPAppearanceBeginDrawing(anAppearance), _CPThemeBeginDrawing([self theme])];
 
     try
     {
@@ -3978,7 +4064,7 @@ setBoundsOrigin:
     }
     finally
     {
-        _CPAppearanceEndDrawing(previousAppearance);
+        _CPViewEndDrawing(previousDrawingValues);
     }
 }
 

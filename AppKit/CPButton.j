@@ -149,16 +149,27 @@ CPButtonImageOffset   = 3.0;
     return [super _binderClassForBinding:aBinding];
 }
 
+/*
+    2026-12-01: this method passed the active theme to +buttonWithTitle:theme:, which sets
+    it on the button. A theme set on a view is kept, not inherited, so the button would keep
+    the theme in force when it was made through every later theme switch. The button now
+    inherits its theme.
+*/
 + (id)buttonWithTitle:(CPString)aTitle
 {
-    return [self buttonWithTitle:aTitle theme:[CPTheme defaultTheme]];
+    return [self buttonWithTitle:aTitle theme:nil];
 }
 
+/*
+    Returns a button with aTitle, sized to fit. A non-nil aTheme is set on the button; with
+    nil, the button inherits its theme.
+*/
 + (id)buttonWithTitle:(CPString)aTitle theme:(CPTheme)aTheme
 {
     var button = [[self alloc] init];
 
-    [button setTheme:aTheme];
+    if (aTheme)
+        [button setTheme:aTheme];
     [button setTitle:aTitle];
     [button sizeToFit];
 

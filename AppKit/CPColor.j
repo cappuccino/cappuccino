@@ -311,8 +311,10 @@ function _CPThemeAttributeForSystemColorName(aName)
 
 /*
     Returns the value of the system colour aName for anAppearance, in two steps. First the
-    current theme's value: the value for the closest appearance, then the value without a state
-    (see _CPThemeAttributeValueForAppearance). A value without a state is a value for every
+    value of the current drawing theme (see _CPThemeCurrentDrawing()): the value for the
+    closest appearance, then the value without a state (see
+    _CPThemeAttributeValueForAppearance). A value without
+    a state is a value for every
     appearance, as everywhere in CPTheme, so it comes before the built-in value. Then the
     built-in value (see _CPSystemColorBuiltInValue).
 
@@ -321,7 +323,7 @@ function _CPThemeAttributeForSystemColorName(aName)
 */
 function _CPSystemColorValue(aName, anAppearance)
 {
-    var attribute = [[CPTheme defaultTheme] attributeWithName:_CPThemeAttributeForSystemColorName(aName) forClass:[CPColor defaultThemeClass]],
+    var attribute = [_CPThemeCurrentDrawing() attributeWithName:_CPThemeAttributeForSystemColorName(aName) forClass:[CPColor defaultThemeClass]],
         themeValue = _CPThemeAttributeValueForAppearance(attribute, anAppearance);
 
     if (themeValue)
@@ -332,35 +334,24 @@ function _CPSystemColorValue(aName, anAppearance)
 
 /*
     Returns the value of the theme colour aName for anAppearance. The attribute "theme-colors"
-    of the current theme holds, for each appearance state, a dictionary from colour name to
-    colour. The lookup takes the dictionaries in the order of -bestMatchFromAppearancesWithNames:
-    for anAppearance and uses the first one that holds aName, then the dictionary for every
-    appearance. A name that no dictionary holds is a defect of the theme: it logs one warning
-    and gives the clear colour.
+    of a theme holds, for each appearance state, a dictionary from colour name to colour. The
+    lookup asks the current drawing theme (see _CPThemeCurrentDrawing()). It takes the
+    dictionaries in the order of -bestMatchFromAppearancesWithNames: for anAppearance and uses
+    the first one that holds aName, then the dictionary for every appearance. A name that the
+    theme does not hold is a defect of the theme: it logs one warning and gives the clear
+    colour.
+
+    2026-11-30: the lookup asked only the default theme, so a view whose theme was set
+    explicitly drew with the default theme's colours, or with the clear colour when the
+    default theme lacked the name. The theme colours ignored the view's theme.
 */
 function _CPThemeColorValue(aName, anAppearance)
 {
-    var theme = [CPTheme defaultTheme],
-        values = [[theme attributeWithName:@"theme-colors" forClass:[CPColor defaultThemeClass]] values];
+    var theme = _CPThemeCurrentDrawing(),
+        value = _CPThemeColorValueInTheme(theme, aName, anAppearance);
 
-    if (values)
-    {
-        var matchingNames = _CPAppearanceMatchingNames([anAppearance name]);
-
-        for (var i = 0, count = matchingNames.length; i < count; i++)
-        {
-            var state = _CPThemeStateForAppearanceName(matchingNames[i]),
-                value = state ? [[values objectForKey:String(state)] objectForKey:aName] : nil;
-
-            if (value)
-                return value;
-        }
-
-        var normalValue = [[values objectForKey:String(CPThemeStateNormal)] objectForKey:aName];
-
-        if (normalValue)
-            return normalValue;
-    }
+    if (value)
+        return value;
 
     if (!_CPThemeColorMissingNames.hasOwnProperty(aName))
     {
@@ -369,6 +360,30 @@ function _CPThemeColorValue(aName, anAppearance)
     }
 
     return [CPColor clearColor];
+}
+
+/*
+    Returns the value that aTheme itself gives the theme colour aName for anAppearance, or nil.
+*/
+function _CPThemeColorValueInTheme(aTheme, aName, anAppearance)
+{
+    var values = [[aTheme attributeWithName:@"theme-colors" forClass:[CPColor defaultThemeClass]] values];
+
+    if (!values)
+        return nil;
+
+    var matchingNames = _CPAppearanceMatchingNames([anAppearance name]);
+
+    for (var i = 0, count = matchingNames.length; i < count; i++)
+    {
+        var state = _CPThemeStateForAppearanceName(matchingNames[i]),
+            value = state ? [[values objectForKey:String(state)] objectForKey:aName] : nil;
+
+        if (value)
+            return value;
+    }
+
+    return [[values objectForKey:String(CPThemeStateNormal)] objectForKey:aName];
 }
 
 /// @endcond

@@ -220,7 +220,7 @@ function _CPImageViewRecordsAreSame(aRecord, anotherRecord)
 */
 - (void)_applyImage
 {
-    var previousAppearance = _CPAppearanceBeginDrawing([self effectiveAppearance]);
+    var previousDrawingValues = _CPViewBeginDrawing(self);
 
     try
     {
@@ -228,7 +228,7 @@ function _CPImageViewRecordsAreSame(aRecord, anotherRecord)
     }
     finally
     {
-        _CPAppearanceEndDrawing(previousAppearance);
+        _CPViewEndDrawing(previousDrawingValues);
     }
 }
 
@@ -298,7 +298,7 @@ function _CPImageViewRecordsAreSame(aRecord, anotherRecord)
 - (void)imageDidLoad:(CPNotification)aNotification
 {
     var image = [self objectValue],
-        previousAppearance = _CPAppearanceBeginDrawing([self effectiveAppearance]);
+        previousDrawingValues = _CPViewBeginDrawing(self);
 
     try
     {
@@ -315,7 +315,7 @@ function _CPImageViewRecordsAreSame(aRecord, anotherRecord)
     }
     finally
     {
-        _CPAppearanceEndDrawing(previousAppearance);
+        _CPViewEndDrawing(previousDrawingValues);
     }
 
     [[CPNotificationCenter defaultCenter] removeObserver:self name:CPImageDidLoadNotification object:image];

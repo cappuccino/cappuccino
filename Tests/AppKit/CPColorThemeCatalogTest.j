@@ -20,15 +20,13 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-@import <AppKit/CPColor.j>
-@import <AppKit/CPAppearance.j>
-@import <AppKit/CPTheme.j>
+@import <AppKit/AppKit.j>
 
 /*
     A theme's own colours are in the theme catalog "Theme". The theme gives their values in
     the attribute "theme-colors" of CPColor: for each appearance state, a dictionary from colour
-    name to colour. A theme colour resolves at use against the default theme, as a System colour
-    does.
+    name to colour. A theme colour resolves at use against the theme of the view that draws it,
+    or, with no such view, against the default theme, as a System colour does.
 */
 @implementation CPColorThemeCatalogTest : OJTestCase
 {
@@ -214,6 +212,25 @@
     [self assert:@"Theme" equals:[decodedColor catalogNameComponent]];
     [self assert:@"fillColor" equals:[decodedColor colorNameComponent]];
     [self assertTrue:[[self resolve:decodedColor in:CPAppearanceNameDarkAqua] isEqual:[[CPColor blueColor] colorWithAlphaComponent:0.25]]];
+}
+
+/*
+    A view that lays out or draws resolves a theme colour against its own theme, not the
+    default theme.
+*/
+- (void)testAThemeColorResolvesAgainstTheThemeOfTheDrawingView
+{
+    [[CPApplication alloc] init];
+
+    var otherTheme = [[CPTheme alloc] initWithName:@"CPColorThemeCatalogTestOtherTheme"],
+        template = [CPColor colorWithWhite:0.0 alpha:1.0],
+        view = [[CPView alloc] initWithFrame:CGRectMakeZero()];
+
+    [template setValue:@{ @"fillColor": [CPColor purpleColor] } forThemeAttribute:@"theme-colors"];
+    [otherTheme takeThemeFromObject:template];
+    [view setTheme:otherTheme];
+
+    [self assert:[CPColor purpleColor] equals:[view _resolvedBackgroundColor:[self themeColorNamed:@"fillColor"]]];
 }
 
 @end

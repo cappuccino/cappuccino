@@ -282,14 +282,18 @@
 
 - (void)_setThemeIncludingDescendants:(CPTheme)aTheme
 {
-    [self setTheme:aTheme];
-    [_view _setThemeIncludingDescendants:aTheme];
+    [super _setThemeIncludingDescendants:aTheme];
 
-    // Items must also perform this (without this, only the selected item does)
+    /*
+        These views are not always subviews of the receiver, so they are visited here with the
+        theme they would inherit from the receiver.
+    */
+    var theme = [self theme];
 
-    [_imageAndTextView _setThemeIncludingDescendants:aTheme];
-    [_submenuView _setThemeIncludingDescendants:aTheme];
-    [[_menuItem view] _setThemeIncludingDescendants:aTheme];
+    [_view _setThemeIncludingDescendants:theme];
+    [_imageAndTextView _setThemeIncludingDescendants:theme];
+    [_submenuView _setThemeIncludingDescendants:theme];
+    [[_menuItem view] _setThemeIncludingDescendants:theme];
 
     if ([_view respondsToSelector:@selector(update)])
         [_view update];

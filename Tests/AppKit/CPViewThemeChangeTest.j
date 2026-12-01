@@ -202,6 +202,89 @@
     [self assertAccent:@"second" ofView:grandchild];
 }
 
+/*
+    A view's theme is inherited down the hierarchy, as its appearance is: the theme set on
+    the view, else its superview's theme, else the application's active theme.
+*/
+- (void)testASubviewInheritsItsSuperviewsTheme
+{
+    var child = [self newView];
+
+    [view addSubview:child];
+
+    [self assertAccent:@"first" ofView:child];
+}
+
+- (void)testAThemeSetOnASuperviewReachesItsSubviews
+{
+    var child = [self newView],
+        grandchild = [self newView];
+
+    [view addSubview:child];
+    [child addSubview:grandchild];
+    [view setTheme:secondTheme];
+
+    [self assertAccent:@"second" ofView:child];
+    [self assertAccent:@"second" ofView:grandchild];
+}
+
+- (void)testAThemeSetOnAViewOverridesTheInheritedTheme
+{
+    var child = [self newView];
+
+    [view addSubview:child];
+    [child setTheme:secondTheme];
+
+    [self assertAccent:@"second" ofView:child];
+
+    [view setTheme:secondTheme];
+    [view setTheme:firstTheme];
+
+    [self assertAccent:@"second" ofView:child];
+}
+
+- (void)testSettingNoThemeRestoresTheInheritedTheme
+{
+    var child = [self newView];
+
+    [view addSubview:child];
+    [child setTheme:secondTheme];
+    [child setTheme:nil];
+
+    [self assertAccent:@"first" ofView:child];
+}
+
+- (void)testAViewRemovedFromItsSuperviewTakesTheActiveTheme
+{
+    var child = [self newView];
+
+    [CPTheme setDefaultTheme:secondTheme];
+    [view addSubview:child];
+    [child removeFromSuperview];
+
+    [self assertAccent:@"second" ofView:child];
+}
+
+/*
+    A theme switch reaches every view that inherits its theme. A view whose theme was set
+    explicitly keeps it, and so does the subtree that inherits from it.
+*/
+- (void)testAThemeSwitchKeepsAThemeSetOnASubtree
+{
+    var parent = [self newView],
+        child = [self newView],
+        grandchild = [self newView];
+
+    [parent addSubview:child];
+    [child addSubview:grandchild];
+    [child setTheme:firstTheme];
+    [parent _setThemeIncludingDescendants:secondTheme];
+
+    [self assertAccent:@"second" ofView:parent];
+    [self assertAccent:@"first" ofView:child];
+    [self assertAccent:@"first" ofView:grandchild];
+}
+
 - (void)testAPerViewValueTakesPriorityOverTheTheme
 {
     [view setValue:@"own" forThemeAttribute:@"accent"];

@@ -190,17 +190,26 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
     return [super _binderClassForBinding:aBinding];
 }
 
+/*
+    2026-12-01: the constructors without a theme passed the active theme to the ones with a
+    theme, which set it on the field. A theme set on a view is kept, not inherited, so the
+    field would keep the theme in force when it was made through every later theme switch.
+    They now pass nil, and a field made without a theme inherits its theme. A non-nil theme is
+    set on the field.
+*/
 + (CPTextField)textFieldWithStringValue:(CPString)aStringValue placeholder:(CPString)aPlaceholder width:(float)aWidth
 {
-    return [self textFieldWithStringValue:aStringValue placeholder:aPlaceholder width:aWidth theme:[CPTheme defaultTheme]];
+    return [self textFieldWithStringValue:aStringValue placeholder:aPlaceholder width:aWidth theme:nil];
 }
 
 + (CPTextField)textFieldWithStringValue:(CPString)aStringValue placeholder:(CPString)aPlaceholder width:(float)aWidth theme:(CPTheme)aTheme
 {
-    var minSize   = aTheme ? [aTheme valueForAttributeWithName:@"min-size" forClass:CPTextField] : CGSizeMake(0,0),
+    var theme     = aTheme || [CPTheme defaultTheme],
+        minSize   = theme ? [theme valueForAttributeWithName:@"min-size" forClass:CPTextField] : CGSizeMake(0,0),
         textField = [[self alloc] initWithFrame:CGRectMake(0.0, 0.0, aWidth, minSize.height)];
 
-    [textField setTheme:aTheme];
+    if (aTheme)
+        [textField setTheme:aTheme];
     [textField setStringValue:aStringValue];
     [textField setPlaceholderString:aPlaceholder];
     [textField setBordered:YES];
@@ -214,15 +223,17 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 
 + (CPTextField)roundedTextFieldWithStringValue:(CPString)aStringValue placeholder:(CPString)aPlaceholder width:(float)aWidth
 {
-    return [self roundedTextFieldWithStringValue:aStringValue placeholder:aPlaceholder width:aWidth theme:[CPTheme defaultTheme]];
+    return [self roundedTextFieldWithStringValue:aStringValue placeholder:aPlaceholder width:aWidth theme:nil];
 }
 
 + (CPTextField)roundedTextFieldWithStringValue:(CPString)aStringValue placeholder:(CPString)aPlaceholder width:(float)aWidth theme:(CPTheme)aTheme
 {
-    var minSize   = aTheme ? [aTheme valueForAttributeWithName:@"min-size" forClass:CPTextField] : CGSizeMake(0,0),
+    var theme     = aTheme || [CPTheme defaultTheme],
+        minSize   = theme ? [theme valueForAttributeWithName:@"min-size" forClass:CPTextField] : CGSizeMake(0,0),
         textField = [[self alloc] initWithFrame:CGRectMake(0.0, 0.0, aWidth, minSize.height)];
 
-    [textField setTheme:aTheme];
+    if (aTheme)
+        [textField setTheme:aTheme];
     [textField setStringValue:aStringValue];
     [textField setPlaceholderString:aPlaceholder];
     [textField setBezelStyle:CPTextFieldRoundedBezel];
@@ -820,7 +831,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 - (CPString)_inputElementTextColorCSSString
 {
-    var previousAppearance = _CPAppearanceBeginDrawing([self effectiveAppearance]);
+    var previousDrawingValues = _CPViewBeginDrawing(self);
 
     try
     {
@@ -828,7 +839,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
     }
     finally
     {
-        _CPAppearanceEndDrawing(previousAppearance);
+        _CPViewEndDrawing(previousDrawingValues);
     }
 }
 

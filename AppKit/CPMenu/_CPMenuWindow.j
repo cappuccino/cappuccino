@@ -693,11 +693,18 @@ _CPMenuWindowAttachedMenuBackgroundStyle    = 2;
 
 - (void)_setThemeIncludingDescendants:(CPTheme)aTheme
 {
-    [self setTheme:aTheme];
-    [_menuItemViews makeObjectsPerformSelector:@selector(_setThemeIncludingDescendants:) withObject:aTheme];
+    [super _setThemeIncludingDescendants:aTheme];
+
+    /*
+        The menu item views are not always subviews of the receiver, so they are visited here
+        with the theme they would inherit from the receiver.
+    */
+    var theme = [self theme];
+
+    [_menuItemViews makeObjectsPerformSelector:@selector(_setThemeIncludingDescendants:) withObject:theme];
 
     for (var i = 0, items = [[self menu] itemArray], count = [items count]; i < count; i++)
-        [[items[i] _menuItemView] _setThemeIncludingDescendants:aTheme];
+        [[items[i] _menuItemView] _setThemeIncludingDescendants:theme];
 }
 
 /*

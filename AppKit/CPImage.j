@@ -289,13 +289,14 @@ function _CPThemeAttributeForSystemImageName(aName)
 }
 
 /*
-    Returns the image for the system image aName in anAppearance: the current theme's value for
-    anAppearance (see _CPThemeAttributeValueForAppearance), then the default image in
-    _CPSystemImageDefaults, or nil when the system image has no default.
+    Returns the image for the system image aName in anAppearance: the value for anAppearance
+    (see _CPThemeAttributeValueForAppearance) of the current drawing theme (see
+    _CPThemeCurrentDrawing()); then the default image in _CPSystemImageDefaults, or nil when
+    the system image has no default.
 */
 function _CPSystemImageValue(aName, anAppearance)
 {
-    var attribute = [[CPTheme defaultTheme] attributeWithName:_CPThemeAttributeForSystemImageName(aName) forClass:[CPImage defaultThemeClass]],
+    var attribute = [_CPThemeCurrentDrawing() attributeWithName:_CPThemeAttributeForSystemImageName(aName) forClass:[CPImage defaultThemeClass]],
         themeValue = _CPThemeAttributeValueForAppearance(attribute, anAppearance);
 
     if (themeValue)

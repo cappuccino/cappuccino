@@ -126,7 +126,12 @@ var CPComboBoxTextSubview = @"text",
     _selectedStringValue = @"";
     _popUpButtonCausedResign = NO;
 
-    [self setTheme:[CPTheme defaultTheme]];
+    /*
+        2026-12-01: this method set the active theme on the receiver, which already had it. A
+        theme set on a view is now kept, not inherited, so the call would fix the combo box to
+        the theme in force when it was made, through every later theme switch. The receiver
+        inherits its theme.
+    */
     [self setBordered:YES];
     [self setBezeled:YES];
     [self setEditable:YES];

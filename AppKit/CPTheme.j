@@ -37,7 +37,40 @@
 
 var CPThemesByName          = { },
     CPThemeDefaultTheme     = nil,
-    CPThemeDefaultHudTheme  = nil;
+    CPThemeDefaultHudTheme  = nil,
+    CPThemeCurrentDrawing   = nil;
+
+/*
+    Returns the theme that resolves theme colours, system colours and system images: the
+    theme of the view that lays out or draws or, with no such view, the default theme. A view makes its
+    theme current together with its effective appearance (see _CPViewBeginDrawing()), as
+    AppKit makes a view's appearance the current drawing appearance.
+*/
+function _CPThemeCurrentDrawing()
+{
+    return CPThemeCurrentDrawing || CPThemeDefaultTheme;
+}
+
+/*
+    Makes aTheme the current drawing theme and returns the previous value of the slot, nil
+    included, for _CPThemeEndDrawing(). Calls nest in any order.
+*/
+function _CPThemeBeginDrawing(aTheme)
+{
+    var previous = CPThemeCurrentDrawing;
+
+    CPThemeCurrentDrawing = aTheme;
+
+    return previous;
+}
+
+/*
+    Restores the value that _CPThemeBeginDrawing() returned.
+*/
+function _CPThemeEndDrawing(aPreviousValue)
+{
+    CPThemeCurrentDrawing = aPreviousValue;
+}
 
 /*
     Posted by +setDefaultTheme:. The appearance manager observes it, because the default theme
