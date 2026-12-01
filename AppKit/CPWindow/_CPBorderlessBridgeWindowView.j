@@ -117,7 +117,13 @@
 
     [[theWindow contentView] setFrame:CGRectMake(0.0, [self toolbarMaxY], CGRectGetWidth(bounds), CGRectGetHeight(bounds) - [self toolbarMaxY])];
 
-    if (![[theWindow toolbar] isVisible])
+    /*
+        While a change of the toolbar's visibility animates, the toolbar background takes the
+        revealed height, so it collapses with the toolbar.
+    */
+    var visibleToolbarHeight = [self _visibleToolbarHeight];
+
+    if (![[theWindow toolbar] isVisible] && _toolbarRevealHeight == nil)
     {
         [_toolbarBackgroundView removeFromSuperview];
 
@@ -140,9 +146,18 @@
         toolbarOffset = [self toolbarOffset];
 
     frame.origin = CGPointMake(toolbarOffset.width, toolbarOffset.height);
-    frame.size = [_toolbarView frame].size;
+    frame.size = CGSizeMake(CGRectGetWidth([_toolbarView frame]), visibleToolbarHeight);
 
     [_toolbarBackgroundView setFrame:frame];
+}
+
+/*
+    The receiver lays the content view out from -toolbarMaxY and its frame does not change, so
+    the content follows the toolbar's collapsing edge.
+*/
+- (BOOL)_animatesToolbarVisibility
+{
+    return [self showsToolbar];
 }
 
 - (void)setFrameSize:(CGSize)aFrameSize

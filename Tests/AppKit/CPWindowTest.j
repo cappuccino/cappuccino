@@ -562,6 +562,233 @@
 }
 
 /*
+    A change of the toolbar's visibility that the user starts, with -toggleToolbarShown:,
+    animates: the toolbar collapses toward its top edge and its items fade, the window frame
+    follows, and the content view keeps its size throughout. A direct
+    -setVisible:, a window that is not on screen and reduced motion make the change at once.
+    The tests drive the animation by setting its progress. A twin window whose toolbar is
+    hidden with -setVisible: gives the end state.
+*/
+- (CPWindow)visibleWindowWithToolbar
+{
+    var window = [[CPWindow alloc] initWithContentRect:CGRectMake(196.0, 540.0, 480.0, 270.0)
+                                             styleMask:CPTitledWindowMask | CPClosableWindowMask];
+
+    [window setToolbar:[[CPToolbar alloc] initWithIdentifier:@"CPWindowTestToolbar"]];
+
+    /*
+        The window is marked visible, as the minimize tests do. It is not kept inside the usable
+        screen, whose size the test environment does not give.
+    */
+    window._isVisible = YES;
+    window._constrainsToUsableScreen = NO;
+
+    return window;
+}
+
+- (void)assertFrame:(CGRect)aFrame equals:(CGRect)anExpectedFrame message:(CPString)aMessage
+{
+    [self assertTrue:CGRectEqualToRect(aFrame, anExpectedFrame)
+             message:aMessage + ": " + CPStringFromRect(aFrame) + " should be " + CPStringFromRect(anExpectedFrame)];
+}
+
+- (void)testTogglingTheToolbarAnimatesTheWindowFrame
+{
+    [[CPWorkspace sharedWorkspace] _setSystemReduceMotionOverride:NO];
+
+    try
+    {
+        var window = [self visibleWindowWithToolbar],
+            twin = [self visibleWindowWithToolbar],
+            startFrame = CGRectMakeCopy([window frame]),
+            contentSize = CGSizeMakeCopy([[window contentView] frameSize]),
+            toolbarView = [[window toolbar] _toolbarView];
+
+        [[twin toolbar] setVisible:NO];
+        [window toggleToolbarShown:nil];
+
+        [self assertFalse:[[window toolbar] isVisible] message:@"the toolbar is hidden at once"];
+        [self assertTrue:[window._toolbarAnimation isAnimating] message:@"an animation runs"];
+        [self assertFrame:[window frame] equals:startFrame message:@"before the first step, the window frame"];
+
+        [window._toolbarAnimation setCurrentProgress:0.5];
+
+        var height = CGRectGetHeight([window frame]);
+
+        [self assertTrue:height < CGRectGetHeight(startFrame) && height > CGRectGetHeight([twin frame])
+                 message:@"half way, the window height " + height + " lies between " + CGRectGetHeight([twin frame]) + " and " + CGRectGetHeight(startFrame)];
+        [self assertTrue:CGSizeEqualToSize([[window contentView] frameSize], contentSize)
+                 message:@"half way, the content view size " + CPStringFromSize([[window contentView] frameSize]) + " should be " + CPStringFromSize(contentSize)];
+        [self assertFalse:[toolbarView isHidden] message:@"half way, the toolbar view shows"];
+
+        [window._toolbarAnimation setCurrentProgress:1.0];
+
+        [self assertFrame:[window frame] equals:[twin frame] message:@"at the end, the window frame"];
+        [self assertFrame:[[window contentView] frame] equals:[[twin contentView] frame] message:@"at the end, the content view frame"];
+        [self assertTrue:[toolbarView isHidden] message:@"at the end, the toolbar view is hidden"];
+        [self assertFalse:!!window._toolbarAnimation message:@"at the end, no animation remains"];
+    }
+    finally
+    {
+        [[CPWorkspace sharedWorkspace] _setSystemReduceMotionOverride:nil];
+    }
+}
+
+- (void)testShowingTheToolbarAnimatesBackToTheFrameItHadWithTheToolbar
+{
+    [[CPWorkspace sharedWorkspace] _setSystemReduceMotionOverride:NO];
+
+    try
+    {
+        var window = [self visibleWindowWithToolbar],
+            frameWithToolbar = CGRectMakeCopy([window frame]),
+            contentFrame = CGRectMakeCopy([[window contentView] frame]);
+
+        [[window toolbar] setVisible:NO];
+        [window toggleToolbarShown:nil];
+
+        [self assertTrue:[[window toolbar] isVisible] message:@"the toolbar is visible at once"];
+
+        [window._toolbarAnimation setCurrentProgress:1.0];
+
+        [self assertFrame:[window frame] equals:frameWithToolbar message:@"the window frame"];
+        [self assertFrame:[[window contentView] frame] equals:contentFrame message:@"the content view frame"];
+        [self assertFalse:[[[window toolbar] _toolbarView] isHidden] message:@"the toolbar view shows"];
+    }
+    finally
+    {
+        [[CPWorkspace sharedWorkspace] _setSystemReduceMotionOverride:nil];
+    }
+}
+
+- (void)testTogglingTheToolbarAgainDuringTheAnimationReversesItFromWhereItIs
+{
+    [[CPWorkspace sharedWorkspace] _setSystemReduceMotionOverride:NO];
+
+    try
+    {
+        var window = [self visibleWindowWithToolbar],
+            startFrame = CGRectMakeCopy([window frame]),
+            contentSize = CGSizeMakeCopy([[window contentView] frameSize]);
+
+        [window toggleToolbarShown:nil];
+        [window._toolbarAnimation setCurrentProgress:0.5];
+
+        var midFrame = CGRectMakeCopy([window frame]);
+
+        [window toggleToolbarShown:nil];
+
+        [self assertFrame:[window frame] equals:midFrame message:@"after the second toggle, the window frame"];
+        [self assertFrame:[window._toolbarAnimation startFrame] equals:midFrame message:@"the second animation starts from"];
+
+        [window._toolbarAnimation setCurrentProgress:1.0];
+
+        [self assertFrame:[window frame] equals:startFrame message:@"at the end, the window frame"];
+        [self assertTrue:CGSizeEqualToSize([[window contentView] frameSize], contentSize)
+                 message:@"at the end, the content view size " + CPStringFromSize([[window contentView] frameSize]) + " should be " + CPStringFromSize(contentSize)];
+    }
+    finally
+    {
+        [[CPWorkspace sharedWorkspace] _setSystemReduceMotionOverride:nil];
+    }
+}
+
+- (void)assertToolbarChangeIsImmediateInWindow:(CPWindow)aWindow afterToggle:(Function)aToggle message:(CPString)aMessage
+{
+    var startHeight = CGRectGetHeight([aWindow frame]);
+
+    aToggle();
+
+    [self assertFalse:!!aWindow._toolbarAnimation message:aMessage + ": no animation runs"];
+    [self assertTrue:CGRectGetHeight([aWindow frame]) < startHeight message:aMessage + ": the window is shorter at once"];
+    [self assertTrue:[[[aWindow toolbar] _toolbarView] isHidden] message:aMessage + ": the toolbar view is hidden at once"];
+}
+
+- (void)testSettingTheToolbarVisibilityDirectlyDoesNotAnimate
+{
+    [[CPWorkspace sharedWorkspace] _setSystemReduceMotionOverride:NO];
+
+    try
+    {
+        var window = [self visibleWindowWithToolbar];
+
+        [self assertToolbarChangeIsImmediateInWindow:window afterToggle:function() { [[window toolbar] setVisible:NO]; } message:@"-setVisible:"];
+    }
+    finally
+    {
+        [[CPWorkspace sharedWorkspace] _setSystemReduceMotionOverride:nil];
+    }
+}
+
+- (void)testTogglingTheToolbarOfAWindowThatIsNotOnScreenDoesNotAnimate
+{
+    [[CPWorkspace sharedWorkspace] _setSystemReduceMotionOverride:NO];
+
+    try
+    {
+        var window = [self visibleWindowWithToolbar];
+
+        window._isVisible = NO;
+
+        [self assertToolbarChangeIsImmediateInWindow:window afterToggle:function() { [window toggleToolbarShown:nil]; } message:@"a window not on screen"];
+    }
+    finally
+    {
+        [[CPWorkspace sharedWorkspace] _setSystemReduceMotionOverride:nil];
+    }
+}
+
+- (void)testUnderReducedMotionTogglingTheToolbarDoesNotAnimate
+{
+    [[CPWorkspace sharedWorkspace] _setSystemReduceMotionOverride:YES];
+
+    try
+    {
+        var window = [self visibleWindowWithToolbar];
+
+        [self assertToolbarChangeIsImmediateInWindow:window afterToggle:function() { [window toggleToolbarShown:nil]; } message:@"reduced motion"];
+    }
+    finally
+    {
+        [[CPWorkspace sharedWorkspace] _setSystemReduceMotionOverride:nil];
+    }
+}
+
+/*
+    The toolbar collapses toward its top edge as it hides, and its items fade out in proportion
+    to the height it still shows. At the end it is opaque again, and hidden.
+*/
+- (void)testTheToolbarItemsFadeAsTheToolbarCollapses
+{
+    [[CPWorkspace sharedWorkspace] _setSystemReduceMotionOverride:NO];
+
+    try
+    {
+        var window = [self visibleWindowWithToolbar],
+            windowView = [window _windowView],
+            toolbarView = [[window toolbar] _toolbarView],
+            toolbarHeight = CGRectGetHeight([toolbarView frame]);
+
+        [window toggleToolbarShown:nil];
+        [window._toolbarAnimation setCurrentProgress:0.5];
+
+        var shownHeight = [windowView _visibleToolbarHeight];
+
+        [self assertTrue:shownHeight > 0.0 && shownHeight < toolbarHeight
+                 message:@"half way, the shown toolbar height " + shownHeight + " lies between 0 and " + toolbarHeight];
+        [self assert:shownHeight / toolbarHeight equals:[toolbarView alphaValue] message:@"half way, the toolbar view's alpha"];
+
+        [window._toolbarAnimation setCurrentProgress:1.0];
+
+        [self assert:1.0 equals:[toolbarView alphaValue] message:@"at the end, the toolbar view's alpha"];
+    }
+    finally
+    {
+        [[CPWorkspace sharedWorkspace] _setSystemReduceMotionOverride:nil];
+    }
+}
+
+/*
     The content view lies inside the frame border that the theme draws, below the title bar
     and the 1-point divider. Under a theme with Aristo3's window values (a 31-point title bar
     and a 1-point frame border), and under the same theme with no border, a content rect

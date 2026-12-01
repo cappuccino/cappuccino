@@ -289,6 +289,15 @@ var _CPStandardWindowViewDividerViewHeight = 1.0;
     return CGSizeMake(0.0, _titleBarHeight);
 }
 
+/*
+    A sheet places its toolbar at its top edge and does not lay it out from -toolbarMaxY. A
+    window that does not show its toolbar has no change to animate.
+*/
+- (BOOL)_animatesToolbarVisibility
+{
+    return !_isSheet && [self showsToolbar];
+}
+
 - (void)tile
 {
     [super tile];

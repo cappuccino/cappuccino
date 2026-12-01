@@ -244,7 +244,7 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
 
     CPView      _toolbarView;
     CGSize      _toolbarOffset;
-//    BOOL        _isAnimatingToolbar;
+    float       _toolbarRevealHeight;
 
     CGRect      _cachedFrame;
     int         _resizeRegion;
@@ -381,6 +381,7 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
         _styleMask = aStyleMask;
         _resizeIndicatorOffset = CGSizeMakeZero();
         _toolbarOffset = CGSizeMakeZero();
+        _toolbarRevealHeight = nil;
         _isTracking = NO;
     }
 
@@ -1065,6 +1066,9 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
 
 - (float)toolbarMaxY
 {
+    if (_toolbarRevealHeight != nil)
+        return [self toolbarOffset].height + _toolbarRevealHeight;
+
     if (!_toolbarView || [_toolbarView isHidden])
         return [self toolbarOffset].height;
 
@@ -1101,8 +1105,27 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
 
 - (void)noteToolbarChanged
 {
-    var theWindow = [self window],
-        toolbar = [theWindow toolbar],
+    var theWindow = [self window];
+
+    [self _attachToolbarView];
+
+    if (theWindow)
+    {
+        [self setAutoresizesSubviews:NO];
+        [theWindow setFrame:[self _frameRectForCurrentContentRect]];
+        [self setAutoresizesSubviews:YES];
+    }
+
+    [self tile];
+}
+
+/*
+    Makes the window's toolbar view a subview of the receiver, and shows it when the toolbar is
+    visible or while a change of visibility animates.
+*/
+- (void)_attachToolbarView
+{
+    var toolbar = [[self window] toolbar],
         toolbarView = [toolbar _toolbarView];
 
     if (_toolbarView !== toolbarView)
@@ -1112,27 +1135,68 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
         if (toolbarView)
         {
             [toolbarView removeFromSuperview];
-
             [self addSubview:toolbarView];
         }
 
         _toolbarView = toolbarView;
     }
 
-    [toolbarView setHidden:![self showsToolbar] || ![toolbar isVisible]];
+    [toolbarView setHidden:(![self showsToolbar] || ![toolbar isVisible]) && _toolbarRevealHeight == nil];
+}
 
-    if (theWindow)
-    {
-        var contentRect = [self convertRect:[[theWindow contentView] frame] toView:nil];
+/*
+    Returns the window frame that keeps the content view's current rect, for the toolbar's
+    current visibility.
+*/
+- (CGRect)_frameRectForCurrentContentRect
+{
+    var theWindow = [self window],
+        contentRect = [self convertRect:[[theWindow contentView] frame] toView:nil];
 
-        contentRect.origin = [theWindow convertBaseToGlobal:contentRect.origin];
+    contentRect.origin = [theWindow convertBaseToGlobal:contentRect.origin];
 
-        [self setAutoresizesSubviews:NO];
-        [theWindow setFrame:[theWindow frameRectForContentRect:contentRect]];
-        [self setAutoresizesSubviews:YES];
-    }
+    return [theWindow frameRectForContentRect:contentRect];
+}
 
-    [self tile];
+/*
+    Returns YES when the receiver can animate a change of the toolbar's visibility: it lays out
+    its head and content from -toolbarMaxY, so a partly revealed toolbar moves the content.
+*/
+- (BOOL)_animatesToolbarVisibility
+{
+    return NO;
+}
+
+/*
+    Returns the height of the toolbar that the receiver shows: the height revealed while a
+    change of visibility animates, else the toolbar view's height or 0.
+*/
+- (float)_visibleToolbarHeight
+{
+    return [self toolbarMaxY] - [self toolbarOffset].height;
+}
+
+/*
+    Sets the height of the toolbar that the receiver shows while a change of visibility
+    animates. The toolbar collapses toward its top edge: the receiver cuts it off below the
+    revealed height, and its items fade in proportion. nil ends the animation, and the
+    toolbar's visibility governs the layout again.
+*/
+- (void)_setToolbarRevealHeight:(float)aHeight
+{
+    _toolbarRevealHeight = aHeight;
+
+    if (!_toolbarView)
+        return;
+
+    var height = CGRectGetHeight([_toolbarView frame]),
+        isRevealing = _toolbarRevealHeight != nil && height > 0.0,
+        revealHeight = isRevealing ? MIN(height, MAX(0.0, _toolbarRevealHeight)) : height;
+
+    [_toolbarView setAlphaValue:isRevealing ? revealHeight / height : 1.0];
+
+    if (CPDOMAvailable && _toolbarView._DOMElement)
+        _toolbarView._DOMElement.style.clipPath = isRevealing ? "inset(0px 0px " + (height - revealHeight) + "px 0px)" : "";
 }
 
 - (void)noteKeyWindowStateChanged
@@ -1150,18 +1214,6 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
     else
         [self unsetThemeState:CPThemeStateMainWindow];
 }
-
-/*
-- (void)setAnimatingToolbar:(BOOL)isAnimatingToolbar
-{
-    _isAnimatingToolbar = isAnimatingToolbar;
-}
-
-- (BOOL)isAnimatingToolbar
-{
-    return _isAnimatingToolbar;
-}
-*/
 
 - (void)didAddSubview:(CPView)aView
 {

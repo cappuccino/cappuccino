@@ -37,6 +37,7 @@
 @import "CPText.j"
 @import "CPTrackingArea.j"
 @import "CPView.j"
+@import "CPWorkspace.j"
 @import "CPWindow_Constants.j"
 @import "_CPBorderlessBridgeWindowView.j"
 @import "_CPBorderlessWindowView.j"
@@ -55,6 +56,7 @@
 @class CPWindowController
 @class _CPWindowFrameAnimation
 @class _CPWindowFrameAnimationDelegate
+@class _CPWindowToolbarAnimation
 
 @global CPApp
 @global _CPPlatformWindowWillCloseNotification
@@ -281,6 +283,8 @@ var CPWindowActionMessageKeys = [
     CPAppearance                        _appliedAppearance;
     _CPWindowFrameAnimation             _frameAnimation;
     _CPWindowFrameAnimationDelegate     _frameAnimationDelegate;
+    _CPWindowToolbarAnimation           _toolbarAnimation;
+    BOOL                                _isUserToolbarToggle;
 
     BOOL                                _inhibitUpdateTrackingAreas;    // Used by the CPView when updating tracking areas
 }
@@ -3120,7 +3124,16 @@ CPTexturedBackgroundWindowMask
 {
     var toolbar = [self toolbar];
 
-    [toolbar setVisible:![toolbar isVisible]];
+    _isUserToolbarToggle = YES;
+
+    try
+    {
+        [toolbar setVisible:![toolbar isVisible]];
+    }
+    finally
+    {
+        _isUserToolbarToggle = NO;
+    }
 }
 
 /*!
@@ -3227,7 +3240,33 @@ CPTexturedBackgroundWindowMask
     return NO;
 }
 
+/*
+    A change of the toolbar's visibility that the user starts, with -toggleToolbarShown:,
+    animates. The toolbar collapses toward its top edge as it hides, and its items fade out;
+    showing reverses it. The content's top edge follows the toolbar's bottom edge. A window
+    with a frame of its own grows or shrinks by as much, so the content keeps its size; a full
+    platform window keeps its frame, and the content grows or shrinks. A direct -setVisible:
+    and every other toolbar change take effect at once, as every framework operation that the
+    developer starts does. Under reduced motion nothing animates.
+
+    2026-12-01: the window frame changed at once, with no animation, for every toolbar change.
+    The animation was left commented out here, and depended on an animatingToolbar property of
+    the window view that was commented out too.
+*/
 - (void)_noteToolbarChanged
+{
+    var duration = [self _toolbarVisibilityAnimationDuration],
+        revealHeight = [_windowView _visibleToolbarHeight];
+
+    [self _stopToolbarAnimation];
+
+    if (duration > 0.0)
+        [self _animateToolbarChangeFromRevealHeight:revealHeight duration:duration];
+    else
+        [self _applyToolbarChange];
+}
+
+- (void)_applyToolbarChange
 {
     var frame = CGRectMakeCopy([self frame]),
         newFrame;
@@ -3252,13 +3291,126 @@ CPTexturedBackgroundWindowMask
     */
     if ([self attachedSheet])
         [self _setAttachedSheetFrameOrigin];
+}
 
-    /*
-    [_windowView setAnimatingToolbar:YES];
-    [self setFrame:frame];
-    [self setFrame:newFrame display:YES animate:YES];
-    [_windowView setAnimatingToolbar:NO];
-    */
+/*
+    Returns the duration of the animation of a toolbar change that is starting, or 0 when it
+    does not animate.
+*/
+- (CPTimeInterval)_toolbarVisibilityAnimationDuration
+{
+    if (!_isUserToolbarToggle || !_isVisible || ![_windowView _animatesToolbarVisibility])
+        return 0.0;
+
+    if ([[CPWorkspace sharedWorkspace] accessibilityDisplayShouldReduceMotion])
+        return 0.0;
+
+    return [self animationResizeTime:_frame];
+}
+
+/*
+    Starts the animation from the toolbar height the window view shows now, which is the
+    revealed height when an earlier animation was stopped part way. The window's top edge stays
+    in place.
+*/
+- (void)_animateToolbarChangeFromRevealHeight:(float)aHeight duration:(CPTimeInterval)aDuration
+{
+    var startFrame = CGRectMakeCopy(_frame),
+        toolbar = [self toolbar],
+        targetRevealHeight = [toolbar isVisible] ? CGRectGetHeight([[toolbar _toolbarView] frame]) : 0.0,
+        targetFrame;
+
+    [_windowView _setToolbarRevealHeight:aHeight];
+    [_windowView _attachToolbarView];
+
+    if (_isFullPlatformWindow)
+        targetFrame = CGRectMakeCopy(startFrame);
+    else
+    {
+        targetFrame = [_windowView _frameRectForCurrentContentRect];
+        targetFrame.origin = CGPointMakeCopy(startFrame.origin);
+        targetFrame = [self _constrainFrame:targetFrame toUsableScreenWidth:NO andHeight:YES];
+    }
+
+    _toolbarAnimation = [[_CPWindowToolbarAnimation alloc] initWithWindow:self startFrame:startFrame targetFrame:targetFrame revealHeight:aHeight targetRevealHeight:targetRevealHeight duration:aDuration];
+
+    [self _setAnimating:YES];
+    [_toolbarAnimation startAnimation];
+}
+
+/*
+    Lays the window out for anAnimation at aValue. When the frame height changes, the revealed
+    toolbar height follows it, so the content view keeps its size. A full platform window keeps
+    its frame, and the revealed height follows aValue.
+*/
+- (void)_toolbarAnimation:(_CPWindowToolbarAnimation)anAnimation didReachValue:(float)aValue
+{
+    if (anAnimation !== _toolbarAnimation)
+        return;
+
+    var startFrame = [anAnimation startFrame],
+        targetFrame = [anAnimation targetFrame],
+        frame = CGRectMake(
+            interpolate(CGRectGetMinX(startFrame), CGRectGetMinX(targetFrame), aValue),
+            interpolate(CGRectGetMinY(startFrame), CGRectGetMinY(targetFrame), aValue),
+            interpolate(CGRectGetWidth(startFrame), CGRectGetWidth(targetFrame), aValue),
+            interpolate(CGRectGetHeight(startFrame), CGRectGetHeight(targetFrame), aValue)),
+        fromHeight = [anAnimation revealHeight],
+        toHeight = [anAnimation targetRevealHeight],
+        heightChange = CGRectGetHeight(targetFrame) - CGRectGetHeight(startFrame),
+        revealHeight;
+
+    [_windowView setAutoresizesSubviews:NO];
+
+    if (!_isFullPlatformWindow)
+        [self _setFrame:frame display:YES animate:NO constrainWidth:NO constrainHeight:NO];
+
+    if (heightChange && !_isFullPlatformWindow)
+        revealHeight = fromHeight + (toHeight - fromHeight) * (CGRectGetHeight(_frame) - CGRectGetHeight(startFrame)) / heightChange;
+    else
+        revealHeight = ROUND(interpolate(fromHeight, toHeight, aValue));
+
+    [_windowView _setToolbarRevealHeight:revealHeight];
+    [_windowView tile];
+    [_windowView setAutoresizesSubviews:YES];
+
+    if ([self attachedSheet])
+        [self _setAttachedSheetFrameOrigin];
+
+    if (aValue === 1.0)
+        [self _finishToolbarAnimation];
+}
+
+/*
+    Ends the animation in the toolbar's end state. The size changes reported while it ran were
+    held back, so the change is reported once.
+*/
+- (void)_finishToolbarAnimation
+{
+    var startSize = [_toolbarAnimation startFrame].size;
+
+    [self _stopToolbarAnimation];
+    [self _applyToolbarChange];
+
+    if (!CGSizeEqualToSize(startSize, _frame.size))
+        [[CPNotificationCenter defaultCenter] postNotificationName:CPWindowDidResizeNotification object:self];
+}
+
+/*
+    Stops a running toolbar animation where it is. The window view keeps the laid out state
+    until the next layout.
+*/
+- (void)_stopToolbarAnimation
+{
+    if (!_toolbarAnimation)
+        return;
+
+    var animation = _toolbarAnimation;
+
+    _toolbarAnimation = nil;
+    [animation stopAnimation];
+    [_windowView _setToolbarRevealHeight:nil];
+    [self _setAnimating:NO];
 }
 
 /*!
@@ -4570,6 +4722,46 @@ var interpolate = function(fromValue, toValue, progress)
 {
     [_window _setAnimating:NO];
     [_window _endLiveResize];
+}
+
+@end
+
+/*
+    The animation of a change of the toolbar's visibility. The window lays itself out at each
+    value.
+    @ignore
+*/
+@implementation _CPWindowToolbarAnimation : CPAnimation
+{
+    CPWindow    _window;
+
+    CGRect      _startFrame @accessors(readonly, property=startFrame);
+    CGRect      _targetFrame @accessors(readonly, property=targetFrame);
+    float       _revealHeight @accessors(readonly, property=revealHeight);
+    float       _targetRevealHeight @accessors(readonly, property=targetRevealHeight);
+}
+
+- (id)initWithWindow:(CPWindow)aWindow startFrame:(CGRect)aStartFrame targetFrame:(CGRect)aTargetFrame revealHeight:(float)aHeight targetRevealHeight:(float)aTargetHeight duration:(CPTimeInterval)aDuration
+{
+    self = [super initWithDuration:aDuration animationCurve:CPAnimationEaseInOut];
+
+    if (self)
+    {
+        _window = aWindow;
+        _startFrame = CGRectMakeCopy(aStartFrame);
+        _targetFrame = CGRectMakeCopy(aTargetFrame);
+        _revealHeight = aHeight;
+        _targetRevealHeight = aTargetHeight;
+    }
+
+    return self;
+}
+
+- (void)setCurrentProgress:(float)aProgress
+{
+    [super setCurrentProgress:aProgress];
+
+    [_window _toolbarAnimation:self didReachValue:aProgress === 1.0 ? 1.0 : [self currentValue]];
 }
 
 @end
