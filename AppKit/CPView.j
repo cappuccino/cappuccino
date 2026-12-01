@@ -143,17 +143,26 @@ var DOMElementPrototype         = nil,
     BackgroundTransparentColor          = 4,
     BackgroundCSSStyling                = 5;
 
-var CPViewFlags                          = { },
-    CPViewHasCustomDrawRect              = 1 << 0,
-    CPViewHasCustomLayoutSubviews        = 1 << 1,
-    CPViewHasCustomViewWillLayout        = 1 << 2,
-// bits at indexes 3 to 6 included are reserved for Contraint Based Layout
-// They tell if the subtree contains views this flag on
-//  CPViewSubtreeHasCustomDrawRect       = 1 << 3,
-//  CPViewSubtreeHasCustomLayoutSubviews = 1 << 4,
-//  CPViewSubtreeHasCustomViewWillLayout = 1 << 5,
-    CPViewRefusesConstraintBasedLayout   = 1 << 6;
-    CPViewHasDeclaredConstraints         = 1 << 7;
+var CPViewFlags                                 = { },
+    CPViewHasCustomDrawRect                     = 1 << 0,
+    CPViewHasCustomLayoutSubviews               = 1 << 1,
+    CPViewHasCustomViewWillLayout               = 1 << 2,
+    CPViewRefusesConstraintBasedLayout          = 1 << 3,
+    // At least one view in the subtree has a custom drawing.
+    CPViewSubtreeHasCustomDrawRect              = 1 << 4,
+    // At least one view in the subtree has a custom -layoutSubviews.
+    CPViewSubtreeHasCustomLayoutSubviews        = 1 << 5,
+    // At least one view in the subtree has a custom -viewWillLayout.
+    CPViewSubtreeHasCustomViewWillLayout        = 1 << 6,
+    // At least one view in the subtree refuses autolayout.
+    CPViewSubtreeRefusesConstraintBasedLayout   = 1 << 7,
+    CPViewHasDeclaredConstraints                = 1 << 8,
+    // The class overrides -valueOfAnchor:didChangeInEngine:, the delegate method of the layout engine.
+    CPViewHasEngineDelegate                     = 1 << 9,
+    // The flags of the class that have a subtree counterpart, and the shift from a flag to its counterpart.
+    CPViewSubtreePropagatedFlags                = 0x0F,
+    CPViewSubtreeFlagsShift                     = 4,
+    CPViewSubtreeFlags                          = CPViewSubtreePropagatedFlags << CPViewSubtreeFlagsShift;
 
 var CPViewHighDPIDrawingEnabled = YES;
 
@@ -871,7 +880,11 @@ var CPViewMaxUpdateConstraintsPasses = 8;
 // MARK: ConstraintBasedLayout
 
     if ([_window isAutolayoutEnabled])
+    {
         [aSubview _constraintBasedLayoutSubtreeInit];
+        // the flags of aSubview (and of its subtree) are added to the subtree flags of the ancestors.
+        [self _addSubtreeClassFlagsOfSubview:aSubview];
+    }
 
     [self didAddSubview:aSubview];
 }
@@ -1785,9 +1798,9 @@ var CPViewMaxUpdateConstraintsPasses = 8;
 */
 - (void)resizeSubviewsWithOldSize:(CGSize)aSize
 {
-    if (_needsConstraintBasedLayout && ((_viewClassFlags >> 3) & 0x0F) === 0)
+    if (_needsConstraintBasedLayout && (_viewClassFlags & (CPViewSubtreeFlags | CPViewRefusesConstraintBasedLayout)) === 0)
     {
-        // None of the views in the subtree needs a custom layout or custom drawing or autosize
+        // None of the views in the subtree needs a custom layout or custom drawing or forced autosize.
         return;
     }
 
@@ -6335,9 +6348,27 @@ And get identical, added, removed, constant change, priority change
 
     [[self subviews] enumerateObjectsUsingBlock:function(aView, idx, stop) {
           // propagate subview display/draw/willdraw flags to superview flags
-          _viewClassFlags |= ([aView _viewClassFlags] << 3);
           [aView _constraintBasedLayoutSubtreeInit];
+          [self _addSubtreeClassFlagsOfSubview:aView];
     }];
+}
+
+/*
+    Adds the flags of the class of aView (CPViewSubtreePropagatedFlags) and the subtree flags of aView to the
+    subtree flags of the receiver and of its ancestors. Stops at the first ancestor that already has
+    them: its own ancestors have them too.
+*/
+- (void)_addSubtreeClassFlagsOfSubview:(CPView)aView
+{
+    var flags = aView._viewClassFlags,
+        subtreeFlags = ((flags | (flags >> CPViewSubtreeFlagsShift)) & CPViewSubtreePropagatedFlags) << CPViewSubtreeFlagsShift,
+        view = self;
+
+    while (view && (view._viewClassFlags & subtreeFlags) !== subtreeFlags)
+    {
+        view._viewClassFlags |= subtreeFlags;
+        view = view._superview;
+    }
 }
 
 /*
@@ -6623,7 +6654,7 @@ Updates the layout of the receiving view and its subviews based on the current v
     {
         _layoutAnchorDelegateBlock = function(anAnchor) {
             ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anAnchor name] + ' to ' + [anAnchor valueInEngine:layoutEngine], 'red');
-            ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 3) & 0x0F));
+            ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> CPViewSubtreeFlagsShift) & CPViewSubtreePropagatedFlags));
             _geometryDirtyMask |= [anAnchor _anchorType];
             [_superview setNeedsLayout];
         };
@@ -7050,7 +7081,7 @@ Updates the layout of the receiving view and its subviews based on the current v
 - (void)valueOfAnchor:(CPLayoutAnchor)anAnchor didChangeInEngine:(CPLayoutConstraintEngine)anEngine
 {
     ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anAnchor name] + ' to ' + [anAnchor valueInEngine:anEngine], 'red');
-    ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 3) & 0x0F));
+    ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> CPViewSubtreeFlagsShift) & CPViewSubtreePropagatedFlags));
 
     _geometryDirtyMask |= [anAnchor _anchorType];
     [_superview setNeedsLayout];

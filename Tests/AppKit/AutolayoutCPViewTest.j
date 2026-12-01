@@ -404,6 +404,117 @@
     _didReceiveKVONotification = YES;
 }
 
+// Subtree flags (bits 4 to 7 of _viewClassFlags): a view of the subtree has a custom drawing, layoutSubviews,
+// viewWillLayout, or refuses autolayout.
+- (void)testTheSubtreeFlagsTakeTheWholeSubtreeIntoAccount
+{
+    var a = [[CPView alloc] initWithFrame:CGRectMakeZero()],
+        b = [[CPView alloc] initWithFrame:CGRectMakeZero()],
+        c = [[FlagsDrawingView alloc] initWithFrame:CGRectMakeZero()];
+
+    [b addSubview:c];
+    [a addSubview:b];
+    [contentView addSubview:a];
+
+    [@[b, a, contentView] enumerateObjectsUsingBlock:function(aView)
+    {
+        XCTAssertEqual([aView _viewClassFlags] & FlagsSubtreeMask, FlagsSubtreeHasCustomDrawRect);
+    }];
+}
+
+// The subtree flags of a subview do not change the flags of the class of its superview.
+- (void)testTheSubtreeFlagsOfASubviewDoNotChangeTheClassFlagsOfItsSuperview
+{
+    var a = [[CPView alloc] initWithFrame:CGRectMakeZero()],
+        b = [[CPView alloc] initWithFrame:CGRectMakeZero()],
+        c = [[FlagsViewWillLayoutView alloc] initWithFrame:CGRectMakeZero()];
+
+    [b addSubview:c];
+    [a addSubview:b];
+    [contentView addSubview:a];
+
+    XCTAssertEqual([a _viewClassFlags], FlagsSubtreeHasCustomViewWillLayout);
+    XCTAssertFalse([a _hasEngineDelegate]);
+}
+
+// CPViewSubtreeRefusesConstraintBasedLayout, at least one view in the subtree refuses autolayout.
+- (void)testTheAncestorsOfAViewRefusingAutolayoutKnowThatTheirSubtreeRefusesAutolayout
+{
+    var a = [[CPView alloc] initWithFrame:CGRectMakeZero()],
+        b = [[CPView alloc] initWithFrame:CGRectMakeZero()],
+        c = [[FlagsRefusingView alloc] initWithFrame:CGRectMakeZero()];
+
+    [b addSubview:c];
+    [a addSubview:b];
+    [contentView addSubview:a];
+
+    XCTAssertTrue(([c _viewClassFlags] & FlagsRefusesConstraintBasedLayout) !== 0);
+    XCTAssertEqual([c _viewClassFlags] & FlagsSubtreeRefusesConstraintBasedLayout, 0);
+
+    [@[b, a, contentView] enumerateObjectsUsingBlock:function(aView)
+    {
+        XCTAssertTrue(([aView _viewClassFlags] & FlagsSubtreeRefusesConstraintBasedLayout) !== 0);
+    }];
+
+    // Added later.
+    var d = [[CPView alloc] initWithFrame:CGRectMakeZero()];
+    [contentView addSubview:d];
+    XCTAssertEqual([d _viewClassFlags] & FlagsSubtreeRefusesConstraintBasedLayout, 0);
+
+    [d addSubview:[[FlagsRefusingView alloc] initWithFrame:CGRectMakeZero()]];
+    XCTAssertTrue(([d _viewClassFlags] & FlagsSubtreeRefusesConstraintBasedLayout) !== 0);
+}
+
+// The flags of a view added to a view already in the window reach all its ancestors.
+- (void)testTheFlagsOfAViewAddedLaterReachItsAncestors
+{
+    var a = [[CPView alloc] initWithFrame:CGRectMakeZero()],
+        b = [[CPView alloc] initWithFrame:CGRectMakeZero()];
+
+    [a addSubview:b];
+    [contentView addSubview:a];
+    XCTAssertEqual([a _viewClassFlags] & FlagsSubtreeMask, 0);
+
+    [b addSubview:[[FlagsDrawingView alloc] initWithFrame:CGRectMakeZero()]];
+
+    [@[b, a, contentView] enumerateObjectsUsingBlock:function(aView)
+    {
+        XCTAssertTrue(([aView _viewClassFlags] & FlagsSubtreeHasCustomDrawRect) !== 0);
+    }];
+}
+
+@end
+
+// The flags of CPView.j.
+var FlagsRefusesConstraintBasedLayout        = 1 << 3,
+    FlagsSubtreeHasCustomDrawRect            = 1 << 4,
+    FlagsSubtreeHasCustomViewWillLayout      = 1 << 6,
+    FlagsSubtreeRefusesConstraintBasedLayout = 1 << 7,
+    FlagsSubtreeMask                         = 0x0F << 4;
+
+@implementation FlagsRefusingView : CPView
+
++ (BOOL)refusesConstraintBasedLayout
+{
+    return YES;
+}
+
+@end
+
+@implementation FlagsDrawingView : CPView
+
+- (void)drawRect:(CGRect)aRect
+{
+}
+
+@end
+
+@implementation FlagsViewWillLayoutView : CPView
+
+- (void)viewWillLayout
+{
+}
+
 @end
 
 // Requests an extra update constraints pass in its first -updateConstraints.
