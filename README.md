@@ -99,6 +99,10 @@ The syntax might look different, but it is designed for clarity and power.
 
 Pure JavaScript and Objective-J can be mixed and matched, even in the same file. The Objective-J code is transpiled into highly-optimized JavaScript for deployment, but can also be run directly in the browser during development.
 
+## Themes
+
+Aristo is Cappuccino's default theme family and is built with it, so every application has a theme. An application uses Aristo3 unless it supplies another theme bundle and names it in its Info.plist. A theme stands alone: values it does not give fall back to each class's built-in value, never to Aristo's. See [THEMES.md](THEMES.md) for the rules and the reasons.
+
 ## Find Out More
 
 *   **Official Website:** [cappuccino.dev](http://cappuccino.dev)
