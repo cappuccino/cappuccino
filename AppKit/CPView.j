@@ -6662,8 +6662,17 @@ Updates the layout of the receiving view and its subviews based on the current v
 */
 - (void)_updateGeometryFromLayoutEngine
 {
+    var saveInhibitUpdateTrackingAreas = _window._inhibitUpdateTrackingAreas;
+
+    [_window _setInhibitUpdateTrackingAreas:YES];
+
     [[_window _windowView] _updateGeometryIfNeeded];
     _CPDisplayServerLayoutIfNeeded();
+
+    [_window _setInhibitUpdateTrackingAreas:saveInhibitUpdateTrackingAreas];
+
+    if (!saveInhibitUpdateTrackingAreas)
+        [self _updateTrackingAreasWithRecursion:YES];
 }
 
 - (void)_updateGeometryIfNeeded

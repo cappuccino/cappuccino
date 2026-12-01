@@ -304,8 +304,8 @@ var CPWindowActionMessageKeys = [
     // A view of the window has constraints or requires constraint based layout (see -_autolayoutEngagedSomewhereInWindow).
     BOOL                                _autolayoutRequested;
     // A contraint needs update in one or more subviews of this window.
-    BOOL                                _needsLayout @accessors;
-    BOOL                                _inhibitUpdateTrackingAreas;    // Used by the CPView when updating tracking areas
+    BOOL                                _needsLayout @accessors(getter=needsLayout);
+    BOOL                                _inhibitUpdateTrackingAreas @accessors(setter=_setInhibitUpdateTrackingAreas:);    // Used by the CPView when updating tracking areas
 }
 
 @global document
