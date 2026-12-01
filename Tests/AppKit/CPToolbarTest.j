@@ -308,6 +308,21 @@ var ToolbarTestIdentifiersOf = function(aToolbar)
     [self assert:[delegate cachedItem] same:[toolbar items][0] message:@"a reload must not copy an item that the toolbar shows"];
 }
 
+/*
+    A toolbar without items takes the theme's height for its size mode. Its view had no height,
+    because the height was read from the view before the view existed.
+*/
+- (void)testTheViewOfAToolbarWithoutItemsHasTheThemesHeight
+{
+    var toolbar = [[CPToolbar alloc] initWithIdentifier:@"CPToolbarTestEmpty"],
+        toolbarView = [toolbar _toolbarView],
+        height = CGRectGetHeight([toolbarView frame]),
+        themeHeight = [toolbarView valueForThemeAttribute:@"regular-size-height"];
+
+    [self assertTrue:themeHeight > 0 message:@"the theme gives a regular height"];
+    [self assert:themeHeight equals:height message:@"the toolbar view's height"];
+}
+
 - (void)testAnItemViewThatAReloadDiscardsNoLongerFollowsItsItem
 {
     var delegate = [_ToolbarTestDelegate new],

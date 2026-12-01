@@ -591,11 +591,26 @@ var CPToolbarConfigurationDisplayModeKey        = @"TB Display Mode",
 {
     if (!_toolbarView)
     {
-        _toolbarView = [[_CPToolbarView alloc] initWithFrame:[self _toolbarViewFrame]];
+        /*
+            The frame takes the theme's height from the toolbar view, so the view is made first
+            and sized last. A new frame tiles the view, and tiling reads the toolbar and the
+            views of its items, so the frame is set after both exist. The view starts with the
+            toolbar's width and no height: -reloadToolbarItems tiles it, and at a smaller width
+            tiling hides items by their visibility priority, which the toolbar has not sorted
+            yet. The view was made with -_toolbarViewFrame, which read the height from the view
+            before it existed. The height was nil, so a toolbar without items, whose items set
+            no height, had a view of no height and took no room in its window.
+        */
+        var initialFrame = [self _toolbarViewFrame];
+
+        initialFrame.size.height = 0.0;
+
+        _toolbarView = [[_CPToolbarView alloc] initWithFrame:initialFrame];
 
         [_toolbarView setToolbar:self];
         [_toolbarView setAutoresizingMask:CPViewWidthSizable];
         [_toolbarView reloadToolbarItems];
+        [_toolbarView setFrame:[self _toolbarViewFrame]];
     }
 
     return _toolbarView;
