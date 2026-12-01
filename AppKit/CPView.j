@@ -6349,6 +6349,9 @@ And get identical, added, removed, constant change, priority change
     if ([self _hasPendingConstraintChanges])
         [self setNeedsUpdateConstraints:YES];
 
+    if (_geometryDirtyMask !== 0)
+        [_superview setNeedsLayout];
+
     [[self subviews] enumerateObjectsUsingBlock:function(aView, idx, stop) {
           // propagate subview display/draw/willdraw flags to superview flags
           [aView _constraintBasedLayoutSubtreeInit];
@@ -6658,8 +6661,10 @@ Updates the layout of the receiving view and its subviews based on the current v
         _layoutAnchorDelegateBlock = function(anAnchor) {
             ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anAnchor name] + ' to ' + [anAnchor valueInEngine:layoutEngine], 'red');
             ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> CPViewSubtreeFlagsShift) & CPViewSubtreePropagatedFlags));
+            if (_geometryDirtyMask === 0)
+                [_superview setNeedsLayout];
+
             _geometryDirtyMask |= [anAnchor _anchorType];
-            [_superview setNeedsLayout];
         };
     }
 
@@ -6668,6 +6673,9 @@ Updates the layout of the receiving view and its subviews based on the current v
 
 - (void)_updateGeometryDirtyMask:(int)aMask
 {
+    if (_geometryDirtyMask === 0 && aMask !== 0)
+        [_superview setNeedsLayout];
+
     _geometryDirtyMask |= aMask;
 }
 
@@ -7091,8 +7099,7 @@ Updates the layout of the receiving view and its subviews based on the current v
     ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anAnchor name] + ' to ' + [anAnchor valueInEngine:anEngine], 'red');
     ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> CPViewSubtreeFlagsShift) & CPViewSubtreePropagatedFlags));
 
-    _geometryDirtyMask |= [anAnchor _anchorType];
-    [_superview setNeedsLayout];
+    [self _updateGeometryDirtyMask:[anAnchor _anchorType]];
 }
 
 - (void)engine:(CPLayoutConstraintEngine)anEngine constraintDidChangeInContainer:(id)aContainer

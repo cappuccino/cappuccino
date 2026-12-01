@@ -51,6 +51,20 @@
 
 @end
 
+// A view counting the layout requests.
+@implementation GeometryUpdateLayoutRequestCountingView : CPView
+{
+    CPInteger layoutRequestCount @accessors;
+}
+
+- (void)setNeedsLayout
+{
+    layoutRequestCount++;
+    [super setNeedsLayout];
+}
+
+@end
+
 @implementation GeometryUpdateEngineDelegateView : CPView
 {
     CPInteger changeCount @accessors;
@@ -150,6 +164,78 @@
     XCTAssertEqualRect([view frame], CGRectMake(5, 5, 20, 20));
 }
 
+// The superview is asked for a layout when the mask of the view becomes dirty, not for each changed variable.
+- (void)testTheSuperviewIsAskedOnceForALayoutWhenTheFourVariablesOfASubviewChange
+{
+    var container = [[GeometryUpdateLayoutRequestCountingView alloc] initWithFrame:CGRectMake(0, 0, 200, 100)],
+        view = [[CPView alloc] initWithFrame:CGRectMakeZero()];
+
+    [contentView addSubview:container];
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [container addSubview:view];
+
+    var left = [[view leftAnchor] constraintEqualToAnchor:[container leftAnchor] constant:10],
+        top = [[view topAnchor] constraintEqualToAnchor:[container topAnchor] constant:20],
+        width = [[view widthAnchor] constraintEqualToConstant:30],
+        height = [[view heightAnchor] constraintEqualToConstant:40];
+
+    [CPLayoutConstraint activateConstraints:@[left, top, width, height]];
+    [contentView layoutSubtreeIfNeeded];
+    [container setLayoutRequestCount:0];
+
+    [left setConstant:11];
+    [top setConstant:21];
+    [width setConstant:31];
+    [height setConstant:41];
+    [contentView layoutSubtreeIfNeeded];
+
+    XCTAssertEqualRect([view frame], CGRectMake(11, 21, 31, 41));
+    XCTAssertEqual([container layoutRequestCount], 1);
+}
+
+// An explicit frame change of a view under constraints asks its superview for a layout: the frame computed by the
+// engine is set again at the next layout pass.
+- (void)testTheExplicitFrameOfAViewUnderConstraintsIsSetBackAtTheNextLayoutPass
+{
+    var view = [[CPView alloc] initWithFrame:CGRectMakeZero()];
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [contentView addSubview:view];
+    [self activateConstraintsWithFrame:CGRectMake(10, 20, 30, 40) forView:view inView:contentView];
+    [contentView layoutSubtreeIfNeeded];
+
+    [view setFrame:CGRectMake(1, 2, 3, 4)];
+    [[CPRunLoop mainRunLoop] performSelectors];
+
+    XCTAssertEqualRect([view frame], CGRectMake(10, 20, 30, 40));
+}
+
+// A view removed before the layout of its superview (its mask is still dirty) is laid out by its new superview.
+- (void)testAViewRemovedBeforeTheLayoutOfItsSuperviewIsLaidOutByItsNewSuperview
+{
+    var container = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 300, 200)],
+        view = [[CPView alloc] initWithFrame:CGRectMakeZero()];
+
+    [contentView addSubview:container];
+    [view setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [contentView addSubview:view];
+    [self activateConstraintsWithFrame:CGRectMake(10, 20, 30, 40) forView:view inView:contentView];
+    [contentView layoutSubtreeIfNeeded];
+
+    // The mask of the view is dirty, the layout of the content view is pending.
+    [view setFrame:CGRectMake(1, 2, 3, 4)];
+    XCTAssertTrue(view._geometryDirtyMask !== 0);
+
+    // Its width and height constraints are kept: only its position changes in the new superview.
+    [container addSubview:view];
+    [CPLayoutConstraint activateConstraints:@[
+        [[view leftAnchor] constraintEqualToAnchor:[container leftAnchor] constant:50],
+        [[view topAnchor] constraintEqualToAnchor:[container topAnchor] constant:60]
+    ]];
+    [[CPRunLoop mainRunLoop] performSelectors];
+
+    XCTAssertEqualRect([view frame], CGRectMake(50, 60, 30, 40));
+}
+
 // -valueOfAnchor:didChangeInEngine:.
 - (void)testAViewOverridingTheEngineDelegateMethodIsNotifiedByTheEngine
 {
@@ -190,6 +276,17 @@
     [otherContentView layoutSubtreeIfNeeded];
 
     XCTAssertEqualRect([view frame], CGRectMake(20, 20, 260, 160));
+}
+
+// Position relative to the superview, constant size (held by the view).
+- (void)activateConstraintsWithFrame:(CGRect)aFrame forView:(CPView)aView inView:(CPView)aSuperview
+{
+    [CPLayoutConstraint activateConstraints:@[
+        [[aView leftAnchor] constraintEqualToAnchor:[aSuperview leftAnchor] constant:CGRectGetMinX(aFrame)],
+        [[aView topAnchor] constraintEqualToAnchor:[aSuperview topAnchor] constant:CGRectGetMinY(aFrame)],
+        [[aView widthAnchor] constraintEqualToConstant:CGRectGetWidth(aFrame)],
+        [[aView heightAnchor] constraintEqualToConstant:CGRectGetHeight(aFrame)]
+    ]];
 }
 
 - (void)activateConstraintsWithInset:(float)anInset forView:(CPView)aView inView:(CPView)aSuperview
