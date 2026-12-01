@@ -302,6 +302,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
 
     CPMutableArray      _trackingAreas          @accessors(getter=trackingAreas, copy);
     _CPCursorRectsOwner _cursorRectsOwner;
+    CPInteger           _subtreeHasTrackingAreasCount;
 
     id                  _animator;
     CPDictionary        _animationsDictionary;
@@ -454,6 +455,7 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
         _registeredDraggedTypesArray = [];
 
         _trackingAreas = [];
+        _subtreeHasTrackingAreasCount = 0;
 
         _tag = -1;
 
@@ -707,6 +709,10 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
         [aSubview _postViewWillAppearNotification];
         // Set ourselves as the superview.
         [aSubview _setSuperview:self];
+
+        // lights up the path to the tracking areas of the subtree of aSubview
+        if ([aSubview _hasTrackingAreasInSubtree])
+            [self _subviewHasTrackingAreasInSubtreeDidChange:YES];
     }
 
     if (anIndex === CPNotFound || anIndex >= count)
@@ -822,6 +828,10 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     [self _postViewWillDisappearNotification];
 
     [_superview._subviews removeObjectIdenticalTo:self];
+
+    // turns off the path to the tracking areas of the subtree in the former ancestors
+    if ([self _hasTrackingAreasInSubtree])
+        [_superview _subviewHasTrackingAreasInSubtreeDidChange:NO];
 
     if (CPDOMAvailable)
     {
@@ -4163,8 +4173,12 @@ setBoundsOrigin:
     if ([trackingArea view])
         [CPException raise:CPInternalInconsistencyException reason:"Tracking area has already been added to another view."];
 
+    var hadTrackingAreas = [self _hasTrackingAreasInSubtree];
+
     [_trackingAreas addObject:trackingArea];
     [trackingArea setView:self];
+
+    [self _hasTrackingAreasInSubtreeDidChangeFrom:hadTrackingAreas];
 
     if (_window)
         [_window _addTrackingArea:trackingArea];
@@ -4213,12 +4227,42 @@ setBoundsOrigin:
     if (_window)
         [_window _removeTrackingArea:trackingArea];
 
+    var hadTrackingAreas = [self _hasTrackingAreasInSubtree];
+
     [trackingArea setView:nil];
     [_trackingAreas removeObjectIdenticalTo:trackingArea];
+
+    [self _hasTrackingAreasInSubtreeDidChangeFrom:hadTrackingAreas];
+}
+
+- (BOOL)_hasTrackingAreasInSubtree
+{
+    return _trackingAreas.length > 0 || _subtreeHasTrackingAreasCount > 0;
+}
+
+- (void)_hasTrackingAreasInSubtreeDidChangeFrom:(BOOL)hadTrackingAreas
+{
+    var hasTrackingAreas = [self _hasTrackingAreasInSubtree];
+
+    if (hasTrackingAreas !== hadTrackingAreas && _superview)
+        [_superview _subviewHasTrackingAreasInSubtreeDidChange:hasTrackingAreas];
+}
+
+- (void)_subviewHasTrackingAreasInSubtreeDidChange:(BOOL)hasTrackingAreas
+{
+    if (_subtreeHasTrackingAreasCount == null)
+        return;
+
+    var hadTrackingAreas = [self _hasTrackingAreasInSubtree];
+    _subtreeHasTrackingAreasCount += hasTrackingAreas ? 1 : -1;
+    [self _hasTrackingAreasInSubtreeDidChangeFrom:hadTrackingAreas];
 }
 
 - (void)_updateTrackingAreasWithRecursion:(BOOL)shouldCallRecursively
 {
+    if (shouldCallRecursively ? ![self _hasTrackingAreasInSubtree] : _trackingAreas.length === 0)
+        return;
+
     [self _updateTrackingAreasWithRecursion:shouldCallRecursively withReferencingSuperViewVisibleRect:[_superview visibleRect]];
 }
 
@@ -4229,14 +4273,25 @@ setBoundsOrigin:
 */
 - (void)_updateTrackingAreasWithRecursion:(BOOL)shouldCallRecursively withReferencingSuperViewVisibleRect:(CGRect)referencingSuperViewVisibleRect
 {
-    [self _updateTrackingAreasForOwners:[self _calcTrackingAreaOwnersWithReferencingSuperViewVisibleRect:referencingSuperViewVisibleRect]];
+    if (_trackingAreas.length > 0)
+        [self _updateTrackingAreasForOwners:[self _calcTrackingAreaOwnersWithReferencingSuperViewVisibleRect:referencingSuperViewVisibleRect]];
 
-    if (shouldCallRecursively)
+    if (!shouldCallRecursively || _subtreeHasTrackingAreasCount === 0)
+        return;
+
+    var visibleRect = [self _visibleRectWithSuperviewVisibleRect:referencingSuperViewVisibleRect],
+        remaining = _subtreeHasTrackingAreasCount;
+
+    // The owners may change the hierarchy in -updateTrackingAreas: the length is read at each iteration.
+    for (var i = 0; i < _subviews.length && remaining > 0; i++)
     {
-        // Now, call _updateTrackingAreasWithRecursion on subviews
+        var subview = _subviews[i];
 
-        for (var i = 0; i < _subviews.length; i++)
-            [_subviews[i] _updateTrackingAreasWithRecursion:YES withReferencingSuperViewVisibleRect:[self _visibleRectWithSuperviewVisibleRect:referencingSuperViewVisibleRect]];
+        if ([subview _hasTrackingAreasInSubtree])
+        {
+            remaining--;
+            [subview _updateTrackingAreasWithRecursion:YES withReferencingSuperViewVisibleRect:visibleRect];
+        }
     }
 }
 
@@ -4247,20 +4302,15 @@ setBoundsOrigin:
 
 - (CPArray)_calcTrackingAreaOwnersWithReferencingSuperViewVisibleRect:(CGRect)referencingSuperViewVisibleRect
 {
-    // First search all owners that must be notified
-    // Remark: 99.99% of time, the only owner will be the view itself
-    // In the same time, update the rects of InVisibleRect tracking areas
-
     var owners = [];
 
     for (var i = 0; i < _trackingAreas.length; i++)
     {
         var trackingArea = _trackingAreas[i];
 
-        if ([trackingArea options] & CPTrackingInVisibleRect)
-            [trackingArea _updateWindowRectWithReferencingSuperViewVisibleRect:referencingSuperViewVisibleRect];
+        [trackingArea _updateWindowRectWithReferencingSuperViewVisibleRect:referencingSuperViewVisibleRect];
 
-        else
+        if (!([trackingArea options] & CPTrackingInVisibleRect))
         {
             var owner = [trackingArea owner];
 
@@ -4545,6 +4595,14 @@ var CPViewAutoresizingMaskKey       = @"CPViewAutoresizingMask",
             // addSubview won't do anything if the superview is already self, so clear it
             subviews[i]._superview = nil;
             [self addSubview:subviews[i]];
+        }
+
+        _subtreeHasTrackingAreasCount = 0;
+
+        for (var i = 0, count = _subviews.length; i < count; ++i)
+        {
+            if ([_subviews[i] _hasTrackingAreasInSubtree])
+                _subtreeHasTrackingAreasCount++;
         }
 
         // FIXME: Should we encode/decode this?
