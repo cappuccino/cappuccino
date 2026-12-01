@@ -6695,7 +6695,7 @@ Updates the layout of the receiving view and its subviews based on the current v
 // Variable uniqueness is done in the layout engine.
 - (Variable)_variableMinX
 {
-    if (_minXVariable === nil)
+    if (_minXVariable === NULL)
     {
         _minXVariable = [[self leftAnchor] variableInEngine:[self _layoutEngine]];
     }
@@ -6705,7 +6705,7 @@ Updates the layout of the receiving view and its subviews based on the current v
 
 - (Variable)_variableMinY
 {
-    if (_minYVariable === nil)
+    if (_minYVariable === NULL)
     {
         _minYVariable = [[self topAnchor] variableInEngine:[self _layoutEngine]];
     }
@@ -6715,7 +6715,7 @@ Updates the layout of the receiving view and its subviews based on the current v
 
 - (Variable)_variableWidth
 {
-    if (_widthVariable === nil)
+    if (_widthVariable === NULL)
     {
         _widthVariable = [[self widthAnchor] variableInEngine:[self _layoutEngine]];
     }
@@ -6725,7 +6725,7 @@ Updates the layout of the receiving view and its subviews based on the current v
 
 - (Variable)_variableHeight
 {
-    if (_heightVariable === nil)
+    if (_heightVariable === NULL)
     {
         _heightVariable = [[self heightAnchor] variableInEngine:[self _layoutEngine]];
     }
