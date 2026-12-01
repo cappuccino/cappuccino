@@ -508,6 +508,9 @@ var CPViewMaxUpdateConstraintsPasses = 8;
         if ([theClass instanceMethodForSelector:@selector(declaredLayoutConstraints)] !== [CPView instanceMethodForSelector:@selector(declaredLayoutConstraints)])
             flags |= CPViewHasDeclaredConstraints;
 
+        if ([theClass instanceMethodForSelector:@selector(valueOfAnchor:didChangeInEngine:)] !== [CPView instanceMethodForSelector:@selector(valueOfAnchor:didChangeInEngine:)])
+            flags |= CPViewHasEngineDelegate;
+
         CPViewFlags[classUID] = flags;
     }
 
@@ -7078,6 +7081,11 @@ Updates the layout of the receiving view and its subviews based on the current v
 
 @implementation CPView (CPLayoutItemProtocol)
 
+- (BOOL)_hasEngineDelegate
+{
+    return (_viewClassFlags & CPViewHasEngineDelegate) !== 0;
+}
+
 - (void)valueOfAnchor:(CPLayoutAnchor)anAnchor didChangeInEngine:(CPLayoutConstraintEngine)anEngine
 {
     ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anAnchor name] + ' to ' + [anAnchor valueInEngine:anEngine], 'red');
@@ -7448,6 +7456,7 @@ function _CPViewFlagsToString(flags)
     if (flags & CPViewHasCustomViewWillLayout) result += "viewWillLayout ";
     if (flags & CPViewHasDeclaredConstraints) result += "declaredConstraints ";
     if (flags & CPViewRefusesConstraintBasedLayout) result += "forced autosize ";
+    if (flags & CPViewHasEngineDelegate) result += "engineDelegate "; // Added
 
     return result;
 };

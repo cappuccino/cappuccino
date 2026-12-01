@@ -51,6 +51,19 @@
 
 @end
 
+@implementation GeometryUpdateEngineDelegateView : CPView
+{
+    CPInteger changeCount @accessors;
+}
+
+- (void)valueOfAnchor:(CPLayoutAnchor)anAnchor didChangeInEngine:(CPLayoutConstraintEngine)anEngine
+{
+    changeCount++;
+    [super valueOfAnchor:anAnchor didChangeInEngine:anEngine];
+}
+
+@end
+
 @implementation AutolayoutGeometryUpdateTest : OJTestCase
 {
     CPWindow theWindow;
@@ -135,6 +148,24 @@
 
     [contentView layoutSubtreeIfNeeded];
     XCTAssertEqualRect([view frame], CGRectMake(5, 5, 20, 20));
+}
+
+// -valueOfAnchor:didChangeInEngine:.
+- (void)testAViewOverridingTheEngineDelegateMethodIsNotifiedByTheEngine
+{
+    var plainView = [[CPView alloc] initWithFrame:CGRectMakeZero()],
+        delegateView = [[GeometryUpdateEngineDelegateView alloc] initWithFrame:CGRectMakeZero()];
+
+    XCTAssertFalse([plainView _hasEngineDelegate]);
+    XCTAssertTrue([delegateView _hasEngineDelegate]);
+
+    [delegateView setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [contentView addSubview:delegateView];
+    [self activateConstraintsWithInset:10 forView:delegateView inView:contentView];
+    [contentView layoutSubtreeIfNeeded];
+
+    XCTAssertTrue([delegateView changeCount] > 0);
+    XCTAssertEqualRect([delegateView frame], CGRectMake(10, 10, 280, 180));
 }
 
 // The variables of a view cached for -_updateGeometry belong to the engine of its window.
