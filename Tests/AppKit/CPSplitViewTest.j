@@ -1,6 +1,8 @@
 @import <AppKit/CPApplication.j>
 @import <AppKit/CPSplitView.j>
 
+@import "BuiltThemes.j"
+
 @implementation CPSplitViewTest : OJTestCase
 {
     CPSplitView splitView;
@@ -151,6 +153,26 @@
 
     [self assertTrue:CGRectEqualToRect(CGRectMake(0, 0, 200, 70), [viewA frame]) message:@"the delegate places the first subview, at " + CPStringFromRect([viewA frame])];
     [self assertTrue:CGRectEqualToRect(CGRectMake(0, 70, 200, thickness), [splitView rectOfDividerAtIndex:0]) message:@"the divider follows the first subview, at " + CPStringFromRect([splitView rectOfDividerAtIndex:0])];
+}
+
+/*
+    A split view reads its theme each time it needs a divider value, so after a change
+    of theme it uses the new theme's values. Aristo2 is the only theme without CSS
+    values, so the test changes from Aristo2 to Aristo3.
+*/
+- (void)testTheDividerUsesTheNewThemeAfterAThemeChange
+{
+    var aristo2 = BuiltThemeNamed(@"Aristo2"),
+        aristo3 = BuiltThemeNamed(@"Aristo3");
+
+    [self assertTrue:aristo2 !== nil && aristo3 !== nil message:@"Aristo2 and Aristo3 were not found in the built blends. Build the themes first."];
+
+    [splitView setDividerStyle:CPSplitViewDividerStyleThick];
+    [splitView setTheme:aristo2];
+    [splitView setTheme:aristo3];
+
+    [self assert:[splitView currentValueForThemeAttribute:@"divider-color"] same:[splitView dividerColor]];
+    [self assert:[splitView currentValueForThemeAttribute:@"divider-thickness"] equals:[splitView dividerThickness]];
 }
 
 @end

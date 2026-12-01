@@ -106,8 +106,6 @@ var CPSplitViewDelegateKey            = @"CPSplitViewDelegateKey",
         [self setArrangesAllSubviews:[aCoder decodeBoolForKey:CPSplitViewArrangesAllSubviewsKey]];
         [self setDividerStyle:[aCoder decodeIntForKey:CPSplitViewDividerStyleKey]];
 
-        _isCSSBased = [[self theme] isCSSBased];
-
         // Final operations will be performed in _finalizeInitWithCoder
     }
 

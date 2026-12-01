@@ -115,7 +115,6 @@ var CPThemeStatesForSplitViewDivider = @[@"dummy one as CPSplitViewDividerStyle 
     unsigned                    _implementedDelegateMethods;
 
     CPSplitViewDividerStyle     _dividerStyle;
-    BOOL                        _isCSSBased;        // Cache for [[self theme] isCSSBased]
     CPMutableArray              _dividerSubviews;
     CPMutableArray              _arrangedSubviews;  // Subset of _realSubviews
     CPMutableArray              _realSubviews;      // These are all subviews (arranged and non arranged) without divider subviews
@@ -164,7 +163,6 @@ var CPThemeStatesForSplitViewDivider = @[@"dummy one as CPSplitViewDividerStyle 
     _shouldAutosave = YES;
     _isTracking = NO;
 
-    _isCSSBased          = [[self theme] isCSSBased];
     _dividerSubviews     = @[];
     _arrangedSubviews    = @[];
     _realSubviews        = @[];
@@ -201,7 +199,15 @@ var CPThemeStatesForSplitViewDivider = @[@"dummy one as CPSplitViewDividerStyle 
 
 - (CPColor)dividerColor
 {
-    if (_isCSSBased)
+    /*
+        2026-11-30: this method and -dividerThickness read an instance variable that
+        cached [[self theme] isCSSBased]. The cache was set only when the split view
+        was made or decoded, and a theme change did not set it again. After a change
+        from Aristo2 to Aristo3 the split view took the CSS divider colour for a
+        pattern image, and -[CPColor filename] raised an exception. The methods now
+        ask the theme each time.
+    */
+    if ([[self theme] isCSSBased])
         return [self currentValueForThemeAttribute:@"divider-color"];
 
     // For compatibility with Aristo2
@@ -220,7 +226,7 @@ var CPThemeStatesForSplitViewDivider = @[@"dummy one as CPSplitViewDividerStyle 
 */
 - (float)dividerThickness
 {
-    if (_isCSSBased)
+    if ([[self theme] isCSSBased])
         return [self currentValueForThemeAttribute:@"divider-thickness"];
 
     // For compatibility with Aristo2
