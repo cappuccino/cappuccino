@@ -270,18 +270,3 @@ function DropInArchiveRoundTrip(aClass)
         return { @"archive": [data rawString], @"original": original, @"decoded": DropInViewTree(decoded) };
     });
 }
-
-/*
-    Reads a saved archive back and describes the view.
-*/
-function DropInSavedArchiveTree(aRawString)
-{
-    return DropInWithFixedScrollerStyle(function()
-    {
-        var decoded = [CPKeyedUnarchiver unarchiveObjectWithData:[CPData dataWithRawString:aRawString]];
-
-        DropInArchiveLayOut(decoded);
-
-        return DropInViewTree(decoded);
-    });
-}

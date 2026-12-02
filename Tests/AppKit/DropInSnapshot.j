@@ -363,55 +363,6 @@ function DropInViewTree(aView)
     };
 }
 
-function DropInMenuTree(aMenu)
-{
-    return [aMenu itemArray].map(function(anItem)
-                                 {
-        return {
-            @"title": [anItem title],
-            @"keyEquivalent": [anItem keyEquivalent],
-            @"submenu": [anItem hasSubmenu] ? DropInMenuTree([anItem submenu]) : nil
-        };
-    });
-}
-
-/*
- Describes what a cib produced. Objects other than windows, views and menus are
- recorded by class alone.
- */
-function DropInObjectTree(anObject)
-{
-    if ([anObject isKindOfClass:[CPWindow class]])
-        return { @"class": anObject.isa.name, @"title": [anObject title], @"contentView": DropInViewTree([anObject contentView]) };
-
-    if ([anObject isKindOfClass:[CPView class]])
-        return DropInViewTree(anObject);
-
-    if ([anObject isKindOfClass:[CPMenu class]])
-        return { @"class": anObject.isa.name, @"items": DropInMenuTree(anObject) };
-
-    return { @"class": anObject.isa.name };
-}
-
-/*
- The owner of the reference cibs. It has the outlets and actions that those cibs
- connect to it, so that loading them gives no warnings.
- */
-@implementation _DropInCibOwner : CPObject
-{
-    id  folderNameField;
-    id  predicateEditor;
-    id  predicateSheet;
-    id  textView;
-    id  window;
-}
-
-- (void)closeSheet:(id)aSender
-{
-}
-
-@end
-
 /*
  A scroll view takes its scroller style from a global setting, and that style changes
  the frames and views inside it. Applications and tests change the setting, so a
@@ -431,28 +382,6 @@ function DropInWithFixedScrollerStyle(aFunction)
     {
         [CPScrollView setGlobalScrollerStyle:scrollerStyle];
     }
-}
-
-/*
- Loads a cib and describes its top level objects, sorted so that the order in
- which the cib lists them does not matter. Layout changes frames and adds subviews,
- so it is complete before anything is described.
- */
-function DropInCibTree(aCibName, aRawString)
-{
-    var topLevelObjects = [],
-    cib = [[CPCib alloc] _initWithData:[CPData dataWithRawString:aRawString] bundle:nil cibName:aCibName];
-
-    return DropInWithFixedScrollerStyle(function()
-    {
-        [cib instantiateCibWithExternalNameTable:@{ CPCibOwner: [[_DropInCibOwner alloc] init], CPCibTopLevelObjects: topLevelObjects }];
-        [_CPDisplayServer run];
-
-        return topLevelObjects.map(DropInObjectTree).map(function(aTree)
-                                                         {
-            return JSON.stringify(aTree);
-        }).sort();
-    });
 }
 
 function DropInClassIsView(aClass)
