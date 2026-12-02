@@ -835,11 +835,13 @@ var CPControlTransientThemeStates = nil;
 */
 - (void)setVerticalAlignment:(CPVerticalTextAlignment)alignment
 {
+    var previousAttribute = _themeAttributes && _themeAttributes[@"vertical-alignment"];
+
     [self setValue:alignment forThemeAttribute:@"vertical-alignment"];
 // MARK: -
 // MARK: ConstraintBasedLayout
-    // The baselines depend on the vertical alignment (see -_baselineMetrics): updates the layout engine.
-    [self invalidateIntrinsicContentSize];
+    if (_themeAttributes[@"vertical-alignment"] !== previousAttribute)
+        [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -937,10 +939,13 @@ var CPControlTransientThemeStates = nil;
 */
 - (void)setFont:(CPFont)aFont
 {
+    var previousAttribute = _themeAttributes && _themeAttributes[@"font"];
+
     [self setValue:aFont forThemeAttribute:@"font"];
 // MARK: -
 // MARK: ConstraintBasedLayout
-    [self invalidateIntrinsicContentSize];
+    if (_themeAttributes[@"font"] !== previousAttribute)
+        [self invalidateIntrinsicContentSize];
 }
 
 /*!

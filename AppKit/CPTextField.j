@@ -2308,6 +2308,8 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 - (void)setTextColor:(CPColor)aColor
 {
+    var previousAttribute = _themeAttributes && _themeAttributes[@"text-color"];
+
     // We don't want to change the text-color of the placeHolder of the textField
     var placeholderColor = [self valueForThemeAttribute:@"text-color" inState:CPTextFieldStatePlaceholder];
 
@@ -2332,7 +2334,9 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 
     [self setValue:placeholderColor forThemeAttribute:@"text-color" inState:CPTextFieldStatePlaceholder];
 
-    [self _layoutSubviewsInEffectiveAppearance];
+    // layout only when the color changed
+    if (_themeAttributes[@"text-color"] !== previousAttribute)
+        [self _layoutSubviewsInEffectiveAppearance];
 }
 
 - (void)viewDidHide
