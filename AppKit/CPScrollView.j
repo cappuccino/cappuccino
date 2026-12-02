@@ -1909,6 +1909,14 @@ Notifies the delegate when the scroll view has finished scrolling.
 
 - (void)layoutSubviews
 {
+    /*
+        2026-12-02: A theme change marks the scroll view for layout, but layout did not
+        tile. The content insets are theme values that only tiling reads, so after a theme
+        change the clip view and any visible scroller kept the old theme's frames. Layout
+        now tiles, so it reads them again.
+    */
+    [self tile];
+
     if (![self isCSSBased])
         return;
 

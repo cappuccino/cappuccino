@@ -573,6 +573,48 @@
     [self assertNull:[scrollView backgroundColor] message:@"the background of the bezel stays after the border is removed"];
 }
 
+/*
+    Returns a theme, made in code, whose only value is the content inset of a bezeled
+    scroll view.
+*/
+- (CPTheme)themeNamed:(CPString)aName withBezelContentInset:(CGInset)anInset
+{
+    var theme = [[CPTheme alloc] initWithName:aName],
+        template = [[CPScrollView alloc] initWithFrame:CGRectMake(0.0, 0.0, 100.0, 100.0)];
+
+    [template setValue:anInset forThemeAttribute:@"content-inset-bezel-border"];
+    [theme takeThemeFromObject:template];
+
+    return theme;
+}
+
+/*
+    The content inset is a theme value, so after a theme change the content must leave the
+    new theme's inset free, as in a scroll view made under the new theme.
+*/
+- (void)testAThemeChangeAppliesTheNewContentInset
+{
+    var firstTheme = [self themeNamed:@"CPScrollViewTestInsetOne" withBezelContentInset:CGInsetMake(1.0, 1.0, 1.0, 1.0)],
+        secondTheme = [self themeNamed:@"CPScrollViewTestInsetFive" withBezelContentInset:CGInsetMake(5.0, 5.0, 5.0, 5.0)];
+
+    [CPTheme setDefaultTheme:firstTheme];
+
+    var scrollView = [[CPScrollView alloc] initWithFrame:CGRectMake(0.0, 0.0, 100.0, 100.0)];
+
+    [scrollView setBorderType:CPBezelBorder];
+    [scrollView layoutIfNeeded];
+
+    [self assertTrue:CGRectEqualToRect([[scrollView contentView] frame], CGRectMake(1, 1, 98, 98))
+             message:@"precondition: content frame " + CPStringFromRect([[scrollView contentView] frame]) + " should be {{1, 1}, {98, 98}}"];
+
+    [CPTheme setDefaultTheme:secondTheme];
+    [scrollView _setThemeIncludingDescendants:secondTheme];
+    [scrollView layoutIfNeeded];
+
+    [self assertTrue:CGRectEqualToRect([[scrollView contentView] frame], CGRectMake(5, 5, 90, 90))
+             message:@"content frame " + CPStringFromRect([[scrollView contentView] frame]) + " should be {{5, 5}, {90, 90}}"];
+}
+
 @end
 
 
