@@ -1018,6 +1018,11 @@ function _CPThemeAppearanceStateWithFallbacksInState(aState)
 
 - (_CPThemeAttribute)attributeBySettingValue:(id)aValue forState:(ThemeState)aState
 {
+    var currentValue = [_values objectForKey:String(aState)];
+
+    if (currentValue === aValue)
+        return self;
+
     var shouldRemoveValue = aValue == nil,
         attribute = [[_CPThemeAttribute alloc] initWithName:_name defaultValue:_defaultValue defaultAttribute:_themeDefaultAttribute],
         values = _values;
