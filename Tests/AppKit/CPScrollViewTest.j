@@ -615,6 +615,83 @@
              message:@"content frame " + CPStringFromRect([[scrollView contentView] frame]) + " should be {{5, 5}, {90, 90}}"];
 }
 
+/*
+    Returns a bezeled scroll view without a document view, in the legacy scroller style,
+    whose scrollers hide automatically, so that both scrollers exist and are hidden.
+*/
+- (CPScrollView)scrollViewWithHiddenScrollers
+{
+    var scrollView = [[CPScrollView alloc] initWithFrame:CGRectMake(0.0, 0.0, 100.0, 100.0)];
+
+    [scrollView setScrollerStyle:CPScrollerStyleLegacy];
+    [scrollView setAutohidesScrollers:YES];
+    [scrollView setBorderType:CPBezelBorder];
+    [scrollView layoutIfNeeded];
+
+    [self assertTrue:[[scrollView verticalScroller] isHidden] message:@"precondition: the vertical scroller is hidden"];
+    [self assertTrue:[[scrollView horizontalScroller] isHidden] message:@"precondition: the horizontal scroller is hidden"];
+
+    return scrollView;
+}
+
+/*
+    Asserts that each scroller of aScrollView has its frame at its edge of anInsetFrame,
+    the legacy layout for a scroll view whose scrollers are both hidden.
+*/
+- (void)assertScrollersOf:(CPScrollView)aScrollView areLaidOutAtTheEdgesOf:(CGRect)anInsetFrame
+{
+    var verticalScroller = [aScrollView verticalScroller],
+        horizontalScroller = [aScrollView horizontalScroller],
+        verticalWidth = [verticalScroller scrollerWidth],
+        horizontalHeight = [horizontalScroller scrollerWidth],
+        expectedVerticalFrame = CGRectMake(CGRectGetMaxX(anInsetFrame) - verticalWidth, CGRectGetMinY(anInsetFrame), verticalWidth, CGRectGetHeight(anInsetFrame)),
+        expectedHorizontalFrame = CGRectMake(CGRectGetMinX(anInsetFrame), CGRectGetMaxY(anInsetFrame) - horizontalHeight, CGRectGetWidth(anInsetFrame), horizontalHeight);
+
+    [self assertTrue:CGRectEqualToRect([verticalScroller frame], expectedVerticalFrame)
+             message:@"vertical scroller frame " + CPStringFromRect([verticalScroller frame]) + " should be " + CPStringFromRect(expectedVerticalFrame)];
+    [self assertTrue:CGRectEqualToRect([horizontalScroller frame], expectedHorizontalFrame)
+             message:@"horizontal scroller frame " + CPStringFromRect([horizontalScroller frame]) + " should be " + CPStringFromRect(expectedHorizontalFrame)];
+}
+
+/*
+    -tile lays out the scrollers, as in Cocoa. A hidden scroller is still a component of
+    the scroll view, so layout places it at its edge, as it places a shown one.
+*/
+- (void)testLayoutPlacesHiddenScrollersAtTheirEdges
+{
+    [CPTheme setDefaultTheme:[self themeNamed:@"CPScrollViewTestInsetOne" withBezelContentInset:CGInsetMake(1.0, 1.0, 1.0, 1.0)]];
+
+    var scrollView = [self scrollViewWithHiddenScrollers];
+
+    [self assertScrollersOf:scrollView areLaidOutAtTheEdgesOf:CGRectMake(1, 1, 98, 98)];
+
+    [scrollView setFrameSize:CGSizeMake(200.0, 150.0)];
+    [scrollView layoutIfNeeded];
+
+    [self assertScrollersOf:scrollView areLaidOutAtTheEdgesOf:CGRectMake(1, 1, 198, 148)];
+}
+
+/*
+    The content inset is a theme value, so after a theme change the hidden scrollers must
+    be laid out in the new theme's inset bounds, as in a scroll view made under the new
+    theme.
+*/
+- (void)testAThemeChangeAppliesTheNewContentInsetToHiddenScrollers
+{
+    var firstTheme = [self themeNamed:@"CPScrollViewTestInsetOne" withBezelContentInset:CGInsetMake(1.0, 1.0, 1.0, 1.0)],
+        secondTheme = [self themeNamed:@"CPScrollViewTestInsetFive" withBezelContentInset:CGInsetMake(5.0, 5.0, 5.0, 5.0)];
+
+    [CPTheme setDefaultTheme:firstTheme];
+
+    var scrollView = [self scrollViewWithHiddenScrollers];
+
+    [CPTheme setDefaultTheme:secondTheme];
+    [scrollView _setThemeIncludingDescendants:secondTheme];
+    [scrollView layoutIfNeeded];
+
+    [self assertScrollersOf:scrollView areLaidOutAtTheEdgesOf:CGRectMake(5, 5, 90, 90)];
+}
+
 @end
 
 
