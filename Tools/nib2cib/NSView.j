@@ -80,6 +80,13 @@ var NSViewAutoresizingMask = 0x3F,
 
         if ([aCoder containsValueForKey:@"NSReuseIdentifierKey"])
             _identifier = [aCoder decodeObjectForKey:@"NSReuseIdentifierKey"];
+
+        /*
+            2026-12-03: the Shadow set in Interface Builder's Effects inspector was not read.
+            ibtool archives it as an NSShadow under NSViewShadow.
+        */
+        if ([aCoder containsValueForKey:@"NSViewShadow"])
+            [self setShadow:[aCoder decodeObjectForKey:@"NSViewShadow"]];
     }
 
     return self;

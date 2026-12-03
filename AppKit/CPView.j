@@ -33,6 +33,7 @@
 @import "CPCompatibility.j"
 @import "CPGraphicsContext.j"
 @import "CPResponder.j"
+@import "CPShadow.j"
 @import "CPTheme.j"
 @import "CPTrackingArea.j"
 @import "CPWindow_Constants.j"
@@ -248,6 +249,9 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
     CPColor             _backgroundColor;
     CPColor             _backgroundColorResolved;
     CPString            _backgroundColorCSSText;
+
+    CPShadow            _shadow;
+    CPString            _shadowFilterCSSText;
 
     BOOL                _autoresizesSubviews;
     unsigned            _autoresizingMask;
@@ -2101,6 +2105,74 @@ function _CPViewResolvedColorsAreSame(aColor, anotherColor)
 - (CPMenu)menuForEvent:(CPEvent)anEvent
 {
     return [self menu] || [[self class] defaultMenu];
+}
+
+/*!
+    Returns the shadow drawn under the receiver's content, or nil.
+*/
+- (CPShadow)shadow
+{
+    return _shadow;
+}
+
+/*!
+    Sets the shadow drawn under the receiver's content, as NSView's shadow property does.
+    The receiver keeps a copy, so a later change to aShadow does not change it. nil removes
+    the shadow.
+
+    The shadow follows the receiver's drawn content, not its frame: it is the CSS drop-shadow
+    filter of the receiver's element. As in AppKit, the offset is in the base coordinate
+    system, so a positive height moves the shadow up. A shadow colour that depends on the
+    appearance is drawn again when the receiver's effective appearance changes.
+
+    @param aShadow the shadow, or nil
+*/
+- (void)setShadow:(CPShadow)aShadow
+{
+    if (aShadow === [CPNull null])
+        aShadow = nil;
+
+    _shadow = aShadow ? [CPShadow shadowWithOffset:CGSizeMakeCopy([aShadow shadowOffset]) blurRadius:[aShadow shadowBlurRadius] color:[aShadow shadowColor]] : nil;
+
+    [self _writeShadowIfNeeded];
+}
+
+/*
+    Returns the CSS filter that draws the receiver's shadow in its effective appearance, or
+    "" without a shadow. CSS draws a drop shadow with a Gaussian of the given standard
+    deviation, and defines a blur radius as twice the standard deviation (CSS Backgrounds,
+    box-shadow), so the AppKit blur radius is halved. The vertical offset changes sign,
+    because AppKit's points up and CSS's points down.
+*/
+- (CPString)_shadowFilterText
+{
+    if (!_shadow)
+        return "";
+
+    var color = [self _resolvedBackgroundColor:[_shadow shadowColor] || [CPColor colorWithWhite:0.0 alpha:1.0 / 3.0]],
+        offset = [_shadow shadowOffset];
+
+    return "drop-shadow(" + offset.width + "px " + (-offset.height) + "px " + ([_shadow shadowBlurRadius] / 2.0) + "px " + [color cssString] + ")";
+}
+
+/*
+    Writes the receiver's shadow filter when its text changed.
+*/
+- (void)_writeShadowIfNeeded
+{
+    // A view that never had a shadow writes nothing.
+    if (!_shadow && !_shadowFilterCSSText)
+        return;
+
+    var filterText = [self _shadowFilterText];
+
+    if (filterText === _shadowFilterCSSText)
+        return;
+
+    _shadowFilterCSSText = filterText;
+
+    if (CPDOMAvailable)
+        _DOMElement.style.filter = filterText;
 }
 
 /*!
@@ -3988,6 +4060,7 @@ setBoundsOrigin:
 - (void)_effectiveAppearanceDidChange
 {
     [self _reapplyBackgroundColorIfNeeded];
+    [self _writeShadowIfNeeded];
 }
 
 /*
@@ -4229,7 +4302,8 @@ var CPViewAutoresizingMaskKey       = @"CPViewAutoresizingMask",
     CPViewIsScaledKey               = @"CPViewIsScaledKey",
     CPViewAppearanceKey             = @"CPViewAppearanceKey",
     CPViewTrackingAreasKey          = @"CPViewTrackingAreasKey",
-    CPViewWantsLayerKey             = @"CPViewWantsLayerKey";
+    CPViewWantsLayerKey             = @"CPViewWantsLayerKey",
+    CPViewShadowKey                 = @"CPViewShadowKey";
 
 @implementation CPView (CPCoding)
 
@@ -4341,6 +4415,9 @@ var CPViewAutoresizingMaskKey       = @"CPViewAutoresizingMask",
 
         [self setBackgroundColor:[aCoder decodeObjectForKey:CPViewBackgroundColorKey]];
 
+        if ([aCoder containsValueForKey:CPViewShadowKey])
+            [self setShadow:[aCoder decodeObjectForKey:CPViewShadowKey]];
+
         if ([aCoder containsValueForKey:CPViewWantsLayerKey])
             [self setWantsLayer:[aCoder decodeBoolForKey:CPViewWantsLayerKey]];
 
@@ -4401,6 +4478,9 @@ var CPViewAutoresizingMaskKey       = @"CPViewAutoresizingMask",
 
     if (archivedBackgroundColor != nil)
         [aCoder encodeObject:archivedBackgroundColor forKey:CPViewBackgroundColorKey];
+
+    if (_shadow)
+        [aCoder encodeObject:_shadow forKey:CPViewShadowKey];
 
     if (_hitTests !== YES)
         [aCoder encodeBool:_hitTests forKey:CPViewHitTestsKey];

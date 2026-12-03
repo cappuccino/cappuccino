@@ -716,4 +716,79 @@ function CPViewAppearanceTestArchiveWithThemeState(aView, aStateString)
     [self assertFalse:[child needsDisplay]];
 }
 
+// MARK: Shadow
+
+/*
+    As NSView, a view keeps a copy of the shadow it is given, so a later change to the
+    shadow object does not change the view.
+*/
+- (void)testAViewKeepsACopyOfItsShadow
+{
+    var view = [self newView],
+        shadow = [CPShadow shadowWithOffset:CGSizeMake(5.0, 9.0) blurRadius:6.0 color:[CPColor blackColor]];
+
+    [view setShadow:shadow];
+    [shadow setShadowBlurRadius:20.0];
+
+    [self assert:6.0 equals:[[view shadow] shadowBlurRadius] message:@"the view's shadow keeps its blur radius"];
+    [self assertFalse:[view shadow] === shadow message:@"the view holds a copy"];
+
+    [view setShadow:nil];
+    [self assertNull:[view shadow] message:@"nil removes the shadow"];
+}
+
+- (void)testAViewArchivesItsShadow
+{
+    var view = [[CPView alloc] initWithFrame:CGRectMake(0.0, 0.0, 40.0, 40.0)];
+
+    [view setShadow:[CPShadow shadowWithOffset:CGSizeMake(5.0, 9.0) blurRadius:6.0 color:[CPColor redColor]]];
+
+    var copy = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:view]],
+        shadow = [copy shadow];
+
+    [self assert:5.0 equals:[shadow shadowOffset].width message:@"horizontal offset"];
+    [self assert:9.0 equals:[shadow shadowOffset].height message:@"vertical offset"];
+    [self assert:6.0 equals:[shadow shadowBlurRadius] message:@"blur radius"];
+    [self assert:[[CPColor redColor] cssString] equals:[[shadow shadowColor] cssString] message:@"colour"];
+}
+
+/*
+    The shadow is the CSS drop-shadow filter of the view's element. AppKit's offset points
+    up and CSS's points down, and CSS takes a standard deviation, half the blur radius.
+    The test host has no DOM, so the tests read the filter text the view writes.
+*/
+- (void)testAViewDrawsItsShadowAsADropShadowFilter
+{
+    var view = [self newView];
+
+    [view setShadow:[CPShadow shadowWithOffset:CGSizeMake(5.0, 9.0) blurRadius:6.0 color:[CPColor redColor]]];
+
+    [self assert:"drop-shadow(5px -9px 3px " + [[CPColor redColor] cssString] + ")" equals:view._shadowFilterCSSText];
+
+    [view setShadow:nil];
+
+    [self assert:"" equals:view._shadowFilterCSSText message:@"removing the shadow removes the filter"];
+}
+
+/*
+    A shadow colour that depends on the appearance is drawn again when the view's effective
+    appearance changes.
+*/
+- (void)testAShadowColourFollowsTheAppearance
+{
+    var view = [self newView];
+
+    [[window contentView] addSubview:view];
+    [view setShadow:[CPShadow shadowWithOffset:CGSizeMake(0.0, 2.0) blurRadius:4.0 color:[self greyColor]]];
+
+    var lightFilter = view._shadowFilterCSSText;
+
+    [view setAppearance:[self appearance:CPAppearanceNameVibrantDark]];
+
+    var darkFilter = view._shadowFilterCSSText;
+
+    [self assertTrue:lightFilter.indexOf([[CPColor colorWithWhite:0.9 alpha:1.0] cssString]) >= 0 message:@"the light grey in Aqua: " + lightFilter];
+    [self assertTrue:darkFilter.indexOf([[CPColor colorWithWhite:0.1 alpha:1.0] cssString]) >= 0 message:@"the dark grey in VibrantDark: " + darkFilter];
+}
+
 @end

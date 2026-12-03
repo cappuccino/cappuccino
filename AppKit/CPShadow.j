@@ -27,10 +27,14 @@
 @import "CPGraphicsContext.j"
 
 /*!
-    @deprecated
     @class CPShadow
 
-    Instances of this class contain the attributes of a drop shadow used in Cappuccino.
+    Instances of this class contain the attributes of a drop shadow, as NSShadow does: an
+    offset, a blur radius and a colour. A view draws one under its content with
+    -[CPView setShadow:].
+
+    2026-12-03: the class was marked deprecated, although NSShadow is current AppKit API and
+    CPView now takes a shadow. The mark is removed.
 */
 @implementation CPShadow : CPObject
 {

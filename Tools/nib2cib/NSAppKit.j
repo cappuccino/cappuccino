@@ -64,6 +64,7 @@
 @import "NSScroller.j"
 @import "NSSearchField.j"
 @import "NSSet.j"
+@import "NSShadow.j"
 @import "NSSecureTextField.j"
 @import "NSSegmentedControl.j"
 @import "NSSlider.j"
