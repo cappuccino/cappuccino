@@ -103,6 +103,41 @@ var CPScrollerStyleGlobal                       = CPScrollerStyleOverlay,
 
 var CPScrollViewBorderSuffixes = @[@"no-border", @"line-border", @"bezel-border", @"groove-border"];
 
+/*
+    While a theme is compiled, the theme attributes cannot give the inset: the theme
+    that holds them is the one being made.
+*/
+function _CPScrollViewIsCompilingATheme()
+{
+    return [[[CPBundle mainBundle] objectForInfoDictionaryKey:@"CPApplicationDelegateClass"] isEqualToString:@"BKShowcaseController"];
+}
+
+function _CPScrollViewHasBorderType(borderType)
+{
+    return borderType >= 0 && borderType < CPScrollViewBorderSuffixes.length;
+}
+
+function _CPScrollViewInsetBoundsByContentInset(bounds, borderType, contentInset)
+{
+    switch (borderType)
+    {
+        case CPNoBorder:
+        case CPLineBorder:
+        case CPBezelBorder:
+            return CGRectInsetByInset(bounds, contentInset);
+
+        case CPGrooveBorder:
+            // FIXME: Do something better with this
+            bounds = CGRectInsetByInset(bounds, contentInset);
+            ++bounds.origin.y;
+            --bounds.size.height;
+            return bounds;
+
+        default:
+            return bounds;
+    }
+}
+
 // _CPScrollViews will hold all created CPScrollView's in order to propagate changes
 // of scroller global style
 var _CPScrollViews;
@@ -273,40 +308,25 @@ var CPScrollViewDefaultMinMagnification         = 0.25,
     return frameSize;
 }
 
+/*
+    The class method serves the class-level size conversions, which have no scroll view
+    and so take the inset from the default theme. A scroll view takes its inset from its
+    own theme, in -_insetBounds.
+*/
 + (CGRect)_insetBounds:(CGRect)bounds borderType:(CPBorderType)borderType
 {
-    // First, we have to check if we are compiling a theme or running an application because if working on a theme,
-    // we can't use theme attributes to determine the inset ! This would be a kind of circular reference...
-
-    var compilingATheme = [[[CPBundle mainBundle] objectForInfoDictionaryKey:@"CPApplicationDelegateClass"] isEqualToString:@"BKShowcaseController"];
-
-    if (compilingATheme)
+    if (_CPScrollViewIsCompilingATheme() || !_CPScrollViewHasBorderType(borderType))
         return bounds;
 
-    var contentInset = [[CPTheme defaultTheme] valueForAttributeWithName:@"content-inset-"+CPScrollViewBorderSuffixes[borderType] forClass:CPScrollView];
+    var attributeName = @"content-inset-" + CPScrollViewBorderSuffixes[borderType],
+        contentInset = [[CPTheme defaultTheme] valueForAttributeWithName:attributeName forClass:CPScrollView];
 
     // As this is a class method, we don't have object attributes, so if the theme doesn't declare content insets, we don't automatically get default value.
     // Get it by hand.
     if (!contentInset)
-        contentInset = [[self themeAttributes] objectForKey:@"content-inset-"+CPScrollViewBorderSuffixes[borderType]];
+        contentInset = [[self themeAttributes] objectForKey:attributeName];
 
-    switch (borderType)
-    {
-        case CPNoBorder:
-        case CPLineBorder:
-        case CPBezelBorder:
-            return CGRectInsetByInset(bounds, contentInset);
-
-        case CPGrooveBorder:
-            // FIXME: Do something better with this
-            bounds = CGRectInsetByInset(bounds, contentInset);
-            ++bounds.origin.y;
-            --bounds.size.height;
-            return bounds;
-
-        default:
-            return bounds;
-    }
+    return _CPScrollViewInsetBoundsByContentInset(bounds, borderType, contentInset);
 }
 
 /*!
@@ -1146,10 +1166,23 @@ Notifies the delegate when the scroll view has finished scrolling.
     [self reflectScrolledClipView:_contentView];
 }
 
-/* @ignore */
+/*
+    @ignore
+    2026-12-03: the inset came from the class method, which reads the default theme. A
+    scroll view whose theme was not the default theme laid out its clip view and scrollers
+    with the default theme's inset. The cause was that a class method has no view and so
+    no theme of its own. The inset now comes from the scroll view's own theme.
+*/
 - (CGRect)_insetBounds
 {
-    return [[self class] _insetBounds:[self bounds] borderType:_borderType];
+    var bounds = [self bounds];
+
+    if (_CPScrollViewIsCompilingATheme() || !_CPScrollViewHasBorderType(_borderType))
+        return bounds;
+
+    var contentInset = [self valueForThemeAttribute:@"content-inset-" + CPScrollViewBorderSuffixes[_borderType]];
+
+    return _CPScrollViewInsetBoundsByContentInset(bounds, _borderType, contentInset);
 }
 
 /*

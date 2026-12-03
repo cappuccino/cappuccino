@@ -616,6 +616,31 @@
 }
 
 /*
+    The content inset is a value of the scroll view's own theme. A scroll view whose theme
+    is not the default theme must leave its own theme's inset free, not the default
+    theme's. The default theme stays unchanged throughout.
+*/
+- (void)testAScrollViewTakesTheContentInsetOfItsOwnTheme
+{
+    var defaultTheme = [self themeNamed:@"CPScrollViewTestDefaultInsetOne" withBezelContentInset:CGInsetMake(1.0, 1.0, 1.0, 1.0)],
+        ownTheme = [self themeNamed:@"CPScrollViewTestOwnInsetFive" withBezelContentInset:CGInsetMake(5.0, 5.0, 5.0, 5.0)];
+
+    [CPTheme setDefaultTheme:defaultTheme];
+
+    var scrollView = [[CPScrollView alloc] initWithFrame:CGRectMake(0.0, 0.0, 100.0, 100.0)];
+
+    [scrollView setTheme:ownTheme];
+    [scrollView setBorderType:CPBezelBorder];
+    [scrollView layoutIfNeeded];
+
+    [self assertTrue:[scrollView theme] === ownTheme message:@"precondition: the scroll view has its own theme"];
+    [self assertTrue:[CPTheme defaultTheme] === defaultTheme message:@"precondition: the default theme is unchanged"];
+
+    [self assertTrue:CGRectEqualToRect([[scrollView contentView] frame], CGRectMake(5, 5, 90, 90))
+             message:@"content frame " + CPStringFromRect([[scrollView contentView] frame]) + " should be {{5, 5}, {90, 90}}"];
+}
+
+/*
     Returns a bezeled scroll view without a document view, in the legacy scroller style,
     whose scrollers hide automatically, so that both scrollers exist and are hidden.
 */
