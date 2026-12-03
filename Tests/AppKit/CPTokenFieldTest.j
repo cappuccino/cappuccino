@@ -74,9 +74,18 @@
 
     try
     {
-        var tokenField = [[CPTokenField alloc] initWithFrame:CGRectMake(10, 10, 100, 28)];
+        /*
+            2026-12-03: the token field was added to the window from -setUp, which was made
+            before the default theme changed and so has the theme without the inset. The
+            test passed only because the scroll view read its inset from the default theme,
+            not from its own. The window is now made under the theme with the inset, so the
+            token field inherits that theme.
+        */
+        var window = [[CPWindow alloc] initWithContentRect:CGRectMake(0.0, 0.0, 1024.0, 768.0) styleMask:CPWindowNotSizable],
+            tokenField = [[CPTokenField alloc] initWithFrame:CGRectMake(10, 10, 100, 28)];
 
-        [[_theWindow contentView] addSubview:tokenField];
+        [[window contentView] addSubview:tokenField];
+        [self assertTrue:[tokenField._tokenScrollView theme] === theme message:@"precondition: the token scroll view has the theme with the inset"];
         [tokenField setNeedsLayout];
         [tokenField layoutIfNeeded];
 
