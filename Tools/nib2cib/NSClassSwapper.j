@@ -116,7 +116,18 @@ var _CPCibClassSwapperClassNameKey          = @"_CPCibClassSwapperClassNameKey",
                     aClassName = [classForArchiver className];
             }
 
-            [aCoder encodeObject:aClassName === @"NSView" ? CP_NSMapClassName(aClassName) : aClassName forKey:_CPCibClassSwapperClassNameKey];
+            /*
+                2026-12-03: only NSView was mapped to its CP class here. A xib that sets an
+                AppKit class as an object's custom class, such as NSSplitViewController on a
+                view controller, kept the NS name in the cib; no class of that name exists at
+                load time, so the runtime fell back to the original class and the object was a
+                plain CPViewController. Every AppKit class name now maps to its CP class when
+                one exists. A userland NS class has already been replaced by its archiver
+                class above, so it is not mapped again.
+            */
+            var archivedClassName = nsClass ? aClassName : CP_NSMapClassName(aClassName);
+
+            [aCoder encodeObject:archivedClassName forKey:_CPCibClassSwapperClassNameKey];
             [aCoder encodeObject:CP_NSMapClassName(anOriginalClassName) forKey:_CPCibClassSwapperOriginalClassNameKey];
         }, "");
     }
