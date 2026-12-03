@@ -1,5 +1,7 @@
 @import <AppKit/AppKit.j>
 
+@import "BuiltThemes.j"
+
 @class TestDelegateTokenField
 
 @implementation CPTokenFieldTest : OJTestCase
@@ -56,6 +58,39 @@
     [[aWindow contentView] addSubview:tokenField];
 }
 
+
+/*
+    The tokens wrap at the visible width of the token scroll view. Where the theme gives
+    a scroll view without a border a content inset, the visible width is the clip
+    view's width, so the document view must not be wider.
+*/
+- (void)testTheDocumentViewHasTheVisibleWidthWhereTheScrollViewHasAContentInset
+{
+    var theme = BuiltThemeWithValue(@"Aristo3", CPScrollView, @"content-inset-no-border", CGInsetMake(1.0, 1.0, 1.0, 1.0)),
+        previousTheme = [CPTheme defaultTheme];
+
+    [self assertNotNull:theme message:@"The built blends hold no Aristo3 theme. Build the themes first."];
+    [CPTheme setDefaultTheme:theme];
+
+    try
+    {
+        var tokenField = [[CPTokenField alloc] initWithFrame:CGRectMake(10, 10, 100, 28)];
+
+        [[_theWindow contentView] addSubview:tokenField];
+        [tokenField setNeedsLayout];
+        [tokenField layoutIfNeeded];
+
+        var scrollView = tokenField._tokenScrollView,
+            visibleWidth = CGRectGetWidth([[scrollView contentView] bounds]);
+
+        [self assert:CGRectGetWidth([scrollView bounds]) - 2 equals:visibleWidth message:@"The clip view leaves the content inset free"];
+        [self assert:visibleWidth equals:CGRectGetWidth([[scrollView documentView] frame]) message:@"The document view has the visible width"];
+    }
+    finally
+    {
+        [CPTheme setDefaultTheme:previousTheme];
+    }
+}
 
 // MARK: -
 // MARK: Test objectValue and stringValue

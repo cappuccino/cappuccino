@@ -1137,9 +1137,18 @@ CPTokenFieldDeleteButtonType     = 1;
     if (textFieldContentView)
         [textFieldContentView setHidden:[self stringValue] !== @""];
 
+    /*
+        The tokens wrap at the visible width of the scroll view, which is its clip
+        view's width. The document view took the scroll view's width, and only when
+        its height changed, so where the theme gives the scroll view a content inset
+        it was wider than the clip view and could scroll sideways.
+    */
     var frame = [self frame],
         contentView = [_tokenScrollView documentView],
+        visibleWidth = CGRectGetWidth([[_tokenScrollView contentView] bounds]),
         tokens = [self _tokens];
+
+    [contentView setFrameSize:CGSizeMake(visibleWidth, CGRectGetHeight([contentView bounds]))];
 
     // Hack to make sure we are handling an array
     if (![tokens isKindOfClass:[CPArray class]])
@@ -1181,7 +1190,7 @@ CPTokenFieldDeleteButtonType     = 1;
         // Make sure the frame fits.
         var scrollHeight = offset.y + tokenHeight + CEIL(spaceBetweenTokens.height / 2.0);
         if (CGRectGetHeight([contentView bounds]) < scrollHeight)
-            [contentView setFrameSize:CGSizeMake(CGRectGetWidth([_tokenScrollView bounds]), scrollHeight)];
+            [contentView setFrameSize:CGSizeMake(visibleWidth, scrollHeight)];
 
         offset.x += width + spaceBetweenTokens.width;
 
@@ -1263,7 +1272,7 @@ CPTokenFieldDeleteButtonType     = 1;
     // Trim off any excess height downwards (in case we shrank).
     var scrollHeight = offset.y + tokenHeight;
     if (CGRectGetHeight([contentView bounds]) > scrollHeight)
-        [contentView setFrameSize:CGSizeMake(CGRectGetWidth([_tokenScrollView bounds]), scrollHeight)];
+        [contentView setFrameSize:CGSizeMake(visibleWidth, scrollHeight)];
 
     if (_shouldScrollTo !== CPScrollDestinationNone)
     {
