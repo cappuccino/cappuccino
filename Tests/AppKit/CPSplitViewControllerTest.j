@@ -570,6 +570,47 @@
     [self assertTrue:[[[items[0] viewController] view] isHidden] message:@"a decoded item collapses its view"];
 }
 
+/*
+    A xib holds a split view controller only as a view controller of class
+    NSSplitViewController whose view outlet is a split view; it cannot hold items. nib2cib
+    converts it to an archive of CPViewController decoded as CPSplitViewController. When the
+    controller's view first loads, it adopts the split view, becomes its delegate, and shows
+    the views of the items the application added in code.
+*/
+- (void)testAControllerFromACibAdoptsItsSplitViewAndShowsItemsAddedInCode
+{
+    var cibSplitView = [[CPSplitView alloc] initWithFrame:CGRectMake(0, 0, 300, 100)],
+        viewController = [[CPViewController alloc] init];
+
+    [cibSplitView setVertical:YES];
+    [viewController setView:cibSplitView];
+
+    var unarchiver = [[CPKeyedUnarchiver alloc] initForReadingWithData:[CPKeyedArchiver archivedDataWithRootObject:viewController]];
+
+    [unarchiver setClass:CPSplitViewController forClassName:@"CPViewController"];
+
+    var cibController = [unarchiver decodeObjectForKey:@"root"];
+
+    [unarchiver finishDecoding];
+    /*
+        Cib loading instantiates the split view object directly; asking the controller for
+        its view here would load the view before the items exist.
+    */
+    [cibController._view _cibInstantiate];
+
+    [self assertTrue:[cibController isKindOfClass:CPSplitViewController] message:@"precondition: the archive decodes as a split view controller"];
+
+    [cibController addSplitViewItem:sidebarItem];
+    [cibController addSplitViewItem:contentItem];
+
+    var splitView = [cibController view];
+
+    [self assertTrue:[splitView isKindOfClass:CPSplitView] message:@"the view is the split view"];
+    [self assert:splitView equals:[cibController splitView] message:@"the controller adopts the split view"];
+    [self assert:cibController equals:[splitView delegate] message:@"the controller is the delegate of the split view"];
+    [self assert:[[sidebarChild view], [contentChild view]] equals:[splitView arrangedSubviews] message:@"the item views are arranged, in the order of the items"];
+}
+
 @end
 
 @implementation _CPSplitViewControllerTestChild : CPViewController

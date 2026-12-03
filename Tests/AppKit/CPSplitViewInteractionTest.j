@@ -877,6 +877,44 @@
     [self assert:250 equals:[copy holdingPriorityForSubviewAtIndex:1] message:@"the second subview of the copy"];
 }
 
+/*
+    A split view converted by nib2cib holds its subviews from Interface Builder, but no
+    arranged subviews, dividers or holding priorities: the plugin builds it so. When the cib
+    loads, the split view arranges its subviews, adds the divider between them, gives each
+    the default holding priority and tiles its bounds, as NSSplitView does with the
+    subviews of a xib.
+*/
+- (void)testASplitViewFromACibArrangesItsSubviewsWhenTheCibLoads
+{
+    var cibSplitView = [[CPSplitView alloc] initWithFrame:CGRectMake(0, 0, 300, 100)],
+        left = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)],
+        right = [[CPView alloc] initWithFrame:CGRectMake(110, 0, 190, 100)];
+
+    [cibSplitView setVertical:YES];
+    [cibSplitView setDividerStyle:CPSplitViewDividerStyleThin];
+
+    cibSplitView._subviewsManagementDisabled = YES;
+    [cibSplitView addSubview:left];
+    [cibSplitView addSubview:right];
+    cibSplitView._subviewsManagementDisabled = NO;
+
+    [self assert:0 equals:[[cibSplitView arrangedSubviews] count] message:@"precondition: the converted split view has no arranged subviews"];
+
+    var copy = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:cibSplitView]];
+
+    [copy _cibInstantiate];
+
+    var arranged = [copy arrangedSubviews];
+
+    [self assert:2 equals:[arranged count] message:@"the subviews are arranged"];
+    [self assert:[[copy subviews] objectAtIndex:0] equals:arranged[0] message:@"the first subview is the first arranged subview"];
+    [self assert:250 equals:[copy holdingPriorityForSubviewAtIndex:0] message:@"the first holding priority"];
+    [self assert:250 equals:[copy holdingPriorityForSubviewAtIndex:1] message:@"the second holding priority"];
+    [self assert:300 equals:CGRectGetWidth([arranged[0] frame]) + [copy dividerThickness] + CGRectGetWidth([arranged[1] frame]) message:@"the subviews and the divider fill the width"];
+    [self assert:0 equals:CGRectGetMinX([arranged[0] frame]) message:@"the first subview starts at the leading edge"];
+    [self assert:CGRectGetMaxX([arranged[0] frame]) + [copy dividerThickness] equals:CGRectGetMinX([arranged[1] frame]) message:@"the second subview starts after the divider"];
+}
+
 @end
 
 // MARK: -
