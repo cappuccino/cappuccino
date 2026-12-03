@@ -308,8 +308,6 @@ var NULL_THEME = {};
 
     if (_themeAttributes)
     {
-        var theme = [self theme];
-
         for (var attributeName in _themeAttributes)
         {
             if (_themeAttributes.hasOwnProperty(attributeName))
