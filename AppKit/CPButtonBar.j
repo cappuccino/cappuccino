@@ -82,6 +82,18 @@ var ButtonBarItemSetBordered = function(anItem, shouldBeBordered)
         [anItem setBordered:shouldBeBordered];
 };
 
+/*
+    Returns the setting the archive holds for aKey, or, when it holds none, the value of
+    the theme attribute that -initWithFrame: reads for the same setting.
+*/
+var ButtonBarDecodedBool = function(aButtonBar, aCoder, aKey, anAttributeName)
+{
+    if ([aCoder containsValueForKey:aKey])
+        return !![aCoder decodeBoolForKey:aKey];
+
+    return !![aButtonBar currentValueForThemeAttribute:anAttributeName];
+};
+
 @protocol CPButtonBarDelegate <CPObject>
 
 @optional
@@ -1145,15 +1157,23 @@ var CPButtonBarHasLeftResizeControlKey       = @"CPButtonBarHasLeftResizeControl
 {
     if (self = [super initWithCoder:aCoder])
     {
+        /*
+            2026-12-03: the four settings that -initWithFrame: takes from the theme were
+            decoded with -decodeBoolForKey:, which gives NO for a missing key. A button bar
+            placed in Interface Builder is a custom view of class CPButtonBar, and its archive
+            holds none of these keys, so it lost the theme's bordered buttons, separator and
+            automatic resize control. The cause was that decoding did not tell a missing key
+            from a stored NO. A missing key now keeps the theme's value.
+        */
         _hasLeftResizeControl       = [aCoder decodeBoolForKey:CPButtonBarHasLeftResizeControlKey];
         _hasRightResizeControl      = [aCoder decodeBoolForKey:CPButtonBarHasRightResizeControlKey];
-        _automaticResizeControl     = [aCoder decodeBoolForKey:CPButtonBarAutomaticResizeControlKey];
+        _automaticResizeControl     = ButtonBarDecodedBool(self, aCoder, CPButtonBarAutomaticResizeControlKey, @"auto-resize-control");
         _hasResizeControl           = [aCoder decodeBoolForKey:CPButtonBarHasResizeControlKey];
         _resizeControlIsLeftAligned = [aCoder decodeBoolForKey:CPButtonBarResizeControlIsLeftAlignedKey];
 
-        [self setButtonsAreBordered:!![aCoder decodeBoolForKey:CPButtonBarButtonsAreBorderedKey]];
-        [self setDrawsSeparator:    !![aCoder decodeBoolForKey:CPButtonBarDrawsSeparatorKey]];
-        [self setIsTransparent:     !![aCoder decodeBoolForKey:CPButtonBarIsTransparentKey]];
+        [self setButtonsAreBordered:ButtonBarDecodedBool(self, aCoder, CPButtonBarButtonsAreBorderedKey, @"bordered-buttons")];
+        [self setDrawsSeparator:    ButtonBarDecodedBool(self, aCoder, CPButtonBarDrawsSeparatorKey, @"draws-separator")];
+        [self setIsTransparent:     ButtonBarDecodedBool(self, aCoder, CPButtonBarIsTransparentKey, @"is-transparent")];
 
         _buttons                    = [aCoder decodeObjectForKey:CPButtonBarButtonsKey] || @[];
         _rightButtons               = [aCoder decodeObjectForKey:CPButtonBarRightButtonsKey] || [];

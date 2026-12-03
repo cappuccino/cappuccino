@@ -158,4 +158,41 @@
     [self assert:buttonBar equals:[button superview]];
 }
 
+/*
+    A button bar placed in Interface Builder is a custom view of class CPButtonBar, so its
+    archive holds only the keys of CPView. It must take the same layout settings from the
+    theme as a bar made in code.
+*/
+- (void)testAButtonBarDecodedWithoutItsKeysTakesTheThemeSettings
+{
+    var data = [CPKeyedArchiver archivedDataWithRootObject:[[CPView alloc] initWithFrame:CGRectMake(0.0, 0.0, 300.0, 26.0)]],
+        unarchiver = [[CPKeyedUnarchiver alloc] initForReadingWithData:data];
+
+    [unarchiver setClass:CPButtonBar forClassName:@"CPView"];
+
+    var decodedBar = [unarchiver decodeObjectForKey:@"root"];
+
+    [unarchiver finishDecoding];
+
+    [self assertTrue:[decodedBar isKindOfClass:CPButtonBar] message:@"precondition: the archive decodes as a button bar"];
+    [self assert:[buttonBar buttonsAreBordered] equals:[decodedBar buttonsAreBordered] message:@"bordered buttons"];
+    [self assert:[buttonBar drawsSeparator] equals:[decodedBar drawsSeparator] message:@"separator"];
+    [self assert:[buttonBar isTransparent] equals:[decodedBar isTransparent] message:@"transparency"];
+    [self assert:[buttonBar automaticResizeControl] equals:[decodedBar automaticResizeControl] message:@"automatic resize control"];
+}
+
+/*
+    A setting the archive holds wins over the theme, also when it is NO.
+*/
+- (void)testAButtonBarKeepsArchivedSettingsThatDifferFromTheTheme
+{
+    [buttonBar setButtonsAreBordered:![buttonBar buttonsAreBordered]];
+    [buttonBar setDrawsSeparator:![buttonBar drawsSeparator]];
+
+    var decodedBar = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:buttonBar]];
+
+    [self assert:[buttonBar buttonsAreBordered] equals:[decodedBar buttonsAreBordered] message:@"bordered buttons"];
+    [self assert:[buttonBar drawsSeparator] equals:[decodedBar drawsSeparator] message:@"separator"];
+}
+
 @end
