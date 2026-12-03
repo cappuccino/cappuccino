@@ -162,7 +162,13 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
     [_horizontalScrollView setAutohidesScrollers:YES];
     [_horizontalScrollView setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
 
-    _contentView = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 0, CGRectGetHeight([self bounds]))];
+    /*
+        The columns fill the visible height of the scroll view, which is its clip
+        view's height. The content view took the browser's height, so where the
+        theme gives the scroll view a content inset, the content view was taller
+        than the clip view and could scroll.
+    */
+    _contentView = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 0, CGRectGetHeight([[_horizontalScrollView contentView] bounds]))];
     [_contentView setAutoresizingMask:CPViewHeightSizable];
 
     [_horizontalScrollView setDocumentView:_contentView];
@@ -400,9 +406,14 @@ var CPBrowserDelegate_browser_acceptDrop_atRow_column_dropOperation_            
 
 - (void)tile
 {
+    /*
+        The height comes from the clip view, not from the content view itself, so
+        that tile gives the columns the visible height whatever the content view's
+        height was.
+    */
     var xOrigin = 0,
         scrollerWidth = [CPScroller scrollerWidth],
-        height = CGRectGetHeight([_contentView bounds]);
+        height = CGRectGetHeight([[_horizontalScrollView contentView] bounds]);
 
     for (var i = 0, count = _tableViews.length; i < count; i++)
     {

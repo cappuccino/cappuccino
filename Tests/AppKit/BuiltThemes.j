@@ -141,3 +141,36 @@ function BuiltThemeNamed(aName)
 
     return nil;
 }
+
+/*
+    Returns a copy of the built theme with a name, in which one theme attribute of a
+    view class has another value, or nil when no built theme has that name. The built
+    theme does not change, so other tests still see it as it was built.
+*/
+function BuiltThemeWithValue(aName, aViewClass, anAttributeName, aValue)
+{
+    var builtTheme = BuiltThemeNamed(aName);
+
+    if (!builtTheme)
+        return nil;
+
+    var theme = [[CPTheme alloc] initWithName:aName + @" with " + [aViewClass className] + @" " + anAttributeName],
+        attributesByClass = builtTheme._attributes,
+        classNames = [attributesByClass allKeys];
+
+    for (var i = 0; i < classNames.length; i++)
+    {
+        var attributes = [attributesByClass objectForKey:classNames[i]],
+            names = [attributes allKeys];
+
+        for (var j = 0; j < names.length; j++)
+            [theme _recordAttribute:[attributes objectForKey:names[j]] forClass:classNames[i]];
+    }
+
+    var template = [[aViewClass alloc] initWithFrame:CGRectMake(0.0, 0.0, 100.0, 100.0)];
+
+    [template setValue:aValue forThemeAttribute:anAttributeName];
+    [theme takeThemeFromObject:template];
+
+    return theme;
+}

@@ -1,5 +1,7 @@
 @import <AppKit/AppKit.j>
 
+@import "BuiltThemes.j"
+
 @class CPBrowserDelegate
 
 @implementation CPBrowserTest : OJTestCase
@@ -36,6 +38,38 @@
     [browser addColumn];
     [self assert:".1.1" equals:[browser itemAtRow:0 inColumn:1]];
     [self assert:".1.2" equals:[browser itemAtRow:1 inColumn:1]];
+}
+
+/*
+    The columns fill the visible height of the browser's scroll view. Where the theme
+    gives a scroll view without a border a content inset, the visible height is the
+    clip view's height, which is less than the browser's height.
+*/
+- (void)testTheColumnsFillTheVisibleHeightWhereTheScrollViewHasAContentInset
+{
+    var theme = BuiltThemeWithValue(@"Aristo3", CPScrollView, @"content-inset-no-border", CGInsetMake(1.0, 1.0, 1.0, 1.0)),
+        previousTheme = [CPTheme defaultTheme];
+
+    [self assertNotNull:theme message:@"The built blends hold no Aristo3 theme. Build the themes first."];
+    [CPTheme setDefaultTheme:theme];
+
+    try
+    {
+        var insetBrowser = [[CPBrowser alloc] initWithFrame:CGRectMake(0, 0, 500, 300)];
+
+        [insetBrowser setDelegate:delegate];
+
+        var scrollView = insetBrowser._horizontalScrollView,
+            visibleHeight = CGRectGetHeight([[scrollView contentView] bounds]);
+
+        [self assert:298 equals:visibleHeight message:@"The clip view leaves the content inset free"];
+        [self assert:visibleHeight equals:CGRectGetHeight([[scrollView documentView] frame]) message:@"The content view has the visible height"];
+        [self assert:visibleHeight equals:CGRectGetHeight([[[insetBrowser tableViewInColumn:0] enclosingScrollView] frame]) message:@"The column has the visible height"];
+    }
+    finally
+    {
+        [CPTheme setDefaultTheme:previousTheme];
+    }
 }
 
 - (void)testCoding
