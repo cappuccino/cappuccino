@@ -28,3 +28,4 @@ node_modules
 /dist/cappuccino/bin
 Tests/Manual/.Frameworks
 /Tests/Manual/index.html
+/Integration-Test-Snapshots
