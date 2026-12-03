@@ -1137,22 +1137,28 @@ CPTokenFieldDeleteButtonType     = 1;
     if (textFieldContentView)
         [textFieldContentView setHidden:[self stringValue] !== @""];
 
+    var frame = [self frame],
+        tokens = [self _tokens];
+
+    // Hack to make sure we are handling an array
+    if (![tokens isKindOfClass:[CPArray class]])
+        return;
+
     /*
         The tokens wrap at the visible width of the scroll view, which is its clip
         view's width. The document view took the scroll view's width, and only when
         its height changed, so where the theme gives the scroll view a content inset
         it was wider than the clip view and could scroll sideways.
+
+        2026-12-03: the clip view was read before the return above. nib2cib builds a
+        token field without its scroll view and sets its font, which lays it out, so the
+        read of a missing clip view threw and stopped every conversion. The document
+        view is sized after the return again, where it was before.
     */
-    var frame = [self frame],
-        contentView = [_tokenScrollView documentView],
-        visibleWidth = CGRectGetWidth([[_tokenScrollView contentView] bounds]),
-        tokens = [self _tokens];
+    var contentView = [_tokenScrollView documentView],
+        visibleWidth = CGRectGetWidth([[_tokenScrollView contentView] bounds]);
 
     [contentView setFrameSize:CGSizeMake(visibleWidth, CGRectGetHeight([contentView bounds]))];
-
-    // Hack to make sure we are handling an array
-    if (![tokens isKindOfClass:[CPArray class]])
-        return;
 
     // Move each token into the right position.
     var contentRect = CGRectMakeCopy([contentView bounds]),
