@@ -68,6 +68,20 @@
 
         _archivedDataViews = [aCoder decodeObjectForKey:@"NSTableViewArchivedReusableViewsKey"];
 
+        /*
+            2026-12-03: ibtool stores a row view prototype under AppKit's
+            NSTableViewRowViewKey. CPTableView looks for it under CPTableViewRowViewKey, so the
+            entry is renamed; the cell view prototypes keep their identifiers.
+        */
+        var rowViewPrototype = [_archivedDataViews objectForKey:@"NSTableViewRowViewKey"];
+
+        if (rowViewPrototype)
+        {
+            _archivedDataViews = [_archivedDataViews mutableCopy];
+            [_archivedDataViews removeObjectForKey:@"NSTableViewRowViewKey"];
+            [_archivedDataViews setObject:rowViewPrototype forKey:CPTableViewRowViewKey];
+        }
+
         _intercellSpacing = CGSizeMake([aCoder decodeFloatForKey:@"NSIntercellSpacingWidth"],
                                        [aCoder decodeFloatForKey:@"NSIntercellSpacingHeight"]);
 

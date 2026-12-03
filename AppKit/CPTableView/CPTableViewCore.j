@@ -118,6 +118,13 @@ CPTableViewSolidVerticalGridLineMask    = 1 << 0;
 CPTableViewSolidHorizontalGridLineMask  = 1 << 1;
 
 /*
+    The identifier of a row view prototype in a view-based table archive: AppKit's
+    NSTableViewRowViewKey. A table view whose delegate gives no row view makes its row views
+    from this prototype, when the archive holds one.
+*/
+CPTableViewRowViewKey                   = @"CPTableViewRowViewKey";
+
+/*
     The layers of the drawing pass, back to front. A table view subclass that overrides the
     method of a layer draws that layer and each layer in front of it on a canvas; the row
     views and the table view's own views stop drawing those layers. Private.

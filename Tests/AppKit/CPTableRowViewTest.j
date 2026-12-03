@@ -140,6 +140,37 @@ var RowViewTestDragType = @"RowViewTestDragType";
 
 @end
 
+/*
+    Stands in for the CPCib of a prototype in a view-based table archive: each instantiation
+    gives one new view of its class as its top-level object.
+*/
+@implementation _RowViewTestPrototypeCib : CPObject
+{
+    Class       viewClass;
+    CPInteger   instancesMade   @accessors;
+}
+
+- (id)initWithViewClass:(Class)aViewClass
+{
+    if (self = [super init])
+    {
+        viewClass = aViewClass;
+        instancesMade = 0;
+    }
+
+    return self;
+}
+
+- (BOOL)instantiateCibWithOwner:(id)anOwner topLevelObjects:(CPArray)topLevelObjects
+{
+    instancesMade++;
+    [topLevelObjects addObject:[[viewClass alloc] initWithFrame:CGRectMakeZero()]];
+
+    return YES;
+}
+
+@end
+
 @implementation _RowViewTestDraggingInfo : CPObject
 {
     CPPasteboard    draggingPasteboard  @accessors;
@@ -629,6 +660,34 @@ var RowViewTestDragType = @"RowViewTestDragType";
     [self reload];
 
     [self assert:10 equals:[delegate rowViewsMade]];
+}
+
+/*
+    A view-based table from a xib holds a cell view prototype for each column and can hold a
+    row view prototype under CPTableViewRowViewKey (AppKit's NSTableViewRowViewKey). When the
+    delegate gives no row view, the table view makes its row views from that prototype, as
+    NSTableView does, and reuses them through the identifier.
+*/
+- (void)testATableWithARowViewPrototypeMakesItsRowViewsFromIt
+{
+    var prototype = [[_RowViewTestPrototypeCib alloc] initWithViewClass:[_RowViewTestRowView class]],
+        cellPrototype = [[_RowViewTestPrototypeCib alloc] initWithViewClass:[CPTableCellView class]];
+
+    tableView._archivedDataViews = @{ CPTableViewRowViewKey: prototype, @"Column": cellPrototype };
+    [tableView _updateIsViewBased];
+    [self reload];
+
+    for (var row = 0; row < 5; row++)
+    {
+        var rowView = [self rowViewAtRow:row];
+
+        [self assert:[_RowViewTestRowView class] equals:[rowView class] message:@"row " + row];
+        [self assert:CPTableViewRowViewKey equals:[rowView identifier] message:@"the identifier of row " + row];
+    }
+
+    [self reload];
+
+    [self assert:5 equals:[prototype instancesMade] message:@"the row views are reused after a reload"];
 }
 
 - (void)testTheRowOfAProposedDropIsTheTargetForTheDrop

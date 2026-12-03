@@ -364,6 +364,16 @@
     var isFillerRow = aRow >= [self numberOfRows],
         rowView = isFillerRow ? nil : [self _sendDelegateRowViewForRow:aRow];
 
+    /*
+        2026-12-03: a row view prototype in the archive was never used, so a view-based table
+        from a xib drew its rows with the default row view. As in AppKit, a table view whose
+        delegate gives no row view makes it from the prototype with the identifier
+        CPTableViewRowViewKey. The check of the archive comes first, so that a table without
+        a prototype does not ask its bundle for a cib of that name.
+    */
+    if (!rowView && !isFillerRow && [_archivedDataViews objectForKey:CPTableViewRowViewKey])
+        rowView = [self makeViewWithIdentifier:CPTableViewRowViewKey owner:_delegate];
+
     if (rowView)
         [rowView _setMadeByTableView:NO];
     else
