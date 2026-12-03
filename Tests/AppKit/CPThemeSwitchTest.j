@@ -215,12 +215,21 @@ var ThemeSwitchVariant = nil,
     differ. Each picker is given the same date, so that only the theme can make them
     differ.
 */
+/*
+    Makes a view of a class and asks for its layout, which the display server runs.
+    2026-12-03: a new view outside a window does not ask for layout itself. The view
+    switched to a theme was laid out by the theme change and the view made under that
+    theme was not, so values that only layout sets, such as the background of a CPBox,
+    were reported as differences. Both views are now laid out under their theme.
+*/
 - (CPView)newViewOfClassNamed:(CPString)aClassName
 {
     var view = [[CPClassFromString(aClassName) alloc] initWithFrame:CGRectMake(0.0, 0.0, 100.0, 100.0)];
 
     if ([view respondsToSelector:@selector(setDateValue:)])
         [view setDateValue:[CPDate dateWithTimeIntervalSince1970:0]];
+
+    [view setNeedsLayout];
 
     return view;
 }
