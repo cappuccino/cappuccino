@@ -922,9 +922,16 @@ var /* FILE = require("file"), */
     } else {
         themeBundle.addEventListener("load", loadFunction);
 
-        themeBundle.addEventListener("error", function()
+        /*
+            2026-12-03: this logged the bundle object, which prints as "[object Object]", and
+            dropped the event's error, so a failed theme load gave neither the path nor the
+            cause. It now logs both.
+        */
+        themeBundle.addEventListener("error", function(anEvent)
         {
-            CPLog.error("Could not find bundle: " + themeBundle);
+            var error = anEvent && anEvent.error;
+
+            CPLog.error("Could not load the theme bundle at " + path + ": " + error + (error && error.stack ? "\n" + error.stack : ""));
         });
 
         themeBundle.load();
