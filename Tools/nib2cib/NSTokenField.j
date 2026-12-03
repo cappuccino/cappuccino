@@ -44,6 +44,14 @@
 
     // Uncomment if we add support for token styles.
     // _style = [cell tokenStyle];
+
+    /*
+        2026-12-03: the completion delay set in Interface Builder was not read, so every
+        token field from a xib had the class default. The cell holds it as NSCompletionDelay,
+        in seconds; a cell without the key keeps the class default.
+    */
+    if ([cell hasCompletionDelay])
+        [self setCompletionDelay:[cell completionDelay]];
 }
 
 @end
@@ -73,7 +81,9 @@
 
 @implementation NSTokenFieldCell : NSTextFieldCell
 {
-    int _tokenStyle  @accessors(readonly, getter=tokenStyle);
+    int             _tokenStyle         @accessors(readonly, getter=tokenStyle);
+    BOOL            _hasCompletionDelay @accessors(readonly, getter=hasCompletionDelay);
+    CPTimeInterval  _completionDelay    @accessors(readonly, getter=completionDelay);
 }
 
 - (id)initWithCoder:(CPCoder)aCoder
@@ -83,6 +93,8 @@
     if (self)
     {
         _tokenStyle = [aCoder decodeIntForKey:@"NSTokenStyle"];
+        _hasCompletionDelay = [aCoder containsValueForKey:@"NSCompletionDelay"];
+        _completionDelay = [aCoder decodeDoubleForKey:@"NSCompletionDelay"];
     }
 
     return self;
