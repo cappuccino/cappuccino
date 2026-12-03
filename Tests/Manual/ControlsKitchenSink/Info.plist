@@ -7,7 +7,7 @@
 	<key>CPApplicationDelegateClass</key>
 	<string>AppController</string>
 	<key>CPBundleName</key>
-	<string>KitchenSink Aristo3</string>
+	<string>Controls Kitchen Sink</string>
 	<key>CPPrincipalClass</key>
 	<string>CPApplication</string>
 </dict>

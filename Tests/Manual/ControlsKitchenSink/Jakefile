@@ -1,6 +1,6 @@
 /*
  * Jakefile
- * ThemeKitchenSinkA3
+ * ControlsKitchenSink
  *
  */
 
@@ -13,7 +13,7 @@ var ENV = process.env,
     app = CAPPUCCINO.Jake.applicationtask.app,
     configuration = ENV["CONFIG"] || ENV["CONFIGURATION"] || ENV["c"] || "Debug",
     OS = require("os"),
-    projectName = "ThemeKitchenSinkA3";
+    projectName = "ControlsKitchenSink";
 
 app (projectName, function(task)
 {
@@ -22,15 +22,15 @@ app (projectName, function(task)
     if (configuration === "Debug")
         ENV["OBJJ_INCLUDE_PATHS"] = path.join(ENV["OBJJ_INCLUDE_PATHS"], configuration);
 
-    task.setBuildIntermediatesPath(path.join("Build", "ThemeKitchenSinkA3.build", configuration));
+    task.setBuildIntermediatesPath(path.join("Build", "ControlsKitchenSink.build", configuration));
     task.setBuildPath(path.join("Build", configuration));
 
-    task.setProductName("ThemeKitchenSinkA3");
-    task.setIdentifier("com.yourcompany.ThemeKitchenSinkA3");
+    task.setProductName("ControlsKitchenSink");
+    task.setIdentifier("dev.cappuccino.ControlsKitchenSink");
     task.setVersion("1.0");
     task.setAuthor("SlevenBits, Ltd.");
     task.setEmail("feedback @nospam@ yourcompany.com");
-    task.setSummary("ThemeKitchenSinkA3");
+    task.setSummary("ControlsKitchenSink");
     task.setSources(new FileList("**/*.j").exclude(path.join("Build", "**")).exclude(path.join("Frameworks", "Source", "**")));
     task.setResources(new FileList("Resources/**"));
     task.setIndexFilePath("index.html");
@@ -84,13 +84,13 @@ task ("deploy", ["release"], function()
 task ("desktop", ["release"], function()
 {
     fs.mkdirSync(path.join("Build", "Desktop", projectName), { recursive: true });
-    require("@objj/nativehost").buildNativeHost(path.join("Build", "Release", projectName), path.join("Build", "Desktop", projectName, "ThemeKitchenSinkA3.app"));
+    require("@objj/nativehost").buildNativeHost(path.join("Build", "Release", projectName), path.join("Build", "Desktop", projectName, "ControlsKitchenSink.app"));
     printResults("Desktop")
 });
 
 task ("run-desktop", ["desktop"], function()
 {
-    cp.execSync([path.join("Build", "Desktop", projectName, "ThemeKitchenSinkA3.app", "Contents", "MacOS", "NativeHost"), "-i"].join(" "), { stdio: "inherit" });
+    cp.execSync([path.join("Build", "Desktop", projectName, "ControlsKitchenSink.app", "Contents", "MacOS", "NativeHost"), "-i"].join(" "), { stdio: "inherit" });
 });
 
 function printResults(configuration)
@@ -100,11 +100,16 @@ function printResults(configuration)
     console.log("----------------------------");
 }
 
+/*
+    Records the application's size in its built Info.plist. It read the configuration from
+    configuration, which only the debug and release tasks set, so a plain build
+    failed with an undefined path. It now uses the configuration the Jakefile resolved.
+*/
 function updateApplicationSize()
 {
     console.log("Calculating application file sizes...");
 
-    var contents = fs.readFileSync(path.join("Build", ENV["CONFIGURATION"], projectName, "Info.plist"), { encoding: "utf8" }),
+    var contents = fs.readFileSync(path.join("Build", configuration, projectName, "Info.plist"), { encoding: "utf8" }),
         format = CFPropertyList.sniffedFormatOfString(contents),
         plist = CFPropertyList.propertyListFromString(contents),
         totalBytes = {executable:0, data:0, mhtml:0};
@@ -112,7 +117,7 @@ function updateApplicationSize()
     // Get the size of all framework executables and sprite data
     var frameworksDir = "Frameworks";
 
-    if (ENV["CONFIGURATION"] === "Debug")
+    if (configuration === "Debug")
         frameworksDir = path.join(frameworksDir, "Debug");
 
     var frameworks = fs.existsSync(frameworksDir) ? fs.readdirSync(frameworksDir) : [];
@@ -124,10 +129,14 @@ function updateApplicationSize()
     });
 
     // Read in the default theme name, and attempt to get its size
-    var themeName = plist.valueForKey("CPDefaultTheme") || "Aristo2",
+    /*
+        Aristo3 is the default theme, and it is built into AppKit like Aristo and Aristo2, so
+        its size was not counted.
+    */
+    var themeName = plist.valueForKey("CPDefaultTheme") || "Aristo3",
         themePath = nil;
 
-    if (themeName === "Aristo" || themeName === "Aristo2")
+    if (themeName === "Aristo" || themeName === "Aristo2" || themeName === "Aristo3")
         themePath = path.join(frameworksDir, "AppKit", "Resources", themeName + ".blend");
     else
         themePath = path.join("Frameworks", "Resources", themeName + ".blend");
@@ -136,7 +145,7 @@ function updateApplicationSize()
         addBundleFileSizes(themePath, totalBytes);
 
     // Add sizes for the app
-    addBundleFileSizes(path.join("Build", ENV["CONFIGURATION"], projectName), totalBytes);
+    addBundleFileSizes(path.join("Build", configuration, projectName), totalBytes);
 
     console.log("Executables: " + totalBytes.executable + ", sprite data: " + totalBytes.data + ", total: " + (totalBytes.executable + totalBytes.data));
 
@@ -148,7 +157,7 @@ function updateApplicationSize()
 
     plist.setValueForKey("CPApplicationSize", dict);
 
-    fs.writeFileSync(path.join("Build", ENV["CONFIGURATION"], projectName, "Info.plist"), CFPropertyList.stringFromPropertyList(plist, format), { encoding: "utf8" });
+    fs.writeFileSync(path.join("Build", configuration, projectName, "Info.plist"), CFPropertyList.stringFromPropertyList(plist, format), { encoding: "utf8" });
 }
 
 function addBundleFileSizes(bundlePath, totalBytes)

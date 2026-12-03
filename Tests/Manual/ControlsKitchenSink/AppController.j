@@ -1,6 +1,6 @@
 /*
  * AppController.j
- * KitchenSink in Code
+ * ControlsKitchenSink
  *
  * Created by Daniel Böhringer 2026.
  * Refactored: Fixed RuleEditor action handling.
@@ -20,6 +20,11 @@
 
 @import <Foundation/Foundation.j>
 @import <AppKit/AppKit.j>
+
+/*
+    RuleDelegate is defined below the window controller that holds one, so it is declared here.
+*/
+@class RuleDelegate
 
 // --------------------------------------------------------------------------------
 // KitchenSinkWindowController
@@ -1426,6 +1431,16 @@
 // AppController
 // --------------------------------------------------------------------------------
 
+/*
+    The application's appearance: Light, Dark, or Auto, which follows the system. The choice
+    is made in View > Appearance, kept in the user defaults under KitchenSinkAppearanceKey as
+    the index of the choice, and applied at launch before any window shows.
+*/
+var KitchenSinkAppearanceKey    = @"KitchenSinkAppearance",
+    KitchenSinkAppearanceNames  = [CPAppearanceNameAqua, CPAppearanceNameDarkAqua, nil],
+    KitchenSinkAppearanceTitles = [@"Light", @"Dark", @"Auto"],
+    KitchenSinkAutoAppearance   = 2;
+
 @implementation AppController : CPObject
 {
     CPArray windows;
@@ -1439,6 +1454,20 @@
 - (void)applicationDidFinishLaunching:(CPNotification)aNotification
 {
     windows = [];
+
+    [self applyAppearanceChoice:[self savedAppearanceChoice]];
+
+    /*
+        The Window menu is made before the windows, so that AppKit lists each window in it as
+        the window is ordered front.
+    */
+    var windowMenu = [[CPMenu alloc] initWithTitle:@"Window"];
+
+    [windowMenu addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
+    [windowMenu addItemWithTitle:@"Zoom" action:@selector(performZoom:) keyEquivalent:@""];
+    [windowMenu addItem:[CPMenuItem separatorItem]];
+    [windowMenu addItemWithTitle:@"Bring All to Front" action:@selector(arrangeInFront:) keyEquivalent:@""];
+    [CPApp setWindowsMenu:windowMenu];
 
     var winWidth = 480.0,
         winHeight = 450.0,
@@ -1480,7 +1509,7 @@
     [mainMenu setSubmenu:editMenu forItem:item];
 
     // Format Menu
-    item = [mainMenu insertItemWithTitle:@"Format" action:nil keyEquivalent:nil atIndex:0];
+    item = [mainMenu insertItemWithTitle:@"Format" action:nil keyEquivalent:nil atIndex:[mainMenu numberOfItems]];
     var formatMenu = [[CPMenu alloc] initWithTitle:@"Format Menu"];
     
     [formatMenu addItemWithTitle:@"Font panel" action:@selector(orderFrontFontPanel:) keyEquivalent:@"t"];
@@ -1501,7 +1530,76 @@
 
     [mainMenu setSubmenu:formatMenu forItem:item];
 
+    // View Menu
+    item = [mainMenu insertItemWithTitle:@"View" action:nil keyEquivalent:nil atIndex:[mainMenu numberOfItems]];
+
+    var viewMenu = [[CPMenu alloc] initWithTitle:@"View Menu"],
+        appearanceItem = [viewMenu addItemWithTitle:@"Appearance" action:nil keyEquivalent:@""],
+        appearanceMenu = [[CPMenu alloc] initWithTitle:@"Appearance"],
+        savedChoice = [self savedAppearanceChoice];
+
+    for (var i = 0; i < KitchenSinkAppearanceTitles.length; i++)
+    {
+        var choiceItem = [appearanceMenu addItemWithTitle:KitchenSinkAppearanceTitles[i] action:@selector(chooseAppearance:) keyEquivalent:@""];
+
+        [choiceItem setTarget:self];
+        [choiceItem setTag:i];
+        [choiceItem setState:i === savedChoice ? CPOnState : CPOffState];
+    }
+
+    [viewMenu setSubmenu:appearanceMenu forItem:appearanceItem];
+    [mainMenu setSubmenu:viewMenu forItem:item];
+
+    // Window Menu
+    item = [mainMenu insertItemWithTitle:@"Window" action:nil keyEquivalent:nil atIndex:[mainMenu numberOfItems]];
+    [mainMenu setSubmenu:windowMenu forItem:item];
+
+    /*
+        The application menu comes first and is named after the application. About opens the
+        standard About panel, which takes its name and version from Info.plist.
+    */
+    var applicationName = [[CPBundle mainBundle] objectForInfoDictionaryKey:@"CPBundleName"],
+        applicationMenu = [[CPMenu alloc] initWithTitle:applicationName];
+
+    [applicationMenu addItemWithTitle:@"About " + applicationName action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+
+    item = [mainMenu insertItemWithTitle:applicationName action:nil keyEquivalent:nil atIndex:0];
+    [mainMenu setSubmenu:applicationMenu forItem:item];
+
     [CPMenu setMenuBarVisible:YES];
+}
+
+/*
+    Returns the index of the appearance kept in the user defaults, or Auto when none is kept.
+*/
+- (int)savedAppearanceChoice
+{
+    var choice = [[CPUserDefaults standardUserDefaults] objectForKey:KitchenSinkAppearanceKey];
+
+    return choice == nil ? KitchenSinkAutoAppearance : choice;
+}
+
+/*
+    Light and Dark set the application's appearance. Auto sets none, so the application takes
+    the system appearance and follows it when it changes.
+*/
+- (void)applyAppearanceChoice:(int)aChoice
+{
+    var name = KitchenSinkAppearanceNames[aChoice];
+
+    [CPApp setAppearance:name ? [CPAppearance appearanceNamed:name] : nil];
+}
+
+- (void)chooseAppearance:(id)sender
+{
+    var choice = [sender tag],
+        items = [[sender menu] itemArray];
+
+    for (var i = 0; i < items.length; i++)
+        [items[i] setState:[items[i] tag] === choice ? CPOnState : CPOffState];
+
+    [[CPUserDefaults standardUserDefaults] setObject:choice forKey:KitchenSinkAppearanceKey];
+    [self applyAppearanceChoice:choice];
 }
 
 @end
