@@ -84,11 +84,20 @@ var CPTableViewDataSourceKey                = @"CPTableViewDataSourceKey",
         if (CGSizeEqualToSize(_intercellSpacing, CGSizeMakeZero()))
             _intercellSpacing = CGSizeMake(3.0, 2.0);
 
-        [self setGridColor:[aCoder decodeObjectForKey:CPTableViewGridColorKey]];
+        /*
+            The archive holds the grid colour and the alternating row colours only when the
+            table had colours of its own. The encoder wrote the theme's colours for every
+            table, so a decoded table kept the colours of the theme it was archived under.
+        */
+        if ([aCoder containsValueForKey:CPTableViewGridColorKey])
+            [self setGridColor:[aCoder decodeObjectForKey:CPTableViewGridColorKey]];
+
         _gridStyleMask = [aCoder decodeIntForKey:CPTableViewGridStyleMaskKey];
 
         _usesAlternatingRowBackgroundColors = [aCoder decodeObjectForKey:CPTableViewUsesAlternatingBackgroundKey];
-        [self setAlternatingRowBackgroundColors:[aCoder decodeObjectForKey:CPTableViewAlternatingRowColorsKey]];
+
+        if ([aCoder containsValueForKey:CPTableViewAlternatingRowColorsKey])
+            [self setAlternatingRowBackgroundColors:[aCoder decodeObjectForKey:CPTableViewAlternatingRowColorsKey]];
 
         _headerView = [aCoder decodeObjectForKey:CPTableViewHeaderViewKey];
         _cornerView = [aCoder decodeObjectForKey:CPTableViewCornerViewKey];
@@ -134,11 +143,15 @@ var CPTableViewDataSourceKey                = @"CPTableViewDataSourceKey",
 
     [aCoder encodeObject:_tableColumns forKey:CPTableViewTableColumnsKey];
 
-    [aCoder encodeObject:[self gridColor] forKey:CPTableViewGridColorKey];
+    if ([self _hasOwnValueForThemeAttribute:@"grid-color"])
+        [aCoder encodeObject:[self gridColor] forKey:CPTableViewGridColorKey];
+
     [aCoder encodeInt:_gridStyleMask forKey:CPTableViewGridStyleMaskKey];
 
     [aCoder encodeBool:_usesAlternatingRowBackgroundColors forKey:CPTableViewUsesAlternatingBackgroundKey];
-    [aCoder encodeObject:[self alternatingRowBackgroundColors] forKey:CPTableViewAlternatingRowColorsKey];
+
+    if ([self _hasOwnValueForThemeAttribute:@"alternating-row-colors"])
+        [aCoder encodeObject:[self alternatingRowBackgroundColors] forKey:CPTableViewAlternatingRowColorsKey];
 
     [aCoder encodeObject:_cornerView forKey:CPTableViewCornerViewKey];
     [aCoder encodeObject:_headerView forKey:CPTableViewHeaderViewKey];

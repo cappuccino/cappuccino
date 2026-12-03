@@ -1,6 +1,7 @@
 @import <AppKit/AppKit.j>
 
 @import "CPNotificationCenterHelper.j"
+@import "BuiltThemes.j"
 
 @implementation CPTableViewTest : OJTestCase
 {
@@ -740,6 +741,53 @@
     }];
 
     [self assert:enumerateViewsInRowsCall equals:4]; // Only 4 views visible
+}
+
+
+/*
+    The grid colour and the alternating row colours are theme values. A table that has no
+    colours of its own takes them from its current theme, also after a theme change and
+    after archiving.
+*/
+- (void)testATableWithoutColoursOfItsOwnTakesThemFromItsTheme
+{
+    var theme = BuiltThemeWithValue(@"Aristo3", CPTableView, @"grid-color", [CPColor redColor]);
+
+    [self assertNotNull:theme message:@"The built blends hold no Aristo3 theme. Build the themes first."];
+
+    [tableView setTheme:theme];
+
+    [self assert:[[CPColor redColor] cssString] equals:[[tableView gridColor] cssString] message:@"The grid colour follows the theme change"];
+    [self assertFalse:[tableView _hasOwnValueForThemeAttribute:@"grid-color"] message:@"A new table has no grid colour of its own"];
+    [self assertFalse:[tableView _hasOwnValueForThemeAttribute:@"alternating-row-colors"] message:@"A new table has no row colours of its own"];
+
+    var decoded = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:tableView]];
+
+    [self assertFalse:[decoded _hasOwnValueForThemeAttribute:@"grid-color"] message:@"A decoded table has no grid colour of its own"];
+    [self assertFalse:[decoded _hasOwnValueForThemeAttribute:@"alternating-row-colors"] message:@"A decoded table has no row colours of its own"];
+}
+
+/*
+    Colours that the application sets are the table's own. They stay through a theme change
+    and archiving.
+*/
+- (void)testColoursSetByTheApplicationStayThroughAThemeChangeAndArchiving
+{
+    var theme = BuiltThemeWithValue(@"Aristo3", CPTableView, @"grid-color", [CPColor redColor]),
+        rowColors = [[CPColor whiteColor], [CPColor yellowColor]];
+
+    [self assertNotNull:theme message:@"The built blends hold no Aristo3 theme. Build the themes first."];
+
+    [tableView setGridColor:[CPColor greenColor]];
+    [tableView setAlternatingRowBackgroundColors:rowColors];
+    [tableView setTheme:theme];
+
+    [self assert:[[CPColor greenColor] cssString] equals:[[tableView gridColor] cssString] message:@"The grid colour stays through the theme change"];
+
+    var decoded = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:tableView]];
+
+    [self assert:[[CPColor greenColor] cssString] equals:[[decoded gridColor] cssString] message:@"The grid colour stays through archiving"];
+    [self assert:[[CPColor yellowColor] cssString] equals:[[decoded alternatingRowBackgroundColors][1] cssString] message:@"The row colours stay through archiving"];
 }
 
 @end
