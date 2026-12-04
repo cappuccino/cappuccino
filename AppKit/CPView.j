@@ -5926,6 +5926,8 @@ Adds a constraint on the layout of the receiving view or its subviews.
     [aConstraint _setContainer:self];
     [aConstraint resolveConstant];
 
+    newConstraintFlags = [aConstraint constraintFlags];
+
     if ((newConstraintFlags & CPLayoutConstraintFirstItemSubItem) !== 0)
     {
         [[aConstraint firstItem] _setNeedsConstraintBasedLayout];
