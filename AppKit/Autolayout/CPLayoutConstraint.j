@@ -24,7 +24,6 @@
 @import <Foundation/CPArray.j>
 @import <Foundation/CPString.j>
 
-@global kiwi
 @global CPDOMAvailable
 @global AutolayoutColor
 
@@ -255,9 +254,7 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
 {
     var firstAnchor       = [self firstAnchor],
         secondAnchor      = [self secondAnchor],
-        multiplier        = [self multiplier],
-        strength          = [CPLayoutConstraintEngine _strengthForPriority:[self priority]],
-        operator          = OperatorForRelation([self relation]);
+        multiplier        = [self multiplier];
 
     _solverConstant = [self _frameBasedConstant];
 
@@ -271,7 +268,7 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
         [CPException raise:CPInvalidArgumentException format:"The lhs %@ or rhs %@ of an Equation cannot be nil", lhs_term, rhs_term];
     }
 
-    var engine_constraint = new kiwi.Constraint(lhs_term, operator, rhs_term, strength);
+    var engine_constraint = [CPLayoutConstraintEngine _solverConstraintWithExpression:lhs_term relation:[self relation] expression:rhs_term priority:[self priority]];
 
     return [engine_constraint];
 }
@@ -887,19 +884,5 @@ var CPLayoutConstraintFlags = function(aContainer, anItem)
     else
     {
         return CPLayoutConstraintFirstItemSubItem;
-    }
-};
-
-var OperatorForRelation = function(relation) {
-    switch(relation)
-    {
-        case CPLayoutRelationLessThanOrEqual    : return kiwi.Operator.Le;
-            break;
-        case CPLayoutRelationGreaterThanOrEqual : return kiwi.Operator.Ge;
-            break;
-        case CPLayoutRelationEqual              : return kiwi.Operator.Eq;
-            break;
-        default:
-            ENGINE_ERROR("Unkown relation " + relation);
     }
 };

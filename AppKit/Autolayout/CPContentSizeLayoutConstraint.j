@@ -24,7 +24,6 @@
 @import "CPLayoutConstraint.j"
 @import "CPLayoutAnchor.j"
 
-@global kiwi
 @class CPLayoutConstraintEngine
 
 const CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate = 1 << 0,
@@ -108,10 +107,9 @@ const CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate = 1 << 0,
 
     _solverConstant = constant;
 
-    let strength = [CPLayoutConstraintEngine _strengthForPriority:priority];
-    let operator = (aRelation == CPLayoutRelationGreaterThanOrEqual) ? kiwi.Operator.Ge : kiwi.Operator.Le;
+    let relation = (aRelation == CPLayoutRelationGreaterThanOrEqual) ? CPLayoutRelationGreaterThanOrEqual : CPLayoutRelationLessThanOrEqual;
 
-    return new kiwi.Constraint(variable, operator, constant, strength);
+    return [CPLayoutConstraintEngine _solverConstraintWithExpression:variable relation:relation expression:constant priority:priority];
 }
 
 - (CPArray)_createSolverConstraintsInEngine:(CPLayoutConstraintEngine)anEngine
@@ -215,13 +213,14 @@ const CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate = 1 << 0,
     let engine_constraints = [self _solverConstraintsInEngine:anEngine createIfNeeded:NO];
 
     for (let i = 0; i < engine_constraints.length; i++) {
-        let constraint = engine_constraints[i];
+        let constraint = engine_constraints[i],
+            relation = [CPLayoutConstraintEngine _relationOfSolverConstraint:constraint];
 
-        if ((_contentSizeConstraintFlags & CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate) !== 0 && constraint.op() == kiwi.Operator.Le)
+        if ((_contentSizeConstraintFlags & CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate) !== 0 && relation === CPLayoutRelationLessThanOrEqual)
         {
             [anEngine _updateSolverConstraint:constraint toPriority:_huggingPriority];
         }
-        else if ((_contentSizeConstraintFlags & CPContentSizeLayoutConstraintPendingCompressPriorityUpdate) !== 0 && constraint.op() == kiwi.Operator.Ge)
+        else if ((_contentSizeConstraintFlags & CPContentSizeLayoutConstraintPendingCompressPriorityUpdate) !== 0 && relation === CPLayoutRelationGreaterThanOrEqual)
         {
             [anEngine _updateSolverConstraint:constraint toPriority:_compressPriority];
         }

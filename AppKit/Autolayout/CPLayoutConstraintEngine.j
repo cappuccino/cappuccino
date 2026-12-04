@@ -29,11 +29,27 @@
 @import "CPLayoutConstraint.j"
 @import "kiwi.js"
 
+var kiwi = globalThis.__CPKiwi;
+delete globalThis.__CPKiwi;
+
 @global AutolayoutColor
-@global kiwi
 @global CPDOMAvailable
 @class CPView
 @typedef Solver
+
+var OperatorForRelation = function(relation) {
+    switch(relation)
+    {
+        case CPLayoutRelationLessThanOrEqual    : return kiwi.Operator.Le;
+            break;
+        case CPLayoutRelationGreaterThanOrEqual : return kiwi.Operator.Ge;
+            break;
+        case CPLayoutRelationEqual              : return kiwi.Operator.Eq;
+            break;
+        default:
+            ENGINE_ERROR("Unkown relation " + relation);
+    }
+};
 
 @implementation CPLayoutConstraintEngine : CPObject
 {
@@ -51,11 +67,20 @@
     {
         return;
     }
+}
 
-    if (!CPDOMAvailable)
++ (Constraint)_solverConstraintWithExpression:(id)lhs relation:(CPLayoutRelation)aRelation expression:(id)rhs priority:(CPLayoutPriority)aPriority
+{
+    return new kiwi.Constraint(lhs, OperatorForRelation(aRelation), rhs, [self _strengthForPriority:aPriority]);
+}
+
++ (CPLayoutRelation)_relationOfSolverConstraint:(Constraint)aConstraint
+{
+    switch (aConstraint.op())
     {
-        kiwi = exports;
-        ENGINE_INFO("Using Kiwi engine.");
+        case kiwi.Operator.Le: return CPLayoutRelationLessThanOrEqual;
+        case kiwi.Operator.Ge: return CPLayoutRelationGreaterThanOrEqual;
+        default:               return CPLayoutRelationEqual;
     }
 }
 
