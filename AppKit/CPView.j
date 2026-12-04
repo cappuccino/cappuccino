@@ -360,10 +360,7 @@ var CPViewMaxUpdateConstraintsPasses = 8;
     BOOL     _needsUpdateDeclaredConstraints            @accessors(getter=needsUpdateDeclaredConstraints);
     CPInteger _subtreeNeedsUpdateConstraint; // number of direct subviews whose subtree (themselves included) needs to update constraints
     BOOL     _requestedExtraUpdateConstraints;
-    // A regular contraint owned by a subview was added to the engine. The engine needs to solve.
-    // TODO: If the view geometry is dirty, does it need to set its frame from the current engine variables ?
     unsigned int _geometryDirtyMask;
-    Function _layoutAnchorDelegateBlock;
 
     BOOL     _engineIsUpdatingGeometry;
     BOOL     _needsConstraintBasedLayout;
@@ -5156,7 +5153,6 @@ Returns whether the receiver depends on the constraint-based layout system.
     _layoutEngineFirstBaselineOffsetFromTop = nil;
     _layoutEngineLastBaselineOffsetFromBottom = nil;
     _alignmentMetricsIntrinsicContentSize = nil;
-    _layoutAnchorDelegateBlock = NULL;
 
     _minXVariable = NULL;
     _minYVariable = NULL;
@@ -6651,31 +6647,10 @@ Updates the layout of the receiving view and its subviews based on the current v
         return [self updateConstraintsForSubtreeIfNeeded];
 }
 */
-- (Function)layoutAnchorDelegateBlock
-{
-#if DEBUG
-    let layoutEngine = [self _layoutEngine];
-#endif
-    if (_layoutAnchorDelegateBlock == NULL)
-    {
-        _layoutAnchorDelegateBlock = function(anAnchor) {
-            ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anAnchor name] + ' to ' + [anAnchor valueInEngine:layoutEngine], 'red');
-            ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> CPViewSubtreeFlagsShift) & CPViewSubtreePropagatedFlags));
-            if (_geometryDirtyMask === 0)
-                [_superview setNeedsLayout];
-
-            _geometryDirtyMask |= [anAnchor _anchorType];
-        };
-    }
-
-    return _layoutAnchorDelegateBlock;
-}
 
 - (void)_updateGeometryDirtyMask:(int)aMask
 {
-    if (_geometryDirtyMask === 0 && aMask !== 0)
-        [_superview setNeedsLayout];
-
+    [_superview setNeedsLayout];
     _geometryDirtyMask |= aMask;
 }
 

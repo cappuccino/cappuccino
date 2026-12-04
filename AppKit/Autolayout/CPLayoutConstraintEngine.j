@@ -89,7 +89,11 @@
 
 - (void)updateVariables
 {
-    _simplexSolver.updateVariables();
+    var updatedGroups = _simplexSolver.getUpdatedGroups();
+
+    updatedGroups.forEach((mask, view) => {
+        [view _updateGeometryDirtyMask:mask];
+    });
 }
 
 - (void)optimize {
@@ -316,18 +320,7 @@
     _simplexSolver = NULL;
     _delegate = NULL;
 }
-/*
-- (Variable)getVariable:(CPString)aName context:(id)aContext
-{
-    var pair = _simplexSolver._varMap.array.find(pair => pair.first.name() == aName && pair.first.context() == aContext);
-    if (typeof pair == 'undefined')
-    {
-        return NULL;
-    }
 
-    return pair.first;
-}
-*/
 - (Variable)variableWithName:(CPString)aName value:(float)aValue anchor:(id)anAnchor
 {
     if ([anAnchor _anchorType] == 8) // CPLayoutAnchorTypeComposite
@@ -343,16 +336,12 @@
 #endif
     variable.setValue(aValue); // The callback is not set yet so this will not trigger it.
     variable.setOwner(ownerId);
-    variable.setContext({type:anchorType});
 
     if (anchorDelegate !== NULL && _observesVariables)
     {
-        // If the delegate is a view, we use a faster and reusable function with -layoutAnchorDelegateBlock
-        // 10% speed gain
         if ([anchorDelegate isKindOfClass:[CPView class]] && ![anchorDelegate _hasEngineDelegate])
         {
-            let layoutAnchorDelegateBlock = [anchorDelegate layoutAnchorDelegateBlock];
-            variable.subscribe(function() { layoutAnchorDelegateBlock(anAnchor); });
+            variable.addToGroup(anchorDelegate, anchorType);
         }
         else
         {

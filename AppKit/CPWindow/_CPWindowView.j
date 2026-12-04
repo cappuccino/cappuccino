@@ -1569,23 +1569,6 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
     return _intrinsicSize;
 }
 
-- (Function)layoutAnchorDelegateBlock
-{
-#if DEBUG
-    let layoutEngine = [self _layoutEngine];
-#endif
-    if (_layoutAnchorDelegateBlock == NULL)
-    {
-        _layoutAnchorDelegateBlock = function(anchor) {
-            ENGINE_DEBUG([self _autolayoutId] + ' updated kiwi variable ' + [anchor name] + ' to ' + [anchor valueInEngine:layoutEngine], 'red');
-            ENGINE_DEBUG('_subtreeClassFlags= ' + _CPViewFlagsToString((_viewClassFlags >> 4) & 0x0F), 'blue');
-            _geometryDirtyMask |= [anchor _anchorType];
-        };
-    }
-
-    return _layoutAnchorDelegateBlock;
-}
-
 - (void)_updateGeometry
 {
     [super _updateGeometry];
