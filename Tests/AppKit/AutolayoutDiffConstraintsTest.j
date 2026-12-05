@@ -3,7 +3,7 @@
 
 /*
     Tests for +[CPLayoutConstraint diffOld:withNew:toAdd:toRemove:matches:unchangedCount:]
-    and -[CPLayoutConstraint matches:] (CPView.j, DiffConstraintsAdditions).
+    and -[CPLayoutConstraint _matching:] (CPView.j, DiffConstraintsAdditions).
 */
 @implementation AutolayoutDiffConstraintsTest : OJTestCase
 {
@@ -89,55 +89,55 @@
     return aConstraint;
 }
 
-#pragma mark -matches:
+#pragma mark -_matching:
 
 - (void)testMatchesIdentical
 {
     var c = [self leading:10];
-    [self assert:1 equals:[c matches:c]];
+    [self assert:_CPLayoutConstraintMatchIdentical|_CPLayoutConstraintMatchEqual equals:[c _matching:c]];
 }
 
 - (void)testMatchesNilOrOtherClass
 {
     var c = [self leading:10];
-    [self assert:0 equals:[c matches:nil]];
-    [self assert:0 equals:[c matches:[CPObject new]]];
+    [self assert:_CPLayoutConstraintMatchNoMatch equals:[c _matching:nil]];
+    [self assert:_CPLayoutConstraintMatchNoMatch equals:[c _matching:[CPObject new]]];
 }
 
 - (void)testMatchesEqual
 {
-    [self assert:2 equals:[[self leading:10] matches:[self leading:10]]];
+    [self assert:_CPLayoutConstraintMatchEqual equals:[[self leading:10] _matching:[self leading:10]]];
 
     // identifier is ignored when everything else is equal
     var a = [self constraint:[self leading:10] identifier:@"a" priority:500],
         b = [self constraint:[self leading:10] identifier:@"b" priority:500];
-    [self assert:2 equals:[a matches:b]];
+    [self assert:_CPLayoutConstraintMatchEqual equals:[a _matching:b]];
 }
 
 - (void)testMatchesEqualConstantConstraint
 {
-    [self assert:2 equals:[[self width:10] matches:[self width:10]]];
+    [self assert:_CPLayoutConstraintMatchEqual equals:[[self width:10] _matching:[self width:10]]];
 }
 
 - (void)testMatchesSameIdentifierDifferentConstant
 {
     var a = [self constraint:[self leading:10] identifier:@"lead" priority:CPLayoutPriorityRequired],
         b = [self constraint:[self leading:20] identifier:@"lead" priority:CPLayoutPriorityRequired];
-    [self assert:3 equals:[a matches:b]];
+    [self assert:_CPLayoutConstraintMatchUpdateAllowed equals:[a _matching:b]];
 }
 
 - (void)testMatchesSameIdentifierDifferentConstantConstraint
 {
     var a = [self constraint:[self width:10] identifier:@"w" priority:CPLayoutPriorityRequired],
         b = [self constraint:[self width:20] identifier:@"w" priority:CPLayoutPriorityRequired];
-    [self assert:3 equals:[a matches:b]];
+    [self assert:_CPLayoutConstraintMatchUpdateAllowed equals:[a _matching:b]];
 }
 
 - (void)testMatchesSameIdentifierDifferentOptionalPriority
 {
     var a = [self constraint:[self leading:10] identifier:@"lead" priority:500],
         b = [self constraint:[self leading:20] identifier:@"lead" priority:750];
-    [self assert:3 equals:[a matches:b]];
+    [self assert:_CPLayoutConstraintMatchUpdateAllowed equals:[a _matching:b]];
 }
 
 - (void)testMatchesRequiredPriorityChangeDoesNotMatch
@@ -145,29 +145,29 @@
     // Switching from/to required priority can't be done with setPriority:
     var a = [self constraint:[self leading:10] identifier:@"lead" priority:CPLayoutPriorityRequired],
         b = [self constraint:[self leading:10] identifier:@"lead" priority:750];
-    [self assert:0 equals:[a matches:b]];
-    [self assert:0 equals:[b matches:a]];
+    [self assert:_CPLayoutConstraintMatchNoMatch equals:[a _matching:b]];
+    [self assert:_CPLayoutConstraintMatchNoMatch equals:[b _matching:a]];
 }
 
 - (void)testMatchesDifferentConstantWithoutIdentifier
 {
-    // The identifier is not required to update a constraint in place.
-    [self assert:3 equals:[[self leading:10] matches:[self leading:20]]];
+    // The identifier is required to update a constraint in place.
+    [self assert:_CPLayoutConstraintMatchNoMatch equals:[[self leading:10] _matching:[self leading:20]]];
 }
 
 - (void)testMatchesDifferentOptionalPriorityWithoutIdentifier
 {
     var a = [self constraint:[self leading:10] identifier:nil priority:500],
         b = [self constraint:[self leading:10] identifier:nil priority:750];
-    [self assert:3 equals:[a matches:b]];
+    [self assert:_CPLayoutConstraintMatchNoMatch equals:[a _matching:b]];
 }
 
 - (void)testMatchesDifferentIdentifiers
 {
-    // Identifiers are ignored.
+    // Identifiers are not ignored.
     var a = [self constraint:[self leading:10] identifier:@"a" priority:CPLayoutPriorityRequired],
         b = [self constraint:[self leading:20] identifier:@"b" priority:CPLayoutPriorityRequired];
-    [self assert:3 equals:[a matches:b]];
+    [self assert:_CPLayoutConstraintMatchNoMatch equals:[a _matching:b]];
 }
 
 - (void)testMatchesDifferentAnchorsRelationMultiplier
@@ -178,9 +178,9 @@
         w1 = [[view1 widthAnchor] constraintEqualToAnchor:[container widthAnchor] multiplier:1],
         w2 = [[view1 widthAnchor] constraintEqualToAnchor:[container widthAnchor] multiplier:0.5];
 
-    [self assert:0 equals:[lead matches:top]];
-    [self assert:0 equals:[lead matches:gte]];
-    [self assert:0 equals:[w1 matches:w2]];
+    [self assert:_CPLayoutConstraintMatchNoMatch equals:[lead _matching:top]];
+    [self assert:_CPLayoutConstraintMatchNoMatch equals:[lead _matching:gte]];
+    [self assert:_CPLayoutConstraintMatchNoMatch equals:[w1 _matching:w2]];
 }
 
 #pragma mark +diffOld:withNew:...
@@ -247,7 +247,7 @@
 - (void)testDiffConstantChangeWithoutIdentifierIsMatch
 {
     [self diff:[[self leading:0]] with:[[self leading:5]]];
-    [self assertAdd:[] remove:[] matches:[[0, 0]]];
+    [self assertAdd:[0] remove:[0] matches:[]];
     [self assertUnchangedCount:0];
 }
 
@@ -318,7 +318,7 @@
     [self assertUnchangedCount:0];
 
     [matches enumerateObjectsUsingBlock:function(pair) {
-        [self assert:3 equals:[[oldCs objectAtIndex:pair[0]] matches:[newCs objectAtIndex:pair[1]]] message:@"old " + pair[0] + " paired with new " + pair[1]];
+        [self assert:_CPLayoutConstraintMatchUpdateAllowed equals:[[oldCs objectAtIndex:pair[0]] _matching:[newCs objectAtIndex:pair[1]]] message:@"old " + pair[0] + " paired with new " + pair[1]];
     }];
 }
 

@@ -6955,44 +6955,43 @@ Updates the layout of the receiving view and its subviews based on the current v
 
 @implementation CPLayoutConstraint (DiffConstraintsAdditions)
 
-/*
-    Return value 1: identical object
-                 2: Equal ignoring identifier
-                 3: Equal ignoring constant and priority, equal identifier
-                 0: None of the above
-*/
-- (CPInteger)matches:(CPLayoutConstraint)aConstraint
+_CPLayoutConstraintMatchNoMatch = 0; // No match
+_CPLayoutConstraintMatchIdentical = 1 << 0; // identical object with same address
+_CPLayoutConstraintMatchEqual = 1 << 1; // Equal ignoring identifier
+_CPLayoutConstraintMatchUpdateAllowed = 1 << 2; // Equal except different priority and/or constant, priority not switching to/from required and same non null identifier
+
+- (CPInteger)_matching:(CPLayoutConstraint)aConstraint
 {
+    let result = _CPLayoutConstraintMatchNoMatch;
+
     if (aConstraint === NULL || [aConstraint class] !== [self class])
     {
-        return 0;
+        return _CPLayoutConstraintMatchNoMatch;
     }
-    else if (self === aConstraint)
+
+    if (self === aConstraint)
     {
-        return 1;
+        result |= _CPLayoutConstraintMatchIdentical;
     }
 
-    const match_or_equal = [[aConstraint firstAnchor] isEqual:_firstAnchor] && ([aConstraint secondAnchor] === _secondAnchor || [[aConstraint secondAnchor] isEqual:_secondAnchor]) && [aConstraint relation] === _relation && [aConstraint multiplier] === _coefficient;
+    const equal_immutable_props = [[aConstraint firstAnchor] isEqual:_firstAnchor] && ([aConstraint secondAnchor] === _secondAnchor || [[aConstraint secondAnchor] isEqual:_secondAnchor]) && [aConstraint relation] === _relation && [aConstraint multiplier] === _coefficient;
 
-    if (match_or_equal) {
-        const aConstraintPiority = [aConstraint priority];
-
-        if (aConstraintPiority === _priority && [aConstraint constant] === _constant)
+    if (equal_immutable_props)
+    {
+        if ([aConstraint priority] === _priority && [aConstraint constant] === _constant)
         {
-            return 2;
+            result |= _CPLayoutConstraintMatchEqual;
         }
-        else /*if (_identifier !== NULL && [aConstraint identifier] === _identifier)*/
+        else if (_identifier !== NULL && [aConstraint identifier] === _identifier)
         {
-            if (aConstraintPiority !== _priority && (_priority === CPLayoutPriorityRequired || aConstraintPiority === CPLayoutPriorityRequired))
+            if ([aConstraint priority] === _priority || (_priority !== CPLayoutPriorityRequired && [aConstraint priority] !== CPLayoutPriorityRequired))
             {
-                return 0;
+                result |= _CPLayoutConstraintMatchUpdateAllowed;
             }
-
-            return 3;
         }
     }
 
-    return 0;
+    return result;
 }
 
 + (void)diffOld:(CPArray)oldConstraints withNew:(CPArray)newConstraints toAdd:(CPMutableIndexSet)newIndexesAdd toRemove:(CPMutableIndexSet)oldIndexesRemove matches:(CPArray)oldNewIndexesMatches unchangedCount:(Function)refCount
@@ -7032,19 +7031,20 @@ Updates the layout of the receiving view and its subviews based on the current v
                 return;
             }
 
-            let match = [old_constraint matches:new_constraint];
-            if (match === 3) // non identical new constraint object with only constant/priority differing
+            let match = [old_constraint _matching:new_constraint];
+
+            if ((match & _CPLayoutConstraintMatchEqual) !== 0) // new constraint identical or not to old one, all properties equal but ignoring identifier.
+            {
+              [newIndexesUnchanged addIndex:new_idx];
+              found = YES;
+              stopNew(YES);
+            }
+            else if ((match & _CPLayoutConstraintMatchUpdateAllowed) !== 0) // new constraint identical or not to old one, can be updated via setPriority: setConstant:
             {
                 [oldNewIndexesMatches addObject:@[old_idx, new_idx]];
                 [newIndexesMatches addIndex:new_idx];
                 found = YES;
                 stopNew(YES);
-            }
-            else if (match === 1 || match === 2) // new constraint identical or equal to old one.
-            {
-              [newIndexesUnchanged addIndex:new_idx];
-              found = YES;
-              stopNew(YES);
             }
           }];
 
