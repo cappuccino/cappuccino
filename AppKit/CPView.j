@@ -5894,30 +5894,41 @@ Adds a constraint on the layout of the receiving view or its subviews.
 // A constraint pending removal is not active but still
 // held by its container (and still in the engine): added again to the same view, the removal is cancelled; added to
 // another view, it is removed from its container first.
-- (BOOL)_addConstraint:(CPLayoutConstraint)aConstraint
+- (void)_addConstraint:(CPLayoutConstraint)aConstraint
 {
     if ([aConstraint isActive])
     {
-        return NO;
+        return;
     }
 
-    var newConstraintFlags = [aConstraint constraintFlags];
+    let newConstraintFlags = [aConstraint constraintFlags];
+    let exit = NO;
 
-    if ([_constraintsArray containsObjectIdenticalTo:aConstraint])
-    {
-        if (newConstraintFlags & CPLayoutConstraintPendingRemove)
+    [_constraintsArray enumerateObjectsUsingBlock: function (oldConstraint, oldIdx, stop) {
+        const match = [oldConstraint _matching: aConstraint];
+
+        if ((match & _CPLayoutConstraintMatchIdentical) !== 0)
         {
-            // Keeps the other pending changes (constant, priority) made while the constraint was in the engine.
             [aConstraint removeFlag:CPLayoutConstraintPendingRemove];
-            return YES;
+            stop(YES);
+            exit = YES;
         }
+        else if ((match & _CPLayoutConstraintMatchUpdateAllowed) !== 0)
+        {
+            [self _replaceConstraint: oldConstraint withMatchingConstraint: aConstraint];
+            stop(YES);
+            exit = YES;
+        }
+    }];
 
-        return NO;
+    if (exit)
+    {
+        return;
     }
 
-    var oldContainer = [aConstraint container];
+    const oldContainer = [aConstraint container];
 
-    if (oldContainer && [oldContainer isKindOfClass:[CPView class]] && [oldContainer._constraintsArray containsObjectIdenticalTo:aConstraint])
+    if (oldContainer && [oldContainer isKindOfClass:[CPView class]] && [[oldContainer _constraintsArray] containsObjectIdenticalTo:aConstraint])
     {
         [oldContainer _removeConstraintsNow:@[aConstraint] fromEngine:[oldContainer _layoutEngineIfExists]];
         newConstraintFlags = [aConstraint constraintFlags];
@@ -5946,8 +5957,31 @@ Adds a constraint on the layout of the receiving view or its subviews.
 
     [self _setNeedsConstraintBasedLayout];
     [self setNeedsUpdateConstraints:YES];
+}
 
-    return YES;
+- (void)_replaceConstraint:(CPLayoutConstraint)oldConstraint withMatchingConstraint:(CPLayoutConstraint)newConstraint
+{
+    var engine = [self _layoutEngineIfExists],
+        index = [_constraintsArray indexOfObjectIdenticalTo:oldConstraint];
+
+    [newConstraint _setContainer:self];
+    [newConstraint resolveConstant];
+
+    if (engine && [newConstraint _replaceSolverConstraintsFromConstraint:oldConstraint inEngine:engine])
+    {
+        // The solver constraints are updated in place in -updateConstraints.
+        [newConstraint setPendingFlags:CPLayoutConstraintPendingUpdateConstant | CPLayoutConstraintPendingUpdatePriority];
+    }
+    else
+    {
+        // The old constraint is not in the engine yet: the new one is added in its place.
+        [newConstraint setPendingFlags:CPLayoutConstraintPendingAdd];
+    }
+
+    [oldConstraint _setContainer:nil];
+    [_constraintsArray replaceObjectAtIndex:index withObject:newConstraint];
+
+    [self setNeedsUpdateConstraints:YES];
 }
 
 /*!
@@ -6401,7 +6435,7 @@ And get identical, added, removed, constant change, priority change
 
     while (ancestor)
     {
-        var referring = [ancestor._constraintsArray filteredArrayUsingBlock:function(aConstraint)
+        var referring = [[ancestor _constraintsArray] filteredArrayUsingBlock:function(aConstraint)
         {
             return isInSubtree([aConstraint firstItem]) || isInSubtree([aConstraint secondItem]);
         }];

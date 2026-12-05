@@ -112,7 +112,7 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     // 2. Check if the solver constraints generated from the CPLayoutConstraint are actually in the solver.
     Map                 _solverCache;
     // The frame based constant of the solver constraints (see -_updateConstantInEngine:).
-    float               _solverConstant;
+    float               _solverConstant @accessors(getter=_solverConstant);
 }
 
 + (CPSet)keyPathsForValuesAffectingValueForKey:(CPString)aKey
@@ -329,6 +329,20 @@ CPLayoutConstraintPendingUpdatePriority = 1 << 10;
     }
 
     [self didChangeValueForKey:"active"];
+}
+
+- (BOOL)_replaceSolverConstraintsFromConstraint:(CPLayoutConstraint)aConstraint inEngine:(CPLayoutConstraintEngine)anEngine
+{
+    var solverConstraints = [aConstraint _solverConstraintsInEngine:anEngine createIfNeeded:NO];
+
+    if (solverConstraints === NULL)
+        return NO;
+
+    [self _cacheSolverConstraints:solverConstraints forEngine:anEngine];
+    _solverConstant = [aConstraint _solverConstant];
+    [aConstraint _cacheSolverConstraints:NULL forEngine:anEngine];
+
+    return YES;
 }
 
 - (void)_removeFromCacheEngine:(CPLayoutConstraintEngine)anEngine
