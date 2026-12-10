@@ -230,20 +230,31 @@ var OperatorForRelation = function(relation) {
 
         if (error === "unsatisfiable constraint")
         {
-            // let conflicting_constraints = GetConflictingSolverConstraintsInConstraints(solver_constraints, _simplexSolver.getConstraints());
-            let warnings = "";
+            let conflicting_old = [];
+            let conflicting_new = NULL;
+            let calculated = NO;
 
-            // if (conflicting_constraints.length > 0) {
-            //     warnings = GetConflictingConstraintWarning(solver_constraints.map(cst => cst.toString()), conflicting_constraints, true);
-            // } else {
+            [constraints enumerateObjectsUsingBlock:function (aConstraint, idx, stop) {
+                conflicting_old = [self _getCalculatedConflictingSolverConstraintsForConstraint:aConstraint];
+                if (conflicting_old.length > 0) {
+                    calculated = YES;
+                    conflicting_new = aConstraint;
+                    stop(YES);
+                }
+            }];
+
+            if (!calculated)
+            {
                 [constraints enumerateObjectsUsingBlock:function (aConstraint, idx, stop) {
-                    let conflicting = [self _getConflictingSolverConstraintsForConstraint: aConstraint];
-                    if (conflicting.length > 0) {
-                        warnings = GetConflictingConstraintWarning([aConstraint description], conflicting, false);
+                    conflicting_old = [self _getPossibleConflictingSolverConstraintsForConstraint:aConstraint];
+                    if (conflicting_old.length > 0) {
+                        conflicting_new = aConstraint;
                         stop(YES);
                     }
                 }];
-            // }
+            }
+
+            let warnings = GetConflictingConstraintWarning(conflicting_new, conflicting_old, calculated);
 
             ENGINE_WARN("Unable to simultaneously satisfy constraints.\n" + warnings + "You can fix the problem by changing the current required priority to a lower priority.");
         }
@@ -321,8 +332,6 @@ var OperatorForRelation = function(relation) {
             ENGINE_WARN("could not remove " + description + " with error " + err);
         }
 
-        //_simplexSolver.addConstraints(solverConstraints)
-
         result = NO;
     } finally {
         return result;
@@ -394,39 +403,75 @@ var OperatorForRelation = function(relation) {
     console.log(_simplexSolver.toString());
 }
 
-- (CPArray)_getConflictingSolverConstraintsForConstraint:(CPLayoutConstraint)aConstraint
+- (CPArray)_getCalculatedConflictingSolverConstraintsForConstraint:(CPLayoutConstraint)aConstraint
 {
-    if (![aConstraint _hasRequiredPriority])
+    if ([aConstraint priority] !== CPLayoutPriorityRequired)
+    {
+        return @[];
+    }
+
+    let anchors = [[aConstraint firstAnchor] _constituentAnchors];
+
+    // Simple case where constraint is 'x == N'
+    if ([anchors count] !== 1 || [aConstraint secondAnchor] !== nil)
+    {
+        return @[];
+    }
+
+    let anchor = [anchors objectAtIndex:0];
+
+    if ([anchor _anchorType] === 8)
+    {
+        return @[];
+    }
+
+    let variable = [anchor variableInEngine:self];
+    let relation = [aConstraint relation];
+    let constant = -1 * [aConstraint _solverConstant];
+
+    let conflicting = GetConflictingSolverConstraintsForConstraint(_simplexSolver.getConstraints(), variable, OperatorForRelation(relation), constant);
+
+    if (conflicting.length === 0)
+    {
+        return @[];
+    }
+
+    return [CPArray arrayWithArray:conflicting];
+}
+
+- (CPArray)_getPossibleConflictingSolverConstraintsForConstraint:(CPLayoutConstraint)aConstraint
+{
+    if ([aConstraint priority] !== CPLayoutPriorityRequired)
     {
         return @[];
     }
 
     let anchors = [CPMutableArray arrayWithArray:[[aConstraint firstAnchor] _constituentAnchors]];
     let secondAnchor = [aConstraint secondAnchor];
+
     if (secondAnchor !== NULL)
     {
         [anchors addObjectsFromArray:[secondAnchor _constituentAnchors]];
     }
 
-    let variables = new Set();
+    let variables_array = [anchors arrayByApplyingBlock:function(anAnchor, idx) {
+        return [anAnchor variableInEngine:self];
+    }];
 
-    [anchors enumerateObjectsUsingBlock:function(anAnchor, idx) {
-        let variable = [anAnchor variableInEngine:self];
-        variables.add(variable);
-    }]
-
-    if (variables.size === 0)
+    if ([variables_array count] === 0)
     {
         return @[];
     }
+
+    let variables = new Set(variables_array);
 
     let constraintHasVariableInSet = (cst, variables_set) => {
         return cst.expression().terms().array.some(pair => variables_set.has(pair.first));
     };
 
-    let constraints = _simplexSolver.getConstraints().filter(cst => cst.strength() === kiwi.Strength.required && constraintHasVariableInSet(cst, variables));
+    let conflicting = _simplexSolver.getConstraints().filter(cst => cst.strength() === kiwi.Strength.required && constraintHasVariableInSet(cst, variables));
 
-    return [CPArray arrayWithArray:constraints];
+    return [CPArray arrayWithArray:conflicting];
 }
 
 @end
@@ -463,72 +508,72 @@ var StrengthForPriority = function(p)
 
     return kiwi.SymbolicWeight.create(level, weight);
 };
-/*
-const isSolverConstraintIncompatible = function(constraint1, constraint2) {
-    if (constraint1 === constraint2 || constraint1.strength() !== kiwi.Strength.required || constraint2.strength() !== kiwi.Strength.required)
+
+const isSolverConstraintIncompatible = function(constraint, new_variable, new_operator, new_constant) {
+    if (constraint.strength() !== kiwi.Strength.required)
+    {
+        return NO;
+    }
+
+    let terms = constraint.expression().terms();
+
+    if (terms.size() !== 1 || terms.itemAt(0).first !== new_variable)
     {
         return NO;
     }
 
     // check simple cases first.
-    const terms1 = constraint1.expression().terms(), terms2 = constraint2.expression().terms();
+    const Eq = kiwi.Operator.Eq, Le = kiwi.Operator.Le, Ge = kiwi.Operator.Ge;
+    const old_operator = constraint.op();
+    const old_constant = constraint.expression().constant();
 
-    if (terms1.length === 1 && terms2.length === 1 && terms1.at(0).first.name() === terms2.at(0).first.name() && terms1.at(0).second === terms2.at(0).second) {
-        const Eq = kiwi.Operator.Eq, Le = kiwi.Operator.Le, Ge = kiwi.Operator.Ge;
-        const op1 = constraint1.op(), op2 = constraint2.op(), constant1 = constraint1.expression().constant(), constant2 = constraint2.expression().constant();
+    if (old_operator === Eq && new_operator === Eq && old_constant !== new_constant)
+    {
+        return YES;
+    }
 
-        if (op1 === Eq && op2 === Eq && constant1 !== constant2)
-        {
-            return YES;
-        }
+    if (old_operator === Ge && new_operator === Eq && old_constant < new_constant)
+    {
+        return YES;
+    }
 
-        if (op1 === Ge && op2 === Eq && constant1 < constant2)
-        {
-            return YES;
-        }
+    if (old_operator === Le && new_operator === Eq && old_constant > new_constant)
+    {
+        return YES;
+    }
 
-        if (op1 === Le && op2 === Eq && constant1 > constant2)
-        {
-            return YES;
-        }
+    if (old_operator === Eq && new_operator === Ge && old_constant > new_constant)
+    {
+        return YES;
+    }
 
-        if (op1 === Eq && op2 === Ge && constant1 < constant2)
-        {
-            return YES;
-        }
+    if (old_operator === Eq && new_operator === Le && old_constant < new_constant)
+    {
+        return YES;
+    }
 
-        if (op1 === Eq && op2 === Le && constant1 > constant2)
-        {
-            return YES;
-        }
+    if (old_operator === Le && new_operator === Ge && old_constant > new_constant)
+    {
+        return YES;
+    }
 
-        if (op1 === Le && op2 === Ge && constant1 > constant2)
-        {
-            return YES;
-        }
-
-        if (op1 === Ge && op2 === Le && constant1 < constant2)
-        {
-            return YES;
-        }
+    if (old_operator === Ge && new_operator === Le && old_constant < new_constant)
+    {
+        return YES;
     }
 
     return NO;
 };
 
-const GetConflictingSolverConstraintsInConstraints = function (newConstraints, oldConstraints) {
+const GetConflictingSolverConstraintsForConstraint = function (oldSolverConstraints, variable, operator, constant) {
+    return oldSolverConstraints.filter((cst, n) => isSolverConstraintIncompatible(cst, variable, operator, constant));
+};
 
-    if (newConstraints == NULL || newConstraints.length === 0)
+const GetConflictingConstraintWarning = function (original, conflicting, calculated) {
+    if (original !== NULL)
     {
-        return [];
+        return `The following constraint:\n\n\t${[original description]}\n\n${calculated ? "does" : "may"} conflict with the following solver constraints:\n\n\t${conflicting.map(cst => cst.toString()).join("\n\t")}\n\n`;
     }
 
-    return newConstraints.reduce((p, n) => {
-        const conflicting = oldConstraints.filter(cst => isSolverConstraintIncompatible(cst, n));
-        return [...p, ...conflicting];
-    }, []);
-};
-*/
-const GetConflictingConstraintWarning = function (original, conflicting, absolute) {
-    return `The following constraint:\n\n\t${original}\n\n${absolute ? "does" : "may"} conflict with the following solver constraints:\n\n\t${conflicting.map(cst => cst.toString()).join("\n\t")}\n\n`;
+    return "";
 };
