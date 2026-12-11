@@ -91,9 +91,9 @@
         [self setTitle:@""];
 
         [_titleField setFrame:CGRectMake(titleMargin, 3.0, CGRectGetWidth([self bounds]) - 2 * titleMargin, CGRectGetHeight([_titleField frame]))];
-
         [self addSubview:_titleField];
 
+        [self _layoutTheme];
         [self setNeedsLayout];
     }
 
@@ -127,11 +127,12 @@
     [_titleField setFrame:CGRectMake(titleMargin, 0, width - 2 * titleMargin, _titleBarHeight)];
 }
 
-- (void)layoutSubviews
+-(void)_layoutTheme
 {
-    [super layoutSubviews];
-
     [self setBackgroundColor:[self valueForThemeAttribute:@"bezel-color"]];
+
+    if (!_titleField)
+        return;
 
     [_titleField setTextColor:[self currentValueForThemeAttribute:@"title-text-color"]];
     [_titleField setFont:[self currentValueForThemeAttribute:@"title-font"]];
@@ -140,6 +141,57 @@
     [_titleField setLineBreakMode:[self currentValueForThemeAttribute:@"title-line-break-mode"]];
     [_titleField setTextShadowColor:[self currentValueForThemeAttribute:@"title-text-shadow-color"]];
     [_titleField setTextShadowOffset:[self currentValueForThemeAttribute:@"title-text-shadow-offset"]];
+}
+
+- (void)setValue:(id)aValue forThemeAttribute:(CPString)aName
+{
+    [super setValue:aValue forThemeAttribute:aName];
+
+    [self _layoutTheme];
+}
+
+- (void)setValue:(id)aValue forThemeAttribute:(CPString)aName inState:(ThemeState)aState
+{
+    [super setValue:aValue forThemeAttribute:aName inState:aState];
+
+    if ([self hasThemeState:aState])
+        [self _layoutTheme];
+}
+
+- (void)setValue:(id)aValue forThemeAttribute:(CPString)aName inStates:(CPArray)states
+{
+    [super setValue:aValue forThemeAttribute:aName inStates:states];
+
+    if ([self hasThemeStates:states])
+        [self _layoutTheme];
+}
+
+- (BOOL)setThemeState:(ThemeState)aState
+{
+    if (![super setThemeState:aState])
+        return NO;
+
+    [self _layoutTheme];
+
+    return YES;
+}
+
+- (BOOL)unsetThemeState:(ThemeState)aState
+{
+    if (![super unsetThemeState:aState])
+        return NO;
+
+    [self _layoutTheme];
+
+    return YES;
+}
+
+- (void)objectDidChangeTheme
+{
+    [super objectDidChangeTheme];
+
+    if (_themeAttributes)
+        [self _layoutTheme];
 }
 
 - (CGSize)_minimumResizeSize
