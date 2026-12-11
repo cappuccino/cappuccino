@@ -9,6 +9,8 @@
 
 @import <AppKit/AppKit.j>
 
+@class _CPPathControlTestTarget
+
 @implementation CPPathControlTest : OJTestCase
 
 - (void)setUp
@@ -343,6 +345,103 @@
     [control setEditable:NO];
 
     [self assertFalse:[control isEditable]];
+}
+
+// MARK: - Tracking
+
+/*
+    In the test environment text measures zero. With an inset of 4 at each
+    side and a separator of 7, the components of "a/b/c" are 16, 16 and 9
+    points wide: a from 0, b from 16, c from 32.
+*/
+- (CPPathControl)trackedControlWithTarget:(_CPPathControlTestTarget)aTarget
+{
+    var control = [self control];
+
+    [control setValue:CGInsetMake(0.0, 4.0, 0.0, 4.0) forThemeAttribute:@"component-inset"];
+    [control setValue:7.0 forThemeAttribute:@"separator-width"];
+
+    [control setObjectValue:@"a/b/c"];
+    [control setTarget:aTarget];
+    [control setAction:@selector(pathAction:)];
+    [control setDoubleAction:@selector(pathDoubleAction:)];
+
+    return control;
+}
+
+- (void)click:(CPPathControl)aControl at:(float)x count:(int)aCount
+{
+    [aControl mouseDown:[CPEvent mouseEventWithType:CPLeftMouseDown location:CGPointMake(x, 10.0) modifierFlags:0 timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:aCount pressure:0]];
+    [CPApp sendEvent:[CPEvent mouseEventWithType:CPLeftMouseUp location:CGPointMake(x, 10.0) modifierFlags:0 timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:aCount pressure:0]];
+}
+
+- (void)testAClickSendsTheActionWithTheClickedItem
+{
+    var target = [_CPPathControlTestTarget new],
+        control = [self trackedControlWithTarget:target];
+
+    [self click:control at:20.0 count:1];
+
+    [self assert:[@"action b"] equals:[target log]];
+    [self assertNull:[control clickedPathItem]];
+}
+
+- (void)testTheSecondClickOfADoubleClickSendsTheDoubleActionAlone
+{
+    var target = [_CPPathControlTestTarget new],
+        control = [self trackedControlWithTarget:target];
+
+    [self click:control at:5.0 count:1];
+    [self click:control at:5.0 count:2];
+
+    [self assert:[@"action a", @"double a"] equals:[target log]];
+}
+
+- (void)testAReleaseOutsideTheComponentsSendsNothing
+{
+    var target = [_CPPathControlTestTarget new],
+        control = [self trackedControlWithTarget:target];
+
+    [self click:control at:200.0 count:1];
+
+    [self assert:[] equals:[target log]];
+}
+
+- (void)testAClickDoesNotChangeThePath
+{
+    var target = [_CPPathControlTestTarget new],
+        control = [self trackedControlWithTarget:target];
+
+    [self click:control at:5.0 count:1];
+
+    [self assert:@"a/b/c" equals:[control objectValue]];
+}
+
+@end
+
+/*
+    A target that records each action and the title of the clicked item.
+*/
+@implementation _CPPathControlTestTarget : CPObject
+{
+    CPArray _log;
+}
+
+- (CPArray)log
+{
+    return _log || [];
+}
+
+- (void)pathAction:(CPPathControl)sender
+{
+    _log = [self log];
+    _log.push(@"action " + [[sender clickedPathItem] title]);
+}
+
+- (void)pathDoubleAction:(CPPathControl)sender
+{
+    _log = [self log];
+    _log.push(@"double " + [[sender clickedPathItem] title]);
 }
 
 @end

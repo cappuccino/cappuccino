@@ -77,6 +77,9 @@
 
     /* The number of separators last drawn, so that extra ones are hidden */
     int                     _drawnSeparatorCount;
+
+    /* The click count of the press being tracked */
+    int                     _trackingClickCount;
 }
 
 /*!
@@ -756,6 +759,69 @@
         frame = CGRectMake(CGRectGetMinX(aFrame) + inset.left, Math.round(CGRectGetMidY(aFrame) - lineHeight / 2.0), Math.max(0.0, CGRectGetWidth(aFrame) - inset.left - inset.right), lineHeight);
 
     [self _drawTitleWithFrame:frame inView:aView];
+}
+
+// MARK: - Tracking
+
+/*
+    2026-12-10: Clicks, after canonical AppKit (macOS 27.3, by hand): the
+    action is sent on the release, with the component under the release as
+    -clickedPathComponentCell, which is nil again after the action. A
+    double click sends the action on its first click and the double action
+    alone on its second. A release outside every component sends nothing.
+    The control's URL does not change: the application decides what a click
+    means.
+*/
+
+/*!
+    Returns YES: the cell tracks until the release, which chooses the
+    component under it.
+*/
++ (BOOL)prefersTrackingUntilMouseUp
+{
+    return YES;
+}
+
+/*!
+    Tracks a press, remembering its click count for the release.
+*/
+- (BOOL)trackMouse:(CPEvent)anEvent inRect:(CGRect)cellFrame ofView:(CPView)aView untilMouseUp:(BOOL)untilMouseUp
+{
+    _trackingClickCount = [anEvent clickCount];
+
+    return [super trackMouse:anEvent inRect:cellFrame ofView:aView untilMouseUp:untilMouseUp];
+}
+
+/*
+    Ends the session: over a component, sends the action, or for the
+    second click of a double click the double action, with that component
+    as the clicked one.
+*/
+- (void)_stopTrackingAt:(CGPoint)aPoint result:(BOOL)aResult mouseIsUp:(BOOL)mouseIsUp
+{
+    var session = _trackingSession,
+        view = session ? session.view : nil,
+        component = (view && mouseIsUp) ? [self pathComponentCellAtPoint:aPoint withFrame:session.frame inView:view] : nil;
+
+    if (!component)
+    {
+        [super _stopTrackingAt:aPoint result:NO mouseIsUp:mouseIsUp];
+        return;
+    }
+
+    _clickedPathComponentCell = component;
+
+    if (_trackingClickCount >= 2 && _doubleAction)
+    {
+        [super _stopTrackingAt:aPoint result:NO mouseIsUp:mouseIsUp];
+
+        if ([view respondsToSelector:@selector(sendAction:to:)])
+            [view sendAction:_doubleAction to:[self target]];
+    }
+    else
+        [super _stopTrackingAt:aPoint result:aResult mouseIsUp:mouseIsUp];
+
+    _clickedPathComponentCell = nil;
 }
 
 // MARK: - Pointer

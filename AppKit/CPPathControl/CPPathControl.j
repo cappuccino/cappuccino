@@ -176,6 +176,25 @@
     [_cell drawWithFrame:[self bounds] inView:self];
 }
 
+/*
+    A press is tracked by the cell, which sends the action on the release.
+*/
+- (void)mouseDown:(CPEvent)anEvent
+{
+    if (![self isEnabled])
+        return;
+
+    [_cell trackMouse:anEvent inRect:[self bounds] ofView:self untilMouseUp:[[_cell class] prefersTrackingUntilMouseUp]];
+}
+
+/*
+    The cell's tracking ended; it tracks until the release, so the control
+    has nothing left to track.
+*/
+- (void)_cell:(CPCell)aCell didStopTrackingWithResult:(BOOL)aResult mouseIsUp:(BOOL)mouseIsUp
+{
+}
+
 /*!
     Resizes the control to show every component at its natural width, with
     the height of the theme for the control size.
