@@ -987,6 +987,7 @@ function _CPThemeAppearanceStateWithFallbacksInState(aState)
         _cache = { };
         _name = aName;
         _defaultValue = aDefaultValue;
+        _values = @{ };
 
         if (aDefaultAttribute)
             _themeDefaultAttribute = aDefaultAttribute;
@@ -1021,7 +1022,7 @@ function _CPThemeAppearanceStateWithFallbacksInState(aState)
         attribute = [[_CPThemeAttribute alloc] initWithName:_name defaultValue:_defaultValue defaultAttribute:_themeDefaultAttribute],
         values = _values;
 
-    if (values != null)
+    if (values !== NULL)
     {
         values = [values copy];
 
@@ -1029,15 +1030,14 @@ function _CPThemeAppearanceStateWithFallbacksInState(aState)
             [values removeObjectForKey:String(aState)];
         else
             [values setObject:aValue forKey:String(aState)];
-
-        attribute._values = values;
     }
     else if (!shouldRemoveValue)
     {
-        values = [[CPDictionary alloc] init];
+        values = @{ };
         [values setObject:aValue forKey:String(aState)];
-        attribute._values = values;
     }
+
+    attribute._values = values;
 
     return attribute;
 }
