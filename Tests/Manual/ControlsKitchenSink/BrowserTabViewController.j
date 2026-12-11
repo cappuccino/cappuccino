@@ -41,7 +41,8 @@
     column, because CPBrowser has no path API yet (AppKit's path, setPath: and pathSeparator).
 
     A path control shows the same path as a row of components, the companion that canonical
-    AppKit offers a browser. It shows the path as a string, split on "/".
+    AppKit offers a browser. It shows the path as a string, split on "/". A click on a
+    component selects that level in the browser, through the control's clickedPathItem.
 */
 
 @import <Foundation/Foundation.j>
@@ -157,11 +158,14 @@ var BrowserTabMargin        = 20.0,
     _pathField = [self _addField:@"Path:" toView:containerView atY:y width:width];
     y += BrowserTabFieldHeight + BrowserTabRowGap;
 
-    [self _addLabel:@"Path control:" toView:containerView atY:y];
+    var pathLabel = [self _addLabel:@"Path control:" toView:containerView atY:y];
     _pathControl = [[CPPathControl alloc] initWithFrame:CGRectMake(BrowserTabMargin + BrowserTabLabelWidth, y + 1.0, width - BrowserTabLabelWidth, 22.0)];
     [_pathControl setPlaceholderString:@"No selection"];
+    [_pathControl setTarget:self];
+    [_pathControl setAction:@selector(choosePathItem:)];
     [_pathControl setAutoresizingMask:CPViewWidthSizable];
     [containerView addSubview:_pathControl];
+    [self _centreLabel:pathLabel onControl:_pathControl];
     y += BrowserTabFieldHeight + BrowserTabRowGap;
 
     _actionField = [self _addField:@"Last action:" toView:containerView atY:y width:width];
@@ -336,6 +340,22 @@ var BrowserTabMargin        = 20.0,
 // --------------------------------------------------------------------------------
 // Selection and Path
 // --------------------------------------------------------------------------------
+
+/*
+    The path control's action: the clicked component's index is its column in the browser.
+    Selecting that column's selected row again makes it the last selection: the browser shows
+    its contents and drops the deeper selection.
+*/
+- (void)choosePathItem:(id)sender
+{
+    var column = [[sender pathItems] indexOfObjectIdenticalTo:[sender clickedPathItem]];
+
+    if (column === CPNotFound || column < 0)
+        return;
+
+    [_browser selectRow:[_browser selectedRowInColumn:column] inColumn:column];
+    [self _showSelection];
+}
 
 /*
     The names of the selected items in the last selected column, and the path to them: the
