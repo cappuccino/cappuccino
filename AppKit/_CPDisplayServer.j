@@ -30,7 +30,6 @@ var displayObjects      = [],
 
     layoutObjects       = [],
     layoutObjectsByUID  = { },
-    layoutHead          = 0, // index of the next layout object to lay out (see _CPDisplayServerLayoutIfNeeded).
 
     runLoop             = [CPRunLoop mainRunLoop],
     locked              = 0,
@@ -64,28 +63,6 @@ function _CPDisplayServerAddLayoutObject(anObject)
 
     layoutObjectsByUID[UID] = index;
     layoutObjects[index] = anObject;
-}
-
-/*
-    Lays out the layout objects, including those added meanwhile, without displaying.
-    -[CPView layoutSubtreeIfNeeded] calls it to apply the frames of the views changed by the layout engine
-    (the superviews of the changed views lay out their subviews, see -[CPView layout]), while the layout objects may
-    already be laid out by +[_CPDisplayServer run] or by an outer -layoutSubtreeIfNeeded: all of them share layoutHead.
-*/
-
-function _CPDisplayServerLayoutIfNeeded()
-{
-    while (layoutHead < layoutObjects.length)
-    {
-        var object = layoutObjects[layoutHead++];
-
-        delete layoutObjectsByUID[[object UID]];
-        [object layoutIfNeeded];
-    }
-
-    layoutObjects = [];
-    layoutObjectsByUID = { };
-    layoutHead = 0;
 }
 
 @implementation _CPDisplayServer : CPObject
@@ -122,7 +99,16 @@ function _CPDisplayServerLayoutIfNeeded()
     {
         var index = 0;
 
-        _CPDisplayServerLayoutIfNeeded();
+        for (; index < layoutObjects.length; ++index)
+        {
+            var object = layoutObjects[index];
+
+            delete layoutObjectsByUID[[object UID]];
+            [object layoutIfNeeded];
+        }
+
+        layoutObjects = [];
+        layoutObjectsByUID = { };
 
         index = 0;
 

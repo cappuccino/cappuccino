@@ -305,6 +305,7 @@ var CPViewMaxUpdateConstraintsPasses = 8;
 
     // Layout Support
     BOOL                _needsLayout @accessors(getter=needsLayout);
+    BOOL                _subtreeNeedsLayout;
 
     JSObject            _ephemeralSubviewsForNames;
     CPSet               _ephemeralSubviews;
@@ -805,6 +806,9 @@ var CPViewMaxUpdateConstraintsPasses = 8;
 
         if ([aSubview _needsUpdateConstraintsInSubtree])
             [self _subviewNeedsUpdateConstraintsInSubtreeDidChange:YES];
+
+        if (aSubview._needsLayout || aSubview._subtreeNeedsLayout)
+            _CPViewMarkSubtreeNeedsLayout(self);
     }
 
     if (anIndex === CPNotFound || anIndex >= count)
@@ -3325,6 +3329,8 @@ setBoundsOrigin:
     }
 
     _needsLayout = YES;
+
+    _CPViewMarkSubtreeNeedsLayout(_superview);
 
     _CPDisplayServerAddLayoutObject(self);
 }
@@ -6719,13 +6725,32 @@ Updates the layout of the receiving view and its subviews based on the current v
 
     [_window _setInhibitUpdateTrackingAreas:YES];
 
-    [[_window _windowView] _updateGeometryIfNeeded];
-    _CPDisplayServerLayoutIfNeeded();
+    var windowView = [_window _windowView];
+
+    [windowView _updateGeometryIfNeeded];
+    [windowView _layoutSubtreeTopDownIfNeeded]; // lays out only the views of the window
 
     [_window _setInhibitUpdateTrackingAreas:saveInhibitUpdateTrackingAreas];
 
     if (!saveInhibitUpdateTrackingAreas)
         [self _updateTrackingAreasWithRecursion:YES];
+}
+
+/*
+    Lays out the views of the subtree needing layout, top-down.
+*/
+- (void)_layoutSubtreeTopDownIfNeeded
+{
+    if (_needsLayout)
+        [self layout];
+
+    if (!_subtreeNeedsLayout)
+        return;
+
+    _subtreeNeedsLayout = NO;
+
+    for (var i = 0, count = _subviews.length; i < count; i++)
+        [_subviews[i] _layoutSubtreeTopDownIfNeeded];
 }
 
 - (void)_updateGeometryIfNeeded
@@ -7176,6 +7201,16 @@ _CPLayoutConstraintMatchUpdateAllowed = 1 << 2; // Equal except different priori
 }
 
 @end
+
+/*
+    Marks aView and its ancestors as having a subtree needing layout, up to the first ancestor already marked
+    _layoutSubtreeTopDownIfNeeded will later walk down this path and layout the views if needed.
+*/
+var _CPViewMarkSubtreeNeedsLayout = function(aView)
+{
+    for (var view = aView; view && !view._subtreeNeedsLayout; view = view._superview)
+        view._subtreeNeedsLayout = YES;
+};
 
 var _CPViewFullScreenModeStateMake = function(aView)
 {
