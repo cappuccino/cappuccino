@@ -107,13 +107,33 @@ const CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate = 1 << 0,
 
     _solverConstant = constant;
 
-    let relation = (aRelation == CPLayoutRelationGreaterThanOrEqual) ? CPLayoutRelationGreaterThanOrEqual : CPLayoutRelationLessThanOrEqual;
+    let relation = aRelation;
 
     return [CPLayoutConstraintEngine _solverConstraintWithExpression:variable relation:relation expression:constant priority:priority];
 }
 
+- (CPArray)_solverRelations
+{
+    if (_huggingPriority > 0 && _huggingPriority === _compressPriority)
+        return [CPLayoutRelationEqual];
+
+    let relations = [];
+
+    if (_huggingPriority > 0)
+        relations.push(CPLayoutRelationLessThanOrEqual);
+
+    if (_compressPriority > 0)
+        relations.push(CPLayoutRelationGreaterThanOrEqual);
+
+    return relations;
+}
+
 - (CPArray)_createSolverConstraintsInEngine:(CPLayoutConstraintEngine)anEngine
 {
+    // if hugging and compression priorities are equal, we simplify to one solver constraint 'size == constant' with the common priority
+    if (_huggingPriority > 0 && _huggingPriority === _compressPriority)
+        return [[self _createSolverConstraintsForRelation:CPLayoutRelationEqual inEngine:anEngine]];
+
     let constraints = [];
 
     if (_huggingPriority > 0)
@@ -211,6 +231,24 @@ const CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate = 1 << 0,
 - (void)_updatePriorityInEngine:(CPLayoutConstraintEngine)anEngine
 {
     let engine_constraints = [self _solverConstraintsInEngine:anEngine createIfNeeded:NO];
+    let relations = [self _solverRelations];
+
+    let sameRelations = relations.length === engine_constraints.length && engine_constraints.every(function(constraint, i)
+    {
+        return [CPLayoutConstraintEngine _relationOfSolverConstraint:constraint] === relations[i];
+    });
+
+    if (!sameRelations)
+    {
+        [self _replaceSolverConstraints:engine_constraints inEngine:anEngine];
+        return;
+    }
+
+    if (relations[0] === CPLayoutRelationEqual)
+    {
+        [anEngine _updateSolverConstraint:engine_constraints[0] toPriority:_huggingPriority];
+        return;
+    }
 
     for (let i = 0; i < engine_constraints.length; i++) {
         let constraint = engine_constraints[i],
@@ -225,6 +263,19 @@ const CPContentSizeLayoutConstraintPendingHuggingPriorityUpdate = 1 << 0,
             [anEngine _updateSolverConstraint:constraint toPriority:_compressPriority];
         }
     }
+}
+
+- (void)_replaceSolverConstraints:(CPArray)solverConstraints inEngine:(CPLayoutConstraintEngine)anEngine
+{
+    [anEngine _removeSolverConstraints:solverConstraints];
+
+    let newSolverConstraints = [self _createSolverConstraintsInEngine:anEngine],
+        error = [anEngine _addSolverConstraints:newSolverConstraints];
+
+    [self _cacheSolverConstraints:(error === NULL ? newSolverConstraints : NULL) forEngine:anEngine];
+
+    if (error !== NULL)
+        CPLog.warn("Could not replace the solver constraints of " + [self description] + ": " + error);
 }
 
 - (void)resolveConstant
