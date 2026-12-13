@@ -30,7 +30,7 @@
     contentView = [theWindow contentView];
     [contentView _engageAutolayout];
     [theWindow orderFront:YES];
-    XCTAssertTrue([theWindow isAutolayoutEnabled]);
+    OJTAssertTrue([theWindow isAutolayoutEnabled]);
 
     leftView = [[FlippedView alloc] initWithFrame:CGRectMake(10, 10, 100, 100)];
     [leftView _setAlignmentRectInsets:CGInsetMake(10, 10, 10, 10)];
@@ -72,9 +72,9 @@
     var leftFrame = [leftView frame];
     var rightFrame = [rightView frame];
 
-    XCTAssertEqual(leftFrame.origin.y,  50 - [leftView _alignmentRectInsets].top);
-    XCTAssertEqual(rightFrame.origin.y, 50 - [rightView _alignmentRectInsets].top);
-    XCTAssertEqual(leftFrame.origin.y  + [leftView _alignmentRectInsets].top,
+    OJTAssertEqual(leftFrame.origin.y,  50 - [leftView _alignmentRectInsets].top);
+    OJTAssertEqual(rightFrame.origin.y, 50 - [rightView _alignmentRectInsets].top);
+    OJTAssertEqual(leftFrame.origin.y  + [leftView _alignmentRectInsets].top,
                    rightFrame.origin.y + [rightView _alignmentRectInsets].top);
 }
 
@@ -90,7 +90,7 @@
     var leftFrame = [leftView frame];
     var rightFrame = [rightView frame];
 
-    XCTAssertEqual(CGRectGetMaxY(leftFrame)  - [leftView _alignmentRectInsets].bottom  - [rightView _baselineFromBottom],
+    OJTAssertEqual(CGRectGetMaxY(leftFrame)  - [leftView _alignmentRectInsets].bottom  - [rightView _baselineFromBottom],
                    CGRectGetMaxY(rightFrame) - [rightView _alignmentRectInsets].bottom - [rightView _baselineFromBottom]);
 }
 
@@ -110,18 +110,18 @@
     [CPLayoutConstraint activateConstraints:@[left, top, width, height]];
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertEqual(CGRectGetMinX([view frame]), 16);
-    XCTAssertEqual(CGRectGetWidth([view frame]), 106);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 16);
+    OJTAssertEqual(CGRectGetWidth([view frame]), 106);
 
     [left setConstant:40];
     [width setConstant:150];
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertEqual(CGRectGetMinX([view frame]), 36);
-    XCTAssertEqual(CGRectGetWidth([view frame]), 156);
-    XCTAssertEqual(CGRectGetWidth([view alignmentRectForFrame:[view frame]]), 150);
-    XCTAssertEqual(CGRectGetMinY([view frame]), 19);
-    XCTAssertEqual(CGRectGetHeight([view frame]), 104);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 36);
+    OJTAssertEqual(CGRectGetWidth([view frame]), 156);
+    OJTAssertEqual(CGRectGetWidth([view alignmentRectForFrame:[view frame]]), 150);
+    OJTAssertEqual(CGRectGetMinY([view frame]), 19);
+    OJTAssertEqual(CGRectGetHeight([view frame]), 104);
 }
 
 // -setConstant: on an active constraint keeps the constant of an arithmetic anchor.
@@ -146,7 +146,7 @@
     [width setConstant:15];
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertEqual(CGRectGetWidth([view frame]), initialWidth + 10);
+    OJTAssertEqual(CGRectGetWidth([view frame]), initialWidth + 10);
 }
 
 // A change of the alignment rect insets followed by -invalidateIntrinsicContentSize updates the constraints of the view.
@@ -176,20 +176,20 @@
     [CPLayoutConstraint activateConstraints:@[left, top, width, height, followerLeft, followerTop, followerSize, followerHeight]];
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertEqual(CGRectGetMinX([view frame]), 16);
-    XCTAssertEqual(CGRectGetWidth([view frame]), 106);
-    XCTAssertEqual(CGRectGetMinX([follower frame]), 130);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 16);
+    OJTAssertEqual(CGRectGetWidth([view frame]), 106);
+    OJTAssertEqual(CGRectGetMinX([follower frame]), 130);
 
     [view _setAlignmentRectInsets:CGInsetMake(5, 6, 7, 8)];
     [view invalidateIntrinsicContentSize];
     [[CPRunLoop mainRunLoop] performSelectors];
 
     // The alignment rect is unchanged: x = 20, width = 100, y = 20, height = 100.
-    XCTAssertEqual(CGRectGetMinX([view frame]), 12);
-    XCTAssertEqual(CGRectGetWidth([view frame]), 114);
-    XCTAssertEqual(CGRectGetMinY([view frame]), 15);
-    XCTAssertEqual(CGRectGetHeight([view frame]), 112);
-    XCTAssertEqual(CGRectGetMinX([follower frame]), 130);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 12);
+    OJTAssertEqual(CGRectGetWidth([view frame]), 114);
+    OJTAssertEqual(CGRectGetMinY([view frame]), 15);
+    OJTAssertEqual(CGRectGetHeight([view frame]), 112);
+    OJTAssertEqual(CGRectGetMinX([follower frame]), 130);
 }
 
 // The alignment rect insets of a text field do not change while it is editing (the bezel includes the focus ring).
@@ -201,15 +201,15 @@
     [textField setValue:CGInsetMake(0, 1, 0, 1) forThemeAttribute:@"bezel-inset" inStates:[CPThemeStateBezeled, CPThemeStateEditing]];
     [textField setBezeled:YES];
 
-    XCTAssertTrue(CGInsetEqualToInset([textField alignmentRectInsets], CGInsetMake(3, 4, 3, 4)));
+    OJTAssertTrue(CGInsetEqualToInset([textField alignmentRectInsets], CGInsetMake(3, 4, 3, 4)));
 
     [textField setThemeState:CPThemeStateEditing];
-    XCTAssertTrue(CGInsetEqualToInset([textField currentValueForThemeAttribute:@"bezel-inset"], CGInsetMake(0, 1, 0, 1)));
-    XCTAssertTrue(CGInsetEqualToInset([textField alignmentRectInsets], CGInsetMake(3, 4, 3, 4)));
+    OJTAssertTrue(CGInsetEqualToInset([textField currentValueForThemeAttribute:@"bezel-inset"], CGInsetMake(0, 1, 0, 1)));
+    OJTAssertTrue(CGInsetEqualToInset([textField alignmentRectInsets], CGInsetMake(3, 4, 3, 4)));
 
     [textField unsetThemeState:CPThemeStateEditing];
     [textField setBezeled:NO];
-    XCTAssertTrue(CGInsetEqualToInset([textField alignmentRectInsets], CGInsetMakeZero()));
+    OJTAssertTrue(CGInsetEqualToInset([textField alignmentRectInsets], CGInsetMakeZero()));
 }
 
 // -setBezeled: changes the alignment rect insets of a text field: its constraints are updated.
@@ -230,16 +230,16 @@
     [CPLayoutConstraint activateConstraints:@[left, top, width, height]];
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertEqual(CGRectGetMinX([textField frame]), 16);
-    XCTAssertEqual(CGRectGetWidth([textField frame]), 108);
+    OJTAssertEqual(CGRectGetMinX([textField frame]), 16);
+    OJTAssertEqual(CGRectGetWidth([textField frame]), 108);
 
     [textField setBezeled:NO];
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertEqual(CGRectGetMinX([textField frame]), 20);
-    XCTAssertEqual(CGRectGetWidth([textField frame]), 100);
-    XCTAssertEqual(CGRectGetMinY([textField frame]), 20);
-    XCTAssertEqual(CGRectGetHeight([textField frame]), 22);
+    OJTAssertEqual(CGRectGetMinX([textField frame]), 20);
+    OJTAssertEqual(CGRectGetWidth([textField frame]), 100);
+    OJTAssertEqual(CGRectGetMinY([textField frame]), 20);
+    OJTAssertEqual(CGRectGetHeight([textField frame]), 22);
 }
 
 // The shadow of an image view is outside its alignment rect.
@@ -247,17 +247,17 @@
 {
     var imageView = [[CPImageView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
 
-    XCTAssertTrue(CGInsetEqualToInset([imageView alignmentRectInsets], CGInsetMakeZero()));
+    OJTAssertTrue(CGInsetEqualToInset([imageView alignmentRectInsets], CGInsetMakeZero()));
 
     [imageView setHasShadow:YES];
 
     var shadowView = imageView._shadowView;
     [shadowView setValue:CGInsetMake(3, 3, 5, 3) forThemeAttribute:@"content-inset" inState:[shadowView themeState]];
 
-    XCTAssertTrue(CGInsetEqualToInset([imageView alignmentRectInsets], CGInsetMake(3, 3, 5, 3)));
+    OJTAssertTrue(CGInsetEqualToInset([imageView alignmentRectInsets], CGInsetMake(3, 3, 5, 3)));
 
     [imageView setHasShadow:NO];
-    XCTAssertTrue(CGInsetEqualToInset([imageView alignmentRectInsets], CGInsetMakeZero()));
+    OJTAssertTrue(CGInsetEqualToInset([imageView alignmentRectInsets], CGInsetMakeZero()));
 }
 
 @end

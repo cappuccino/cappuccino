@@ -60,21 +60,21 @@
         blue = [CPColor blueColor],
         withRed = [attribute attributeBySettingValue:red];
 
-    XCTAssertTrue(withRed !== attribute);
-    XCTAssertTrue([withRed attributeBySettingValue:red] === withRed);
-    XCTAssertTrue([withRed attributeBySettingValue:red forState:CPThemeStateNormal] === withRed);
+    OJTAssertTrue(withRed !== attribute);
+    OJTAssertTrue([withRed attributeBySettingValue:red] === withRed);
+    OJTAssertTrue([withRed attributeBySettingValue:red forState:CPThemeStateNormal] === withRed);
 
     // Another value, or the same value in another state: a new attribute.
     var withBlue = [withRed attributeBySettingValue:blue];
-    XCTAssertTrue(withBlue !== withRed);
-    XCTAssertTrue([withBlue value] === blue);
-    XCTAssertTrue([withRed value] === red);
-    XCTAssertTrue([withRed attributeBySettingValue:red forState:CPThemeStateHighlighted] !== withRed);
+    OJTAssertTrue(withBlue !== withRed);
+    OJTAssertTrue([withBlue value] === blue);
+    OJTAssertTrue([withRed value] === red);
+    OJTAssertTrue([withRed attributeBySettingValue:red forState:CPThemeStateHighlighted] !== withRed);
 
     // Removing an absent value: unchanged. Removing a value: a new attribute.
-    XCTAssertTrue([attribute attributeBySettingValue:nil] === attribute);
-    XCTAssertTrue([withRed attributeBySettingValue:nil forState:CPThemeStateHighlighted] === withRed);
-    XCTAssertTrue([withRed attributeBySettingValue:nil] !== withRed);
+    OJTAssertTrue([attribute attributeBySettingValue:nil] === attribute);
+    OJTAssertTrue([withRed attributeBySettingValue:nil forState:CPThemeStateHighlighted] === withRed);
+    OJTAssertTrue([withRed attributeBySettingValue:nil] !== withRed);
 }
 
 - (void)testATextFieldIsNotLaidOutAgainForTheSameTextColor
@@ -86,11 +86,11 @@
     [field resetCounts];
 
     [field setTextColor:color];
-    XCTAssertEqual([field layoutCount], 0);
+    OJTAssertEqual([field layoutCount], 0);
 
     [field setTextColor:[CPColor blueColor]];
-    XCTAssertEqual([field layoutCount], 1);
-    XCTAssertTrue([field textColor] === [CPColor blueColor]);
+    OJTAssertEqual([field layoutCount], 1);
+    OJTAssertTrue([field textColor] === [CPColor blueColor]);
 }
 
 - (void)testTheIntrinsicContentSizeIsNotInvalidatedForTheSameVerticalAlignmentOrFont
@@ -101,11 +101,11 @@
     [field resetCounts];
 
     [field setVerticalAlignment:CPBottomVerticalTextAlignment];
-    XCTAssertEqual([field invalidationCount], 0);
+    OJTAssertEqual([field invalidationCount], 0);
 
     [field setVerticalAlignment:CPTopVerticalTextAlignment];
-    XCTAssertEqual([field invalidationCount], 1);
-    XCTAssertEqual([field verticalAlignment], CPTopVerticalTextAlignment);
+    OJTAssertEqual([field invalidationCount], 1);
+    OJTAssertEqual([field verticalAlignment], CPTopVerticalTextAlignment);
 
     // -[CPControl setFont:]
     var button = [[ThemeCountingButton alloc] initWithFrame:CGRectMake(0, 0, 100, 20)],
@@ -115,10 +115,10 @@
     [button setInvalidationCount:0];
 
     [button setFont:font];
-    XCTAssertEqual([button invalidationCount], 0);
+    OJTAssertEqual([button invalidationCount], 0);
 
     [button setFont:[CPFont systemFontOfSize:17]];
-    XCTAssertEqual([button invalidationCount], 1);
+    OJTAssertEqual([button invalidationCount], 1);
 }
 
 // The title bar sets the same theme values at each layout: the attributes of its title field stay the same.
@@ -128,7 +128,7 @@
         windowView = [theWindow _windowView],
         titleField = windowView._titleField;
 
-    XCTAssertTrue([windowView isKindOfClass:[_CPTitleableWindowView class]]);
+    OJTAssertTrue([windowView isKindOfClass:[_CPTitleableWindowView class]]);
 
     [windowView layoutSubviews];
 
@@ -141,7 +141,7 @@
     [windowView layoutSubviews];
 
     for (name in titleField._themeAttributes)
-        XCTAssertTrue(titleField._themeAttributes[name] === attributes[name], name);
+        OJTAssertTrue(titleField._themeAttributes[name] === attributes[name], name);
 }
 
 @end

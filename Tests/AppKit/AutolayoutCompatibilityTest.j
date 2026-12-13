@@ -35,26 +35,26 @@
 
     [contentView layoutSubtreeIfNeeded];
 
-    XCTAssertEqual([[[contentView constraints] filteredArrayUsingBlock:function(aConstraint)
+    OJTAssertEqual([[[contentView constraints] filteredArrayUsingBlock:function(aConstraint)
     {
         return ![aConstraint isKindOfClass:[CPAutoresizingMaskLayoutConstraint class]];
     }] count], 2);
-    XCTAssertEqual([[sub constraints] count], 2);
-    XCTAssertEqual(CGRectGetWidth([sub frame]), 50);
+    OJTAssertEqual([[sub constraints] count], 2);
+    OJTAssertEqual(CGRectGetWidth([sub frame]), 50);
 
     var newFrame = CGRectMakeCopy([sub frame]);
     newFrame.size.width = 20;
     [sub setFrame:newFrame];
 
     // The effective width changed accordingly.
-    XCTAssertEqual(CGRectGetWidth([sub frame]), 20);
+    OJTAssertEqual(CGRectGetWidth([sub frame]), 20);
     // The constraint managing the width did not change.
-    XCTAssertEqual([widthConstraint constant], 50);
+    OJTAssertEqual([widthConstraint constant], 50);
 
     [contentView layoutSubtreeIfNeeded];
 return;
     // The width have been restored with the constrained value.
-    XCTAssertEqual(CGRectGetWidth([sub frame]), 50);
+    OJTAssertEqual(CGRectGetWidth([sub frame]), 50);
 }
 
 - (void)testSetFrameConflictsWithAutoresizingConstraint
@@ -68,22 +68,22 @@ return;
 
         [contentView layoutSubtreeIfNeeded];
 
-        XCTAssertTrue(CGRectEqualToRect([sub frame], CGRectMake(10, 10, 50, 50)));
+        OJTAssertTrue(CGRectEqualToRect([sub frame], CGRectMake(10, 10, 50, 50)));
 
         // Explicitely set the frame
         [sub setFrame:CGRectMake(5, 5, 20, 20)];
 
         // The effective frame changed accordingly.
-        XCTAssertTrue(CGRectEqualToRect([sub frame], CGRectMake(5, 5, 20, 20)));
+        OJTAssertTrue(CGRectEqualToRect([sub frame], CGRectMake(5, 5, 20, 20)));
 
         [contentView layoutSubtreeIfNeeded];
 
         // The frame stays with the explicitely modified value after an Autolayout layout pass.
         var f = [sub frame];
-        XCTAssertApprox(CGRectGetMinX(f), 5, POW(10, -2));
-        XCTAssertApprox(CGRectGetMinY(f), 5, POW(10, -2));
-        XCTAssertApprox(CGRectGetWidth(f), 20, POW(10, -2));
-        XCTAssertApprox(CGRectGetHeight(f), 20, POW(10, -2));
+        OJTAssertApprox(CGRectGetMinX(f), 5, POW(10, -2));
+        OJTAssertApprox(CGRectGetMinY(f), 5, POW(10, -2));
+        OJTAssertApprox(CGRectGetWidth(f), 20, POW(10, -2));
+        OJTAssertApprox(CGRectGetHeight(f), 20, POW(10, -2));
     }
 }
 
@@ -116,26 +116,26 @@ class ConstraintTest : XCTestCase {
 
         contentView?.layoutSubtreeIfNeeded()
 
-        XCTAssertEqual(contentView?.constraints.count, 2)
-        XCTAssertEqual(sub.constraints.count, 2)
-        XCTAssertEqual(sub.frame, CGRect(x: 10, y: 10, width: 20, height: 20))
+        OJTAssertEqual(contentView?.constraints.count, 2)
+        OJTAssertEqual(sub.constraints.count, 2)
+        OJTAssertEqual(sub.frame, CGRect(x: 10, y: 10, width: 20, height: 20))
 
         let originalConstraints:NSArray = (sub.constraints as NSArray).copy() as! NSArray
 
         sub.frame = CGRect(x: 10, y: 10, width: 50, height: 50)
-        XCTAssertEqual(sub.frame, CGRect(x: 10, y: 10, width: 50, height: 50))
+        OJTAssertEqual(sub.frame, CGRect(x: 10, y: 10, width: 50, height: 50))
 
         contentView?.layoutSubtreeIfNeeded()
-        XCTAssertEqual(sub.frame, CGRect(x: 10, y: 10, width: 20, height: 20))
+        OJTAssertEqual(sub.frame, CGRect(x: 10, y: 10, width: 20, height: 20))
 
-        XCTAssertEqual(sub.constraints as NSArray, originalConstraints)
+        OJTAssertEqual(sub.constraints as NSArray, originalConstraints)
      }
 
      func testSetFrameConflictsWithAutoresizingConstraint() -> Void {
           let sub = NSView(frame:CGRect(x:10, y:10, width:50, height:50))
           sub.translatesAutoresizingMaskIntoConstraints = true
 
-          XCTAssertEqual(contentView?.constraints.count, 0)
+          OJTAssertEqual(contentView?.constraints.count, 0)
 
           contentView?.addSubview(sub)
           contentView?.layoutSubtreeIfNeeded()
@@ -144,17 +144,17 @@ class ConstraintTest : XCTestCase {
               return cst.firstItem == sub && cst.firstAttribute == .width
           }).last)!
 
-          XCTAssertEqual(cst1.constant, 50)
-          XCTAssertEqual(contentView?.constraints.count, 4)
-          XCTAssertEqual(sub.frame, CGRect(x: 10, y: 10, width: 50, height: 50))
+          OJTAssertEqual(cst1.constant, 50)
+          OJTAssertEqual(contentView?.constraints.count, 4)
+          OJTAssertEqual(sub.frame, CGRect(x: 10, y: 10, width: 50, height: 50))
 
           sub.frame = CGRect(x: 10, y: 10, width: 20, height: 20)
-          XCTAssertEqual(sub.frame, CGRect(x: 10, y: 10, width: 20, height: 20))
+          OJTAssertEqual(sub.frame, CGRect(x: 10, y: 10, width: 20, height: 20))
 
           contentView?.layoutSubtreeIfNeeded()
-          XCTAssertEqual(sub.frame, CGRect(x: 10, y: 10, width: 20, height: 20))
+          OJTAssertEqual(sub.frame, CGRect(x: 10, y: 10, width: 20, height: 20))
 
-          XCTAssertEqual(cst1.constant, 20)
+          OJTAssertEqual(cst1.constant, 20)
       }
 }
 

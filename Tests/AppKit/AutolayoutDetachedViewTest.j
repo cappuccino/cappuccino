@@ -70,7 +70,7 @@
 {
     [[self subtreeConstraintsOf:aView] enumerateObjectsUsingBlock:function(aConstraint)
     {
-        XCTAssertFalse([aConstraint isInEngine]);
+        OJTAssertFalse([aConstraint isInEngine]);
     }];
 }
 
@@ -78,14 +78,14 @@
 {
     var container = [self makeContainer];
 
-    XCTAssertEqualSize([container fittingSize], CGSizeMake(100, 40));
+    OJTAssertEqualSize([container fittingSize], CGSizeMake(100, 40));
 
-    XCTAssertTrue([container _layoutEngineIfExists] == nil);
-    XCTAssertTrue([[[container subviews] firstObject] _layoutEngineIfExists] == nil);
+    OJTAssertTrue([container _layoutEngineIfExists] == nil);
+    OJTAssertTrue([[[container subviews] firstObject] _layoutEngineIfExists] == nil);
     // The disposable engine was forgotten by the constraints, which are still held.
     [self assertNoConstraintInAnEngineInSubtreeOf:container];
-    XCTAssertEqual([[container constraints] count], 4);
-    XCTAssertEqualRect([container frame], CGRectMakeZero());
+    OJTAssertEqual([[container constraints] count], 4);
+    OJTAssertEqualRect([container frame], CGRectMakeZero());
 }
 
 - (void)testFittingSizeDoesNotChangeTheFrames
@@ -96,10 +96,10 @@
     [container setFrame:CGRectMake(1, 2, 3, 4)];
     [inner setFrame:CGRectMake(5, 6, 7, 8)];
 
-    XCTAssertEqualSize([container fittingSize], CGSizeMake(100, 40));
+    OJTAssertEqualSize([container fittingSize], CGSizeMake(100, 40));
 
-    XCTAssertEqualRect([container frame], CGRectMake(1, 2, 3, 4));
-    XCTAssertEqualRect([inner frame], CGRectMake(5, 6, 7, 8));
+    OJTAssertEqualRect([container frame], CGRectMake(1, 2, 3, 4));
+    OJTAssertEqualRect([inner frame], CGRectMake(5, 6, 7, 8));
 }
 
 - (void)testDetachedViewIsLaidOutInTheWindowAfterFittingSize
@@ -114,8 +114,8 @@
     [[[container topAnchor] constraintEqualToAnchor:[contentView topAnchor] constant:30] setActive:YES];
     [self layout];
 
-    XCTAssertEqualRect([container frame], CGRectMake(20, 30, 100, 40));
-    XCTAssertEqualRect([inner frame], CGRectMake(10, 5, 80, 30));
+    OJTAssertEqualRect([container frame], CGRectMake(20, 30, 100, 40));
+    OJTAssertEqualRect([inner frame], CGRectMake(10, 5, 80, 30));
 }
 
 - (void)testConstraintRemovedFromADetachedViewAfterFittingSizeIsRemovedNow
@@ -128,16 +128,16 @@
     [inner removeConstraint:width];
 
     // Not in an engine: not held anymore, no pending removal.
-    XCTAssertFalse([width isActive]);
-    XCTAssertEqual([[inner constraints] count], 1);
+    OJTAssertFalse([width isActive]);
+    OJTAssertEqual([[inner constraints] count], 1);
 
     [[[inner widthAnchor] constraintEqualToConstant:50] setActive:YES];
-    XCTAssertEqualSize([container fittingSize], CGSizeMake(70, 40));
+    OJTAssertEqualSize([container fittingSize], CGSizeMake(70, 40));
 
     [contentView addSubview:container];
     [self layout];
 
-    XCTAssertEqual(CGRectGetWidth([inner frame]), 50);
+    OJTAssertEqual(CGRectGetWidth([inner frame]), 50);
 }
 
 - (void)testAutoresizingConstraintsCreatedWithoutSuperviewAreCreatedAgainInTheWindow
@@ -150,17 +150,17 @@
     [contentView addSubview:view];
     [self layout];
 
-    XCTAssertEqualRect([view frame], CGRectMake(10, 20, 50, 60));
+    OJTAssertEqualRect([view frame], CGRectMake(10, 20, 50, 60));
 
     var autoresizingConstraints = [[view constraints] filteredArrayUsingBlock:function(aConstraint)
     {
         return [aConstraint isKindOfClass:[CPAutoresizingMaskLayoutConstraint class]];
     }];
 
-    XCTAssertTrue([autoresizingConstraints count] > 0);
+    OJTAssertTrue([autoresizingConstraints count] > 0);
     [autoresizingConstraints enumerateObjectsUsingBlock:function(aConstraint)
     {
-        XCTAssertTrue([aConstraint isInEngine:[theWindow _layoutEngineIfExists]]);
+        OJTAssertTrue([aConstraint isInEngine:[theWindow _layoutEngineIfExists]]);
     }];
 }
 
@@ -171,7 +171,7 @@
 
     // The constraints are updated, but there is no engine: the additions stay pending.
     [container updateConstraintsForSubtreeIfNeeded];
-    XCTAssertFalse([container needsUpdateConstraints]);
+    OJTAssertFalse([container needsUpdateConstraints]);
     [self assertNoConstraintInAnEngineInSubtreeOf:container];
 
     [contentView addSubview:container];
@@ -179,8 +179,8 @@
     [[[container topAnchor] constraintEqualToAnchor:[contentView topAnchor] constant:30] setActive:YES];
     [self layout];
 
-    XCTAssertEqualRect([container frame], CGRectMake(20, 30, 100, 40));
-    XCTAssertEqualRect([inner frame], CGRectMake(10, 5, 80, 30));
+    OJTAssertEqualRect([container frame], CGRectMake(20, 30, 100, 40));
+    OJTAssertEqualRect([inner frame], CGRectMake(10, 5, 80, 30));
 }
 
 - (void)testViewMovedToADetachedViewAndBackToTheWindow
@@ -190,25 +190,25 @@
 
     [contentView addSubview:container];
     [self layout];
-    XCTAssertEqualRect([inner frame], CGRectMake(10, 5, 80, 30));
+    OJTAssertEqualRect([inner frame], CGRectMake(10, 5, 80, 30));
 
     // Removed from the window: the constraints of the subtree leave the engine of the window.
     var detached = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 200, 100)];
     [detached addSubview:container];
     [self assertNoConstraintInAnEngineInSubtreeOf:detached];
-    XCTAssertTrue([container _layoutEngineIfExists] == nil);
+    OJTAssertTrue([container _layoutEngineIfExists] == nil);
 
     // Changed while detached.
     [[[inner constraints] firstObject] setConstant:60];
     [detached layoutSubtreeIfNeeded];
-    XCTAssertEqualRect([inner frame], CGRectMake(10, 5, 80, 30));
+    OJTAssertEqualRect([inner frame], CGRectMake(10, 5, 80, 30));
 
     [contentView addSubview:detached];
     [self layout];
 
-    XCTAssertEqualRect([detached frame], CGRectMake(0, 0, 200, 100));
-    XCTAssertEqual(CGRectGetWidth([container frame]), 80);
-    XCTAssertEqual(CGRectGetWidth([inner frame]), 60);
+    OJTAssertEqualRect([detached frame], CGRectMake(0, 0, 200, 100));
+    OJTAssertEqual(CGRectGetWidth([container frame]), 80);
+    OJTAssertEqual(CGRectGetWidth([inner frame]), 60);
 }
 
 @end

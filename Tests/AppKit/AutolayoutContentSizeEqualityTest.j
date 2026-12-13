@@ -80,8 +80,8 @@
 {
     var actual = [self solverRelationsOf:aView];
 
-    XCTAssertTrue(actual != nil);
-    XCTAssertEqual(actual.join(","), relations.join(","));
+    OJTAssertTrue(actual != nil);
+    OJTAssertEqual(actual.join(","), relations.join(","));
 }
 
 // A width constraint competing with the content size constraint.
@@ -100,7 +100,7 @@
     [self layout];
 
     [self assertRelations:[CPLayoutRelationEqual] of:view];
-    XCTAssertEqual(CGRectGetWidth([view frame]), 60);
+    OJTAssertEqual(CGRectGetWidth([view frame]), 60);
 }
 
 - (void)testDifferentPrioritiesGiveTwoInequalities
@@ -109,7 +109,7 @@
     [self layout];
 
     [self assertRelations:[CPLayoutRelationLessThanOrEqual, CPLayoutRelationGreaterThanOrEqual] of:view];
-    XCTAssertEqual(CGRectGetWidth([view frame]), 60);
+    OJTAssertEqual(CGRectGetWidth([view frame]), 60);
 }
 
 // The equality has the common priority: it wins over a lower priority, and loses against a higher one.
@@ -118,11 +118,11 @@
     [self setHugging:500 compression:500];
     [self addWidth:80 priority:400];
     [self layout];
-    XCTAssertEqual(CGRectGetWidth([view frame]), 60);
+    OJTAssertEqual(CGRectGetWidth([view frame]), 60);
 
     [self addWidth:20 priority:600];
     [self layout];
-    XCTAssertEqual(CGRectGetWidth([view frame]), 20);
+    OJTAssertEqual(CGRectGetWidth([view frame]), 20);
 }
 
 - (void)testTheEqualityFollowsTheCommonPriority
@@ -130,13 +130,13 @@
     [self setHugging:500 compression:500];
     [self addWidth:80 priority:400];
     [self layout];
-    XCTAssertEqual(CGRectGetWidth([view frame]), 60);
+    OJTAssertEqual(CGRectGetWidth([view frame]), 60);
 
     [self setHugging:300 compression:300];
     [self layout];
 
     [self assertRelations:[CPLayoutRelationEqual] of:view];
-    XCTAssertEqual(CGRectGetWidth([view frame]), 80);
+    OJTAssertEqual(CGRectGetWidth([view frame]), 80);
 }
 
 // Equal priorities becoming different in the engine: the equality is replaced by two inequalities.
@@ -145,14 +145,14 @@
     [self setHugging:500 compression:500];
     [self addWidth:80 priority:400];
     [self layout];
-    XCTAssertEqual(CGRectGetWidth([view frame]), 60);
+    OJTAssertEqual(CGRectGetWidth([view frame]), 60);
 
     // The hugging priority is now lower than the competing constraint: the view grows.
     [view setContentHuggingPriority:250 forOrientation:CPLayoutConstraintOrientationHorizontal];
     [self layout];
 
     [self assertRelations:[CPLayoutRelationLessThanOrEqual, CPLayoutRelationGreaterThanOrEqual] of:view];
-    XCTAssertEqual(CGRectGetWidth([view frame]), 80);
+    OJTAssertEqual(CGRectGetWidth([view frame]), 80);
 }
 
 // Different priorities becoming equal in the engine: the two inequalities are replaced by an equality.
@@ -161,13 +161,13 @@
     [self setHugging:250 compression:750];
     [self addWidth:80 priority:400];
     [self layout];
-    XCTAssertEqual(CGRectGetWidth([view frame]), 80);
+    OJTAssertEqual(CGRectGetWidth([view frame]), 80);
 
     [view setContentHuggingPriority:750 forOrientation:CPLayoutConstraintOrientationHorizontal];
     [self layout];
 
     [self assertRelations:[CPLayoutRelationEqual] of:view];
-    XCTAssertEqual(CGRectGetWidth([view frame]), 60);
+    OJTAssertEqual(CGRectGetWidth([view frame]), 60);
 }
 
 // The size of the window view: equal priorities (CPLayoutPriorityWindowSizeStayPut).

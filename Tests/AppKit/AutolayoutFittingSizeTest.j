@@ -51,8 +51,8 @@
 {
     let intrinsicView = [contentView viewWithTag:100];
     let fittingSize = [intrinsicView fittingSize];
-    XCTAssertEqual(fittingSize.width, 0);
-    XCTAssertEqual(fittingSize.height, 0);
+    OJTAssertEqual(fittingSize.width, 0);
+    OJTAssertEqual(fittingSize.height, 0);
 }
 
 - (void)testFittingSizeEqualsIntrinsicSize
@@ -63,13 +63,13 @@
     [intrinsicView setIntrinsicSize:intrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
     let fittingSize = [intrinsicView fittingSize];
-    XCTAssertTrue(CGSizeEqualToSize(fittingSize, intrinsicSize));
+    OJTAssertTrue(CGSizeEqualToSize(fittingSize, intrinsicSize));
 
     intrinsicSize = CGSizeMake(100, 100);
     [intrinsicView setIntrinsicSize:intrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
     fittingSize = [intrinsicView fittingSize];
-    XCTAssertTrue(CGSizeEqualToSize(fittingSize, intrinsicSize));
+    OJTAssertTrue(CGSizeEqualToSize(fittingSize, intrinsicSize));
 }
 
 @end

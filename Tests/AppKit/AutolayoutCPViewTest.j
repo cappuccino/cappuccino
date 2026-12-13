@@ -50,20 +50,20 @@
     var constraint1 = [CPLayoutConstraint constraintWithItem:contentView attribute:CPLayoutAttributeWidth relatedBy:CPLayoutRelationEqual toItem:nil attribute:CPLayoutAttributeNotAnAttribute multiplier:1 constant:100];
     [contentView addConstraint:constraint1];
 
-    XCTAssertEqual([[contentView constraints] count], 1);
+    OJTAssertEqual([[contentView constraints] count], 1);
 
     [contentView layoutSubtreeIfNeeded];
 
     // Autoresizing constraints have been added after a layout pass. is it cocoa behavior ?
-    XCTAssertEqual([[contentView constraints] count], 5);
+    OJTAssertEqual([[contentView constraints] count], 5);
 
     var constraint2 = [CPLayoutConstraint constraintWithItem:contentView attribute:CPLayoutAttributeWidth relatedBy:CPLayoutRelationEqual toItem:nil attribute:CPLayoutAttributeNotAnAttribute multiplier:1 constant:100];
 
     // Add a new constraint object equal but not identical to an installed constraint.
     [contentView addConstraint:constraint2];
 
-    XCTAssertEqual([[contentView constraints] count], 6);
-    XCTAssertTrue(_didReceiveKVONotification);
+    OJTAssertEqual([[contentView constraints] count], 6);
+    OJTAssertTrue(_didReceiveKVONotification);
 
     [contentView removeObserver:self forKeyPath:@"constraints"];
 }
@@ -80,8 +80,8 @@
 
     [contentView removeConstraint:constraint2];
 
-    XCTAssertEqual([[contentView constraints] count], 1);
-    XCTAssertTrue(_didReceiveKVONotification);
+    OJTAssertEqual([[contentView constraints] count], 1);
+    OJTAssertTrue(_didReceiveKVONotification);
 
     [contentView removeObserver:self forKeyPath:@"constraints"];
 }
@@ -89,32 +89,32 @@
 - (void)testTranslatesAutoresizingMaskIntoConstraintsDefaultValue
 {
     var view = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
-    XCTAssertTrue([view translatesAutoresizingMaskIntoConstraints]);
+    OJTAssertTrue([view translatesAutoresizingMaskIntoConstraints]);
 }
 
 - (void)testNeedsUpdateConstraintsWithCustomIntrinsicSize
 {
     var view = [[CustomIntrinsicView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
     [view setTranslatesAutoresizingMaskIntoConstraints:NO];
-    XCTAssertTrue([view needsUpdateConstraints]);
+    OJTAssertTrue([view needsUpdateConstraints]);
 }
 
 - (void)testAddViewInstallsAutoresizingConstraints
 {
-    XCTAssertEqual([[contentView constraints] count], 0);
+    OJTAssertEqual([[contentView constraints] count], 0);
 
     var view = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
     [contentView addSubview:view];
 
     [contentView layoutSubtreeIfNeeded];
 
-    XCTAssertEqual([[contentView constraints] count], 4);
-    XCTAssertEqual([[[contentView constraints] firstObject] class], [CPAutoresizingMaskLayoutConstraint class]);
+    OJTAssertEqual([[contentView constraints] count], 4);
+    OJTAssertEqual([[[contentView constraints] firstObject] class], [CPAutoresizingMaskLayoutConstraint class]);
 }
 
 - (void)testAddViewInstallsContentSizeConstraints
 {
-    XCTAssertEqual([[contentView constraints] count], 0);
+    OJTAssertEqual([[contentView constraints] count], 0);
 
     var view = [[CustomIntrinsicView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
     [view setTranslatesAutoresizingMaskIntoConstraints:NO];
@@ -124,11 +124,11 @@
 
     // No content size constraints installed on the superview
     let content_size_constraints = [[contentView constraints] filteredArrayUsingBlock:function(cst) { [cst isKindOfClass:[CPContentSizeLayoutConstraint class]]; }];
-    XCTAssertEqual([content_size_constraints count], 0);
+    OJTAssertEqual([content_size_constraints count], 0);
 
-    XCTAssertEqual([[view constraints] count], 2);
-    XCTAssertTrue([[[view constraints] firstObject] isKindOfClass:[CPContentSizeLayoutConstraint class]]);
-    XCTAssertEqual([[[view constraints] firstObject] constant], 50);
+    OJTAssertEqual([[view constraints] count], 2);
+    OJTAssertTrue([[[view constraints] firstObject] isKindOfClass:[CPContentSizeLayoutConstraint class]]);
+    OJTAssertEqual([[[view constraints] firstObject] constant], 50);
 }
 
 // A view added after a first layout pass must still be visited by the next one: it starts with
@@ -145,9 +145,9 @@
     [[CPRunLoop mainRunLoop] performSelectors];
 
     // The extra pass happens in the same layout: the view is clean afterwards.
-    XCTAssertEqual([view updateCount], 2);
-    XCTAssertEqual([other updateCount], 1);
-    XCTAssertFalse([view needsUpdateConstraints]);
+    OJTAssertEqual([view updateCount], 2);
+    OJTAssertEqual([other updateCount], 1);
+    OJTAssertFalse([view needsUpdateConstraints]);
 }
 
 - (void)testSetNeedsUpdateConstraintsOnVisitedViewDuringPass
@@ -162,14 +162,14 @@
     [contentView addSubview:second];
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertEqual([first updateCount], 2);
-    XCTAssertEqual([second updateCount], 1);
-    XCTAssertFalse([first needsUpdateConstraints]);
+    OJTAssertEqual([first updateCount], 2);
+    OJTAssertEqual([second updateCount], 1);
+    OJTAssertFalse([first needsUpdateConstraints]);
 
     // The path must not stay dark: a later invalidation is honored.
     [first setNeedsUpdateConstraints:YES];
     [[CPRunLoop mainRunLoop] performSelectors];
-    XCTAssertEqual([first updateCount], 3);
+    OJTAssertEqual([first updateCount], 3);
 }
 
 - (void)testSubtreeNeedsUpdateConstraintCount
@@ -185,35 +185,35 @@
     [container addSubview:other];
     [contentView addSubview:container];
     [self _assertSubtreeCounts:windowView message:@"after adding"];
-    XCTAssertEqual(container._subtreeNeedsUpdateConstraint, 2);
+    OJTAssertEqual(container._subtreeNeedsUpdateConstraint, 2);
 
     [[CPRunLoop mainRunLoop] performSelectors];
     [self _assertSubtreeCounts:windowView message:@"after layout"];
-    XCTAssertFalse([windowView _needsUpdateConstraintsInSubtree]);
-    XCTAssertEqual(container._subtreeNeedsUpdateConstraint, 0);
+    OJTAssertFalse([windowView _needsUpdateConstraintsInSubtree]);
+    OJTAssertEqual(container._subtreeNeedsUpdateConstraint, 0);
 
     // Lighting up the path, twice for the same subview of container: it is counted once.
     [grandChild setNeedsUpdateConstraints:YES];
     [other setNeedsUpdateConstraints:YES];
     [child setNeedsUpdateConstraints:YES];
     [self _assertSubtreeCounts:windowView message:@"after invalidating"];
-    XCTAssertEqual(container._subtreeNeedsUpdateConstraint, 2);
-    XCTAssertEqual(child._subtreeNeedsUpdateConstraint, 1);
-    XCTAssertEqual(contentView._subtreeNeedsUpdateConstraint, 1);
+    OJTAssertEqual(container._subtreeNeedsUpdateConstraint, 2);
+    OJTAssertEqual(child._subtreeNeedsUpdateConstraint, 1);
+    OJTAssertEqual(contentView._subtreeNeedsUpdateConstraint, 1);
 
     // Removing and moving views that need to update constraints.
     [other removeFromSuperview];
     [self _assertSubtreeCounts:windowView message:@"after removing"];
-    XCTAssertEqual(container._subtreeNeedsUpdateConstraint, 1);
+    OJTAssertEqual(container._subtreeNeedsUpdateConstraint, 1);
     [contentView addSubview:grandChild];
     [self _assertSubtreeCounts:windowView message:@"after moving"];
-    XCTAssertEqual(child._subtreeNeedsUpdateConstraint, 0);
+    OJTAssertEqual(child._subtreeNeedsUpdateConstraint, 0);
 
     [[CPRunLoop mainRunLoop] performSelectors];
     [self _assertSubtreeCounts:windowView message:@"after the second layout"];
-    XCTAssertFalse([windowView _needsUpdateConstraintsInSubtree]);
-    XCTAssertFalse([grandChild needsUpdateConstraints]);
-    XCTAssertFalse([child needsUpdateConstraints]);
+    OJTAssertFalse([windowView _needsUpdateConstraintsInSubtree]);
+    OJTAssertFalse([grandChild needsUpdateConstraints]);
+    OJTAssertFalse([child needsUpdateConstraints]);
 }
 
 - (void)testSubtreeNeedsUpdateConstraintRefusingView
@@ -227,9 +227,9 @@
     [[CPRunLoop mainRunLoop] performSelectors];
 
     // The subtree of a view refusing constraint based layout is never walked: it does not light up the path.
-    XCTAssertTrue([inner needsUpdateConstraints]);
-    XCTAssertFalse([refusing needsUpdateConstraints]);
-    XCTAssertFalse([windowView _needsUpdateConstraintsInSubtree]);
+    OJTAssertTrue([inner needsUpdateConstraints]);
+    OJTAssertFalse([refusing needsUpdateConstraints]);
+    OJTAssertFalse([windowView _needsUpdateConstraintsInSubtree]);
     [self _assertSubtreeCounts:windowView message:@"refusing"];
 }
 
@@ -246,7 +246,7 @@
         [self _assertSubtreeCounts:aSubview message:aMessage];
     }];
 
-    XCTAssertEqual(aView._subtreeNeedsUpdateConstraint, expected, aMessage + ": " + [aView className] + " " + [aView _autolayoutId]);
+    OJTAssertEqual(aView._subtreeNeedsUpdateConstraint, expected, aMessage + ": " + [aView className] + " " + [aView _autolayoutId]);
 }
 
 - (void)testContentPrioritiesBackToDefault
@@ -260,25 +260,25 @@
     [[[view leftAnchor] constraintEqualToAnchor:[contentView leftAnchor]] setActive:YES];
     [[[view topAnchor] constraintEqualToAnchor:[contentView topAnchor]] setActive:YES];
     [[CPRunLoop mainRunLoop] performSelectors];
-    XCTAssertEqual([view frame].size.width, 300);
+    OJTAssertEqual([view frame].size.width, 300);
 
     // The getters return the new priorities.
     [view setContentHuggingPriority:800 forOrientation:CPLayoutConstraintOrientationHorizontal];
     [view setContentCompressionResistancePriority:900 forOrientation:CPLayoutConstraintOrientationVertical];
-    XCTAssertEqual([view contentHuggingPriorityForOrientation:CPLayoutConstraintOrientationHorizontal], 800);
-    XCTAssertEqual([view contentHuggingPriorityForOrientation:CPLayoutConstraintOrientationVertical], CPLayoutPriorityDefaultLow);
-    XCTAssertEqual([view contentCompressionResistancePriorityForOrientation:CPLayoutConstraintOrientationVertical], 900);
-    XCTAssertEqual([view contentCompressionResistancePriorityForOrientation:CPLayoutConstraintOrientationHorizontal], CPLayoutPriorityDefaultHigh);
+    OJTAssertEqual([view contentHuggingPriorityForOrientation:CPLayoutConstraintOrientationHorizontal], 800);
+    OJTAssertEqual([view contentHuggingPriorityForOrientation:CPLayoutConstraintOrientationVertical], CPLayoutPriorityDefaultLow);
+    OJTAssertEqual([view contentCompressionResistancePriorityForOrientation:CPLayoutConstraintOrientationVertical], 900);
+    OJTAssertEqual([view contentCompressionResistancePriorityForOrientation:CPLayoutConstraintOrientationHorizontal], CPLayoutPriorityDefaultHigh);
     [[CPRunLoop mainRunLoop] performSelectors];
-    XCTAssertEqual([view frame].size.width, 50);
+    OJTAssertEqual([view frame].size.width, 50);
 
     // Going back to the default value must not be ignored.
     [view setContentHuggingPriority:CPLayoutPriorityDefaultLow forOrientation:CPLayoutConstraintOrientationHorizontal];
     [view setContentCompressionResistancePriority:CPLayoutPriorityDefaultHigh forOrientation:CPLayoutConstraintOrientationVertical];
-    XCTAssertEqual([view contentHuggingPriorityForOrientation:CPLayoutConstraintOrientationHorizontal], CPLayoutPriorityDefaultLow);
-    XCTAssertEqual([view contentCompressionResistancePriorityForOrientation:CPLayoutConstraintOrientationVertical], CPLayoutPriorityDefaultHigh);
+    OJTAssertEqual([view contentHuggingPriorityForOrientation:CPLayoutConstraintOrientationHorizontal], CPLayoutPriorityDefaultLow);
+    OJTAssertEqual([view contentCompressionResistancePriorityForOrientation:CPLayoutConstraintOrientationVertical], CPLayoutPriorityDefaultHigh);
     [[CPRunLoop mainRunLoop] performSelectors];
-    XCTAssertEqual([view frame].size.width, 300);
+    OJTAssertEqual([view frame].size.width, 300);
 }
 
 - (void)testAddViewAfterFirstLayoutPass
@@ -293,8 +293,8 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertTrue([[[view constraints] firstObject] isActive]);
-    XCTAssertEqualRect([view frame], CGRectMake(10, 20, 50, 50));
+    OJTAssertTrue([[[view constraints] firstObject] isActive]);
+    OJTAssertEqualRect([view frame], CGRectMake(10, 20, 50, 50));
 
     // Same thing for a subtree added in one go: the inner view must be visited too.
     var container = [[CPView alloc] initWithFrame:CGRectMakeZero()],
@@ -313,8 +313,8 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertEqualRect([container frame], CGRectMake(100, 100, 50, 50));
-    XCTAssertEqualRect([inner frame], CGRectMake(0, 0, 50, 50));
+    OJTAssertEqualRect([container frame], CGRectMake(100, 100, 50, 50));
+    OJTAssertEqualRect([inner frame], CGRectMake(0, 0, 50, 50));
 }
 
 - (void)testAddConstraintInDetachedView
@@ -327,20 +327,20 @@
     [[[constraintView widthAnchor] constraintEqualToConstant:30] setActive:YES];
     [[[constraintView heightAnchor] constraintEqualToConstant:40] setActive:YES];
 
-    XCTAssertEqual([[constraintView constraints] count], 4);
+    OJTAssertEqual([[constraintView constraints] count], 4);
 
     // Without window, the view has no engine and -layoutSubtreeIfNeeded does nothing.
     [constraintView layoutSubtreeIfNeeded];
-    XCTAssertTrue([constraintView _layoutEngineIfExists] == nil);
-    XCTAssertTrue([constraintView _layoutEngine] == nil);
-    XCTAssertEqualRect([constraintView frame], CGRectMakeZero());
+    OJTAssertTrue([constraintView _layoutEngineIfExists] == nil);
+    OJTAssertTrue([constraintView _layoutEngine] == nil);
+    OJTAssertEqualRect([constraintView frame], CGRectMakeZero());
 
     // Added to a window, the constraints are solved in the engine of the window.
     [contentView addSubview:constraintView];
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertTrue([constraintView _layoutEngine] == [[contentView window] _layoutEngineIfExists]);
-    XCTAssertEqualRect([constraintView frame], CGRectMake(10, 20, 30, 40));
+    OJTAssertTrue([constraintView _layoutEngine] == [[contentView window] _layoutEngineIfExists]);
+    OJTAssertEqualRect([constraintView frame], CGRectMake(10, 20, 30, 40));
 }
 
 - (void)testLayoutSubtreeIfNeededWithoutWindow
@@ -361,11 +361,11 @@
     [topView layoutSubtreeIfNeeded];
 
     // There is no engine: nothing was laid out.
-    XCTAssertTrue([topView _layoutEngineIfExists] == nil);
-    XCTAssertTrue([subView _layoutEngineIfExists] == nil);
-    XCTAssertTrue([subsubView _layoutEngineIfExists] == nil);
-    XCTAssertEqualRect([subView frame], CGRectMake(20, 20, 200, 200));
-    XCTAssertEqualRect([subsubView frame], CGRectMake(10, 10, 100, 100));
+    OJTAssertTrue([topView _layoutEngineIfExists] == nil);
+    OJTAssertTrue([subView _layoutEngineIfExists] == nil);
+    OJTAssertTrue([subsubView _layoutEngineIfExists] == nil);
+    OJTAssertEqualRect([subView frame], CGRectMake(20, 20, 200, 200));
+    OJTAssertEqualRect([subsubView frame], CGRectMake(10, 10, 100, 100));
 }
 
 - (void)testDetachedSubtreeIsLaidOutInTheWindow
@@ -383,20 +383,20 @@
     [[[subView widthAnchor] constraintEqualToConstant:110] setActive:YES];
     [[[subView heightAnchor] constraintEqualToConstant:120] setActive:YES];
     [topView layoutSubtreeIfNeeded];
-    XCTAssertEqualRect([subView frame], CGRectMake(20, 20, 100, 100));
+    OJTAssertEqualRect([subView frame], CGRectMake(20, 20, 100, 100));
 
     [contentView addSubview:topView];
     [[CPRunLoop mainRunLoop] performSelectors];
 
     // One engine, the engine of the window.
     var engine = [[contentView window] _layoutEngineIfExists];
-    XCTAssertTrue(engine != nil);
-    XCTAssertTrue([topView _layoutEngine] == engine);
-    XCTAssertTrue([subsubView _layoutEngine] == engine);
+    OJTAssertTrue(engine != nil);
+    OJTAssertTrue([topView _layoutEngine] == engine);
+    OJTAssertTrue([subsubView _layoutEngine] == engine);
 
-    XCTAssertEqualRect([topView frame], CGRectMake(30, 30, 150, 150));
-    XCTAssertEqualRect([subView frame], CGRectMake(5, 6, 110, 120));
-    XCTAssertEqualRect([subsubView frame], CGRectMake(10, 10, 50, 50));
+    OJTAssertEqualRect([topView frame], CGRectMake(30, 30, 150, 150));
+    OJTAssertEqualRect([subView frame], CGRectMake(5, 6, 110, 120));
+    OJTAssertEqualRect([subsubView frame], CGRectMake(10, 10, 50, 50));
 }
 
 - (void)observeValueForKeyPath:(CPString)keyPath ofObject:(id)object change:(CPDictionary)change                        context:(void)context
@@ -418,7 +418,7 @@
 
     [@[b, a, contentView] enumerateObjectsUsingBlock:function(aView)
     {
-        XCTAssertEqual([aView _viewClassFlags] & FlagsSubtreeMask, FlagsSubtreeHasCustomDrawRect);
+        OJTAssertEqual([aView _viewClassFlags] & FlagsSubtreeMask, FlagsSubtreeHasCustomDrawRect);
     }];
 }
 
@@ -433,8 +433,8 @@
     [a addSubview:b];
     [contentView addSubview:a];
 
-    XCTAssertEqual([a _viewClassFlags], FlagsSubtreeHasCustomViewWillLayout);
-    XCTAssertFalse([a _hasEngineDelegate]);
+    OJTAssertEqual([a _viewClassFlags], FlagsSubtreeHasCustomViewWillLayout);
+    OJTAssertFalse([a _hasEngineDelegate]);
 }
 
 // CPViewSubtreeRefusesConstraintBasedLayout, at least one view in the subtree refuses autolayout.
@@ -448,21 +448,21 @@
     [a addSubview:b];
     [contentView addSubview:a];
 
-    XCTAssertTrue(([c _viewClassFlags] & FlagsRefusesConstraintBasedLayout) !== 0);
-    XCTAssertEqual([c _viewClassFlags] & FlagsSubtreeRefusesConstraintBasedLayout, 0);
+    OJTAssertTrue(([c _viewClassFlags] & FlagsRefusesConstraintBasedLayout) !== 0);
+    OJTAssertEqual([c _viewClassFlags] & FlagsSubtreeRefusesConstraintBasedLayout, 0);
 
     [@[b, a, contentView] enumerateObjectsUsingBlock:function(aView)
     {
-        XCTAssertTrue(([aView _viewClassFlags] & FlagsSubtreeRefusesConstraintBasedLayout) !== 0);
+        OJTAssertTrue(([aView _viewClassFlags] & FlagsSubtreeRefusesConstraintBasedLayout) !== 0);
     }];
 
     // Added later.
     var d = [[CPView alloc] initWithFrame:CGRectMakeZero()];
     [contentView addSubview:d];
-    XCTAssertEqual([d _viewClassFlags] & FlagsSubtreeRefusesConstraintBasedLayout, 0);
+    OJTAssertEqual([d _viewClassFlags] & FlagsSubtreeRefusesConstraintBasedLayout, 0);
 
     [d addSubview:[[FlagsRefusingView alloc] initWithFrame:CGRectMakeZero()]];
-    XCTAssertTrue(([d _viewClassFlags] & FlagsSubtreeRefusesConstraintBasedLayout) !== 0);
+    OJTAssertTrue(([d _viewClassFlags] & FlagsSubtreeRefusesConstraintBasedLayout) !== 0);
 }
 
 // The flags of a view added to a view already in the window reach all its ancestors.
@@ -473,13 +473,13 @@
 
     [a addSubview:b];
     [contentView addSubview:a];
-    XCTAssertEqual([a _viewClassFlags] & FlagsSubtreeMask, 0);
+    OJTAssertEqual([a _viewClassFlags] & FlagsSubtreeMask, 0);
 
     [b addSubview:[[FlagsDrawingView alloc] initWithFrame:CGRectMakeZero()]];
 
     [@[b, a, contentView] enumerateObjectsUsingBlock:function(aView)
     {
-        XCTAssertTrue(([aView _viewClassFlags] & FlagsSubtreeHasCustomDrawRect) !== 0);
+        OJTAssertTrue(([aView _viewClassFlags] & FlagsSubtreeHasCustomDrawRect) !== 0);
     }];
 }
 

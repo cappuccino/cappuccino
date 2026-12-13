@@ -33,14 +33,14 @@
 - (void)testNeedsUpdateConstraintsInitialyTrue
 {
     var view = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
-    XCTAssertTrue([view needsUpdateConstraints]);
+    OJTAssertTrue([view needsUpdateConstraints]);
 }
 
 - (void)testNeedsUpdateConstraintsWithNoTranslateAutoresizingMask
 {
     var view = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
     [view setTranslatesAutoresizingMaskIntoConstraints:NO];
-    XCTAssertTrue([view needsUpdateConstraints]);
+    OJTAssertTrue([view needsUpdateConstraints]);
 }
 
 - (void)testNeedsUpdateConstraintsAfterTranslateAutoresizingMask
@@ -49,7 +49,7 @@
     [view setTranslatesAutoresizingMaskIntoConstraints:NO];
     [view setNeedsUpdateConstraints:NO];
     [view setTranslatesAutoresizingMaskIntoConstraints:YES];
-    XCTAssertTrue([view needsUpdateConstraints]);
+    OJTAssertTrue([view needsUpdateConstraints]);
 }
 
 - (void)testNeedsUpdateConstraintsAfterInvalidateIntrinsicSize
@@ -58,15 +58,15 @@
     [[theWindow contentView] _engageAutolayout];
 
     [theWindow orderFront:YES];
-    XCTAssertTrue([theWindow isAutolayoutEnabled]);
+    OJTAssertTrue([theWindow isAutolayoutEnabled]);
 
     var view = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
     [[theWindow contentView] addSubview:view];
 
-    XCTAssertTrue([view needsUpdateConstraints]);
+    OJTAssertTrue([view needsUpdateConstraints]);
 
     [view invalidateIntrinsicContentSize];
-    XCTAssertTrue([view needsUpdateConstraints]);
+    OJTAssertTrue([view needsUpdateConstraints]);
 }
 
 - (void)testNeedsUpdateConstraintsAfterLayout
@@ -75,17 +75,17 @@
     [[theWindow contentView] _engageAutolayout];
 
     [theWindow orderFront:YES];
-    XCTAssertTrue([theWindow isAutolayoutEnabled]);
+    OJTAssertTrue([theWindow isAutolayoutEnabled]);
 
     var view = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
     [[theWindow contentView] addSubview:view];
 
-    XCTAssertTrue([view needsUpdateConstraints]);
+    OJTAssertTrue([view needsUpdateConstraints]);
 
     [theWindow setNeedsLayout];
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertFalse([view needsUpdateConstraints]);
+    OJTAssertFalse([view needsUpdateConstraints]);
 }
 
 @end

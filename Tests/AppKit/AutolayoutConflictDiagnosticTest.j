@@ -73,7 +73,7 @@
 - (CPLayoutConstraint)activateUnsatisfiable:(CPLayoutConstraint)aConstraint
 {
     [self activate:aConstraint];
-    XCTAssertFalse([aConstraint isInEngine]);
+    OJTAssertFalse([aConstraint isInEngine]);
 
     return aConstraint;
 }
@@ -103,11 +103,11 @@
         expected = expected.concat([self solverConstraintsOf:aConstraint]);
     }];
 
-    XCTAssertEqual([solverConstraints count], expected.length);
+    OJTAssertEqual([solverConstraints count], expected.length);
 
     expected.forEach(function(cst)
     {
-        XCTAssertTrue([solverConstraints containsObjectIdenticalTo:cst]);
+        OJTAssertTrue([solverConstraints containsObjectIdenticalTo:cst]);
     });
 }
 
@@ -208,9 +208,9 @@
 
     var new_cst = [self width:CPLayoutRelationEqual constant:30];
     [self activate:new_cst];
-    XCTAssertTrue([new_cst isInEngine]);
+    OJTAssertTrue([new_cst isInEngine]);
 
-    XCTAssertEqual([[self calculated:new_cst] count], 0);
+    OJTAssertEqual([[self calculated:new_cst] count], 0);
 }
 
 - (void)testCalculatedCompatibleInequalities
@@ -220,9 +220,9 @@
 
     var new_cst = [self width:CPLayoutRelationEqual constant:30];
     [self activate:new_cst];
-    XCTAssertTrue([new_cst isInEngine]);
+    OJTAssertTrue([new_cst isInEngine]);
 
-    XCTAssertEqual([[self calculated:new_cst] count], 0);
+    OJTAssertEqual([[self calculated:new_cst] count], 0);
 }
 
 #pragma mark Calculated conflicts: cases not handled
@@ -233,9 +233,9 @@
 
     var new_cst = [self width:CPLayoutRelationEqual constant:50];
     [self activate:new_cst];
-    XCTAssertTrue([new_cst isInEngine]);
+    OJTAssertTrue([new_cst isInEngine]);
 
-    XCTAssertEqual([[self calculated:new_cst] count], 0);
+    OJTAssertEqual([[self calculated:new_cst] count], 0);
 }
 
 - (void)testCalculatedIgnoresAnOptionalConstraint
@@ -245,7 +245,7 @@
     var new_cst = [self width:CPLayoutRelationEqual constant:50 priority:500];
     [self activate:new_cst];
 
-    XCTAssertEqual([[self calculated:new_cst] count], 0);
+    OJTAssertEqual([[self calculated:new_cst] count], 0);
 }
 
 - (void)testCalculatedIgnoresConstraintsOnAnotherVariable
@@ -254,9 +254,9 @@
 
     var new_cst = [self width:CPLayoutRelationEqual constant:50];
     [self activate:new_cst];
-    XCTAssertTrue([new_cst isInEngine]);
+    OJTAssertTrue([new_cst isInEngine]);
 
-    XCTAssertEqual([[self calculated:new_cst] count], 0);
+    OJTAssertEqual([[self calculated:new_cst] count], 0);
 }
 
 // 'leading == contentView.leading + 50' is not 'leading == 50': the calculation does not apply.
@@ -268,7 +268,7 @@
     var new_cst = [[view leadingAnchor] constraintEqualToAnchor:[contentView leadingAnchor] constant:50];
     [self activateUnsatisfiable:new_cst];
 
-    XCTAssertEqual([[self calculated:new_cst] count], 0);
+    OJTAssertEqual([[self calculated:new_cst] count], 0);
 }
 
 // A composite anchor (centerX = left + width / 2) has more than one variable.
@@ -279,7 +279,7 @@
 
     var new_cst = [self activateUnsatisfiable:[[view centerXAnchor] constraintEqualToConstant:100]];
 
-    XCTAssertEqual([[self calculated:new_cst] count], 0);
+    OJTAssertEqual([[self calculated:new_cst] count], 0);
 }
 
 #pragma mark Possible conflicts: required constraints sharing a variable
@@ -337,7 +337,7 @@
     var new_cst = [self width:CPLayoutRelationEqual constant:50 priority:500];
     [self activate:new_cst];
 
-    XCTAssertEqual([[self possible:new_cst] count], 0);
+    OJTAssertEqual([[self possible:new_cst] count], 0);
 }
 
 // The engine falls back on the possible conflicts when the calculation does not apply.
@@ -351,8 +351,8 @@
 
     var new_cst = [self activateUnsatisfiable:[[view centerXAnchor] constraintEqualToConstant:100]];
 
-    XCTAssertEqual([[self calculated:new_cst] count], 0);
-    XCTAssertTrue([[self possible:new_cst] count] > 0);
+    OJTAssertEqual([[self calculated:new_cst] count], 0);
+    OJTAssertTrue([[self possible:new_cst] count] > 0);
 }
 
 #pragma mark Engine
@@ -364,8 +364,8 @@
     var new_cst = [self width:CPLayoutRelationEqual constant:50];
     [new_cst _setContainer:contentView];
 
-    XCTAssertFalse([engine addConstraints:@[new_cst]]);
-    XCTAssertTrue([new_cst _solverConstraintsInEngine:engine createIfNeeded:NO] == nil);
+    OJTAssertFalse([engine addConstraints:@[new_cst]]);
+    OJTAssertTrue([new_cst _solverConstraintsInEngine:engine createIfNeeded:NO] == nil);
 }
 
 @end

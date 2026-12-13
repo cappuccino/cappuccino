@@ -89,7 +89,7 @@
     [top setActive:YES];
     [theWindow orderFront:nil];
 
-    XCTAssertTrue([theWindow isAutolayoutEnabled]);
+    OJTAssertTrue([theWindow isAutolayoutEnabled]);
 }
 
 - (void)testAntiCompression1
@@ -113,18 +113,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 }
 
 - (void)testAntiCompression2
@@ -148,18 +148,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 }
 
 - (void)testAntiCompression3
@@ -183,18 +183,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 
 }
 
@@ -219,18 +219,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 }
 
 - (void)testAntiCompression5
@@ -254,18 +254,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
 }
 
 - (void)testAntiCompression6
@@ -289,18 +289,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
 }
 
 - (void)testAntiCompression7
@@ -324,18 +324,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 }
 
 - (void)testAntiCompression8
@@ -359,18 +359,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 }
 
 - (void)testHugging1
@@ -393,18 +393,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
 }
 
 - (void)testHugging2
@@ -428,18 +428,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
 }
 
 - (void)testHugging3
@@ -463,18 +463,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 }
 
 - (void)testHugging4
@@ -498,18 +498,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 }
 
 - (void)testHugging5
@@ -533,18 +533,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 }
 
 - (void)testHugging6
@@ -569,18 +569,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 }
 
 - (void)testHugging7
@@ -605,18 +605,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 300, 2);
 }
 
 - (void)testHugging8
@@ -641,18 +641,18 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
 
     [intrinsicView setIntrinsicContentWidth:newIntrinsicSize];
     [intrinsicView invalidateIntrinsicContentSize];
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
-    XCTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
-    XCTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
+    OJTAssertApprox(CGRectGetMinX([intrinsicView frame]), 100, 2);
+    OJTAssertApprox(CGRectGetWidth([intrinsicView frame]), 200, 2);
+    OJTAssertApprox(CGRectGetWidth([[theWindow contentView] frame]), 400, 2);
 }
 
 // Like Apple, the intrinsic content size is the size of the alignment rect: the frame includes the alignment insets.
@@ -673,14 +673,14 @@
     [[CPRunLoop mainRunLoop] performSelectors];
 
     var frame = [insetView frame];
-    XCTAssertApprox(CGRectGetMinX(frame), 16, 0.5);
-    XCTAssertApprox(CGRectGetMinY(frame), 19, 0.5);
-    XCTAssertApprox(CGRectGetWidth(frame), 106, 0.5);
-    XCTAssertApprox(CGRectGetHeight(frame), 104, 0.5);
+    OJTAssertApprox(CGRectGetMinX(frame), 16, 0.5);
+    OJTAssertApprox(CGRectGetMinY(frame), 19, 0.5);
+    OJTAssertApprox(CGRectGetWidth(frame), 106, 0.5);
+    OJTAssertApprox(CGRectGetHeight(frame), 104, 0.5);
 
     var alignmentRect = [insetView alignmentRectForFrame:frame];
-    XCTAssertApprox(CGRectGetWidth(alignmentRect), 100, 0.5);
-    XCTAssertApprox(CGRectGetHeight(alignmentRect), 100, 0.5);
+    OJTAssertApprox(CGRectGetWidth(alignmentRect), 100, 0.5);
+    OJTAssertApprox(CGRectGetHeight(alignmentRect), 100, 0.5);
 
     // The constant of the solver constraint is updated with the frame based constant.
     [insetView setIntrinsicContentWidth:150];
@@ -688,8 +688,8 @@
 
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertApprox(CGRectGetWidth([insetView frame]), 156, 0.5);
-    XCTAssertApprox(CGRectGetMinX([insetView frame]), 16, 0.5);
+    OJTAssertApprox(CGRectGetWidth([insetView frame]), 156, 0.5);
+    OJTAssertApprox(CGRectGetMinX([insetView frame]), 16, 0.5);
 }
 
 // The default priorities depend on the state of the view, the priorities set by the user always win.
@@ -705,22 +705,22 @@
     var H = CPLayoutConstraintOrientationHorizontal,
         V = CPLayoutConstraintOrientationVertical;
 
-    XCTAssertEqual([textField contentHuggingPriorityForOrientation:H], CPLayoutPriorityDefaultLow);
-    XCTAssertEqual([textField contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultHigh);
+    OJTAssertEqual([textField contentHuggingPriorityForOrientation:H], CPLayoutPriorityDefaultLow);
+    OJTAssertEqual([textField contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultHigh);
 
     [textField setEditable:NO];
-    XCTAssertEqual([textField contentHuggingPriorityForOrientation:H], 271);
+    OJTAssertEqual([textField contentHuggingPriorityForOrientation:H], 271);
 
     // The existing content size constraints are updated.
     var constraint = [textField _contentSizeConstraints][H];
-    XCTAssertTrue(constraint !== NULL);
-    XCTAssertEqual([constraint huggingPriority], 271);
+    OJTAssertTrue(constraint !== NULL);
+    OJTAssertEqual([constraint huggingPriority], 271);
     [[CPRunLoop mainRunLoop] performSelectors];
 
     [textField setContentHuggingPriority:300 forOrientation:H];
     [textField setEditable:YES];
-    XCTAssertEqual([textField contentHuggingPriorityForOrientation:H], 300);
-    XCTAssertEqual([constraint huggingPriority], 300);
+    OJTAssertEqual([textField contentHuggingPriorityForOrientation:H], 300);
+    OJTAssertEqual([constraint huggingPriority], 300);
 }
 
 - (void)testButtonSquareBezelStyleKeepsUserHuggingPriorities
@@ -729,15 +729,15 @@
         H = CPLayoutConstraintOrientationHorizontal,
         V = CPLayoutConstraintOrientationVertical;
 
-    XCTAssertEqual([button contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultHigh);
+    OJTAssertEqual([button contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultHigh);
 
     [button setBezelStyle:CPSmallSquareBezelStyle];
-    XCTAssertEqual([button contentHuggingPriorityForOrientation:H], CPLayoutPriorityDefaultLow);
-    XCTAssertEqual([button contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultLow);
+    OJTAssertEqual([button contentHuggingPriorityForOrientation:H], CPLayoutPriorityDefaultLow);
+    OJTAssertEqual([button contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultLow);
 
     [button setContentHuggingPriority:600 forOrientation:V];
-    XCTAssertEqual([button contentHuggingPriorityForOrientation:V], 600);
-    XCTAssertEqual([button contentHuggingPriorityForOrientation:H], CPLayoutPriorityDefaultLow);
+    OJTAssertEqual([button contentHuggingPriorityForOrientation:V], 600);
+    OJTAssertEqual([button contentHuggingPriorityForOrientation:H], CPLayoutPriorityDefaultLow);
 }
 
 - (void)testProgressIndicatorSpinningStyleKeepsUserHuggingPriorities
@@ -746,10 +746,10 @@
         H = CPLayoutConstraintOrientationHorizontal;
 
     [indicator setStyle:CPProgressIndicatorSpinningStyle];
-    XCTAssertEqual([indicator contentHuggingPriorityForOrientation:H], CPLayoutPriorityDefaultHigh);
+    OJTAssertEqual([indicator contentHuggingPriorityForOrientation:H], CPLayoutPriorityDefaultHigh);
 
     [indicator setContentHuggingPriority:100 forOrientation:H];
-    XCTAssertEqual([indicator contentHuggingPriorityForOrientation:H], 100);
+    OJTAssertEqual([indicator contentHuggingPriorityForOrientation:H], 100);
 }
 
 - (void)testBoxDefaultHuggingPrioritiesDependOnBoxType
@@ -759,14 +759,14 @@
         H = CPLayoutConstraintOrientationHorizontal,
         V = CPLayoutConstraintOrientationVertical;
 
-    XCTAssertEqual([box contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultLow);
+    OJTAssertEqual([box contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultLow);
 
     [box setBoxType:CPBoxSeparator];
-    XCTAssertEqual([box contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultHigh);
-    XCTAssertEqual([box contentHuggingPriorityForOrientation:H], CPLayoutPriorityDefaultLow);
+    OJTAssertEqual([box contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultHigh);
+    OJTAssertEqual([box contentHuggingPriorityForOrientation:H], CPLayoutPriorityDefaultLow);
 
     [box setBoxType:CPBoxPrimary];
-    XCTAssertEqual([box contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultLow);
+    OJTAssertEqual([box contentHuggingPriorityForOrientation:V], CPLayoutPriorityDefaultLow);
 }
 
 @end

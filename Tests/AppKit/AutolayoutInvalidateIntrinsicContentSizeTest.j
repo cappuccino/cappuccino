@@ -47,7 +47,7 @@ var CountingClass = function(aClass)
     [[theWindow contentView] _engageAutolayout];
     [theWindow orderFront:nil];
 
-    XCTAssertTrue([theWindow isAutolayoutEnabled]);
+    OJTAssertTrue([theWindow isAutolayoutEnabled]);
 }
 
 - (void)_assertView:(CPView)aView invalidatesWhen:(CPString)aDescription block:(Function)aBlock

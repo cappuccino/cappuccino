@@ -50,13 +50,13 @@
 
 - (void)testTheTitleAndTheBackgroundFollowANewTheme
 {
-    XCTAssertTrue([windowView isKindOfClass:[_CPTitleableWindowView class]]);
+    OJTAssertTrue([windowView isKindOfClass:[_CPTitleableWindowView class]]);
 
     [windowView setTheme:[self themeNamed:@"titleable-window-view-theme"]];
 
-    XCTAssertTrue([titleField textColor] === normalColor);
-    XCTAssertEqual([titleField alignment], CPRightTextAlignment);
-    XCTAssertTrue([windowView backgroundColor] === bezelColor);
+    OJTAssertTrue([titleField textColor] === normalColor);
+    OJTAssertEqual([titleField alignment], CPRightTextAlignment);
+    OJTAssertTrue([windowView backgroundColor] === bezelColor);
 }
 
 - (void)testTheTitleColorFollowsTheKeyWindowState
@@ -64,10 +64,10 @@
     [windowView setTheme:[self themeNamed:@"titleable-window-view-theme"]];
 
     [windowView setThemeState:CPThemeStateKeyWindow];
-    XCTAssertTrue([titleField textColor] === keyColor);
+    OJTAssertTrue([titleField textColor] === keyColor);
 
     [windowView unsetThemeState:CPThemeStateKeyWindow];
-    XCTAssertTrue([titleField textColor] === normalColor);
+    OJTAssertTrue([titleField textColor] === normalColor);
 }
 
 - (void)testTheValuesSetOnTheWindowViewAreAppliedToTheTitle
@@ -77,21 +77,21 @@
         green = [CPColor greenColor];
 
     [windowView setValue:red forThemeAttribute:@"title-text-color"];
-    XCTAssertTrue([titleField textColor] === red);
+    OJTAssertTrue([titleField textColor] === red);
 
     [windowView setValue:[CPFont boldSystemFontOfSize:20] forThemeAttribute:@"title-font"];
-    XCTAssertTrue([titleField font] === [CPFont boldSystemFontOfSize:20]);
+    OJTAssertTrue([titleField font] === [CPFont boldSystemFontOfSize:20]);
 
     // In the current state, then in states including the current one.
     [windowView setThemeState:CPThemeStateKeyWindow];
     [windowView setValue:blue forThemeAttribute:@"title-text-color" inState:CPThemeStateKeyWindow];
-    XCTAssertTrue([titleField textColor] === blue);
+    OJTAssertTrue([titleField textColor] === blue);
 
     [windowView setValue:green forThemeAttribute:@"title-text-color" inStates:[CPThemeStateKeyWindow]];
-    XCTAssertTrue([titleField textColor] === green);
+    OJTAssertTrue([titleField textColor] === green);
 
     [windowView setValue:bezelColor forThemeAttribute:@"bezel-color"];
-    XCTAssertTrue([windowView backgroundColor] === bezelColor);
+    OJTAssertTrue([windowView backgroundColor] === bezelColor);
 }
 
 @end

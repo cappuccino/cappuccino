@@ -100,26 +100,26 @@
         width = [self activate:[[view widthAnchor] constraintEqualToConstant:80]];
     [self layout];
 
-    XCTAssertEqualRect([view frame], CGRectMake(10, 20, 80, 20));
-    XCTAssertTrue([[contentView constraints] containsObjectIdenticalTo:position[0]]);
-    XCTAssertTrue([self engineHasConstraint:position[0]]);
+    OJTAssertEqualRect([view frame], CGRectMake(10, 20, 80, 20));
+    OJTAssertTrue([[contentView constraints] containsObjectIdenticalTo:position[0]]);
+    OJTAssertTrue([self engineHasConstraint:position[0]]);
 
     [view removeFromSuperview];
 
     // The constraints of the superview referring to the view are removed and deactivated.
-    XCTAssertFalse([[contentView constraints] containsObjectIdenticalTo:position[0]]);
-    XCTAssertFalse([[contentView constraints] containsObjectIdenticalTo:position[1]]);
-    XCTAssertFalse([position[0] isActive]);
-    XCTAssertFalse([position[1] isActive]);
+    OJTAssertFalse([[contentView constraints] containsObjectIdenticalTo:position[0]]);
+    OJTAssertFalse([[contentView constraints] containsObjectIdenticalTo:position[1]]);
+    OJTAssertFalse([position[0] isActive]);
+    OJTAssertFalse([position[1] isActive]);
 
     // The constraint held by the view is kept.
-    XCTAssertTrue([[view constraints] containsObjectIdenticalTo:width]);
+    OJTAssertTrue([[view constraints] containsObjectIdenticalTo:width]);
 
     [self layout];
 
-    XCTAssertFalse([self engineHasConstraint:position[0]]);
-    XCTAssertFalse([self engineHasConstraint:position[1]]);
-    XCTAssertFalse([self engineHasConstraint:width]);
+    OJTAssertFalse([self engineHasConstraint:position[0]]);
+    OJTAssertFalse([self engineHasConstraint:position[1]]);
+    OJTAssertFalse([self engineHasConstraint:width]);
 }
 
 - (void)testRemoveFromSuperviewRemovesConstraintsReferencingTheSubtree
@@ -145,21 +145,21 @@
     [self activate:[[sibling topAnchor] constraintEqualToAnchor:[contentView topAnchor] constant:50]];
     [self layout];
 
-    XCTAssertTrue([siblingToInner isActive]);
+    OJTAssertTrue([siblingToInner isActive]);
 
     [container removeFromSuperview];
 
-    XCTAssertFalse([siblingToInner isActive]);
-    XCTAssertFalse([[contentView constraints] containsObjectIdenticalTo:siblingToInner]);
+    OJTAssertFalse([siblingToInner isActive]);
+    OJTAssertFalse([[contentView constraints] containsObjectIdenticalTo:siblingToInner]);
 
     // Kept by the container: they stay active (as in Apple), but are no longer in the engine until the container is
     // added again and laid out.
     [innerEdges enumerateObjectsUsingBlock:function(aConstraint)
     {
-        XCTAssertTrue([[container constraints] containsObjectIdenticalTo:aConstraint]);
-        XCTAssertTrue([aConstraint isActive]);
-        XCTAssertFalse([aConstraint isInEngine]);
-        XCTAssertFalse([self engineHasConstraint:aConstraint]);
+        OJTAssertTrue([[container constraints] containsObjectIdenticalTo:aConstraint]);
+        OJTAssertTrue([aConstraint isActive]);
+        OJTAssertFalse([aConstraint isInEngine]);
+        OJTAssertFalse([self engineHasConstraint:aConstraint]);
     }];
 
     [contentView addSubview:container];
@@ -168,13 +168,13 @@
 
     [innerEdges enumerateObjectsUsingBlock:function(aConstraint)
     {
-        XCTAssertTrue([aConstraint isActive]);
-        XCTAssertTrue([aConstraint isInEngine]);
-        XCTAssertTrue([self engineHasConstraint:aConstraint]);
+        OJTAssertTrue([aConstraint isActive]);
+        OJTAssertTrue([aConstraint isInEngine]);
+        OJTAssertTrue([self engineHasConstraint:aConstraint]);
     }];
 
-    XCTAssertEqualRect([container frame], CGRectMake(100, 100, 30, 10));
-    XCTAssertEqualRect([inner frame], CGRectMake(0, 0, 30, 10));
+    OJTAssertEqualRect([container frame], CGRectMake(100, 100, 30, 10));
+    OJTAssertEqualRect([inner frame], CGRectMake(0, 0, 30, 10));
 }
 
 - (void)testRemovedViewDoesNotConstrainItsSiblings
@@ -189,17 +189,17 @@
     [self activate:[[sibling topAnchor] constraintEqualToAnchor:[contentView topAnchor]]];
     [self layout];
 
-    XCTAssertEqual(CGRectGetMinX([sibling frame]), 110);
+    OJTAssertEqual(CGRectGetMinX([sibling frame]), 110);
 
     [removed removeFromSuperview];
 
-    XCTAssertFalse([self engineHasConstraint:siblingToRemoved]);
+    OJTAssertFalse([self engineHasConstraint:siblingToRemoved]);
 
     // Would conflict with sibling.left == removed.right + 10 if it were still in the engine.
     [self activate:[[sibling leftAnchor] constraintEqualToAnchor:[contentView leftAnchor] constant:5]];
     [self layout];
 
-    XCTAssertEqualRect([sibling frame], CGRectMake(5, 0, 40, 20));
+    OJTAssertEqualRect([sibling frame], CGRectMake(5, 0, 40, 20));
 }
 
 - (void)testReAddedViewIsLaidOutAgain
@@ -218,9 +218,9 @@
     [self layout];
 
     // The constraint of the view and its intrinsic size are used again.
-    XCTAssertTrue([height isActive]);
-    XCTAssertTrue([self engineHasConstraint:height]);
-    XCTAssertEqualRect([view frame], CGRectMake(100, 200, 50, 30));
+    OJTAssertTrue([height isActive]);
+    OJTAssertTrue([self engineHasConstraint:height]);
+    OJTAssertEqualRect([view frame], CGRectMake(100, 200, 50, 30));
 }
 
 - (void)testMoveViewToAnotherSuperview
@@ -245,19 +245,19 @@
                    [self activate:[[view topAnchor] constraintEqualToAnchor:[box1 topAnchor] constant:10]]];
     [self layout];
 
-    XCTAssertEqualRect([view frame], CGRectMake(10, 10, 20, 10));
+    OJTAssertEqualRect([view frame], CGRectMake(10, 10, 20, 10));
 
     [box2 addSubview:view];
 
-    XCTAssertFalse([inBox1[0] isActive]);
-    XCTAssertFalse([inBox1[1] isActive]);
-    XCTAssertFalse([[box1 constraints] containsObjectIdenticalTo:inBox1[0]]);
+    OJTAssertFalse([inBox1[0] isActive]);
+    OJTAssertFalse([inBox1[1] isActive]);
+    OJTAssertFalse([[box1 constraints] containsObjectIdenticalTo:inBox1[0]]);
 
     [self activate:[[view rightAnchor] constraintEqualToAnchor:[box2 rightAnchor] constant:-5]];
     [self activate:[[view bottomAnchor] constraintEqualToAnchor:[box2 bottomAnchor] constant:-5]];
     [self layout];
 
-    XCTAssertEqualRect([view frame], CGRectMake(75, 85, 20, 10));
+    OJTAssertEqualRect([view frame], CGRectMake(75, 85, 20, 10));
 }
 
 // Not a mutation test, found while writing testRemoveFromSuperviewRemovesConstraintsReferencingTheSubtree: a constraint
@@ -281,10 +281,10 @@
     [self activate:[[sibling topAnchor] constraintEqualToAnchor:[inner bottomAnchor] constant:5]];
     [self layout];
 
-    XCTAssertEqualRect([container frame], CGRectMake(10, 10, 30, 10));
-    XCTAssertEqualRect([inner frame], CGRectMake(0, 0, 30, 10));
+    OJTAssertEqualRect([container frame], CGRectMake(10, 10, 30, 10));
+    OJTAssertEqualRect([inner frame], CGRectMake(0, 0, 30, 10));
     // inner.right = 10 + 30 and inner.bottom = 10 + 10 in contentView.
-    XCTAssertEqualRect([sibling frame], CGRectMake(45, 25, 40, 10));
+    OJTAssertEqualRect([sibling frame], CGRectMake(45, 25, 40, 10));
 }
 
 // The anchors are expressed in the coordinate space of the container of the constraint (the common ancestor):
@@ -307,17 +307,17 @@
         top = [self activate:[[b topAnchor] constraintEqualToAnchor:[a bottomAnchor] constant:3]];
     [self layout];
 
-    XCTAssertEqual([left container], contentView);
-    XCTAssertEqual([top container], contentView);
-    XCTAssertEqualRect([a frame], CGRectMake(5, 7, 30, 10));
+    OJTAssertEqual([left container], contentView);
+    OJTAssertEqual([top container], contentView);
+    OJTAssertEqualRect([a frame], CGRectMake(5, 7, 30, 10));
     // a.right = 10 + 5 + 30 = 45 in contentView, b.x = 45 - 200 - 150 = -305 in box2.
     // a.bottom = 20 + 7 + 10 = 37 in contentView, b.y = 37 + 3 - 60 = -20 in box2.
-    XCTAssertEqualRect([b frame], CGRectMake(-305, -20, 40, 10));
+    OJTAssertEqualRect([b frame], CGRectMake(-305, -20, 40, 10));
 
     // The positions of the ancestors are variables of the engine: moving box1 moves b.
     [box1 setFrameOrigin:CGPointMake(30, 20)];
     [self layout];
-    XCTAssertEqualRect([b frame], CGRectMake(-285, -20, 40, 10));
+    OJTAssertEqualRect([b frame], CGRectMake(-285, -20, 40, 10));
 }
 
 - (void)testConstraintWithAGrandparentView
@@ -332,9 +332,9 @@
         top = [self activate:[[inner topAnchor] constraintEqualToAnchor:[contentView topAnchor] constant:60]];
     [self layout];
 
-    XCTAssertEqual([left container], contentView);
-    XCTAssertEqual([top container], contentView);
-    XCTAssertEqualRect([inner frame], CGRectMake(40, 40, 30, 10));
+    OJTAssertEqual([left container], contentView);
+    OJTAssertEqual([top container], contentView);
+    OJTAssertEqualRect([inner frame], CGRectMake(40, 40, 30, 10));
 }
 
 - (void)testRemovedAutoresizingViewKeepsItsFrameWhenAddedAgain
@@ -351,23 +351,23 @@
     [self layout];
 
     var oldAutoresizingConstraints = [view _autoresizingConstraints];
-    XCTAssertTrue([oldAutoresizingConstraints count] > 0);
+    OJTAssertTrue([oldAutoresizingConstraints count] > 0);
 
     // The autoresizing mask constraints refer to the superview: they are removed with the view.
     [view removeFromSuperview];
 
-    XCTAssertTrue([view _autoresizingConstraints] == nil);
+    OJTAssertTrue([view _autoresizingConstraints] == nil);
     [oldAutoresizingConstraints enumerateObjectsUsingBlock:function(aConstraint)
     {
-        XCTAssertFalse([self engineHasConstraint:aConstraint]);
+        OJTAssertFalse([self engineHasConstraint:aConstraint]);
     }];
 
     // And created again in the new superview.
     [box addSubview:view];
     [self layout];
 
-    XCTAssertTrue([[view _autoresizingConstraints] count] > 0);
-    XCTAssertEqualRect([view frame], CGRectMake(20, 30, 40, 50));
+    OJTAssertTrue([[view _autoresizingConstraints] count] > 0);
+    OJTAssertEqualRect([view frame], CGRectMake(20, 30, 40, 50));
 }
 
 // MARK: - replaceSubview:with:
@@ -388,16 +388,16 @@
     [contentView replaceSubview:oldView with:newView];
 
     // Same index, the old view is removed with its constraints.
-    XCTAssertEqual([[contentView subviews] indexOfObjectIdenticalTo:newView], 1);
-    XCTAssertTrue([oldView superview] == nil);
-    XCTAssertFalse([oldPosition[0] isActive]);
-    XCTAssertFalse([oldPosition[1] isActive]);
+    OJTAssertEqual([[contentView subviews] indexOfObjectIdenticalTo:newView], 1);
+    OJTAssertTrue([oldView superview] == nil);
+    OJTAssertFalse([oldPosition[0] isActive]);
+    OJTAssertFalse([oldPosition[1] isActive]);
 
     [self placeView:newView x:30 y:40];
     [self layout];
 
-    XCTAssertEqualRect([newView frame], CGRectMake(30, 40, 70, 30));
-    XCTAssertFalse([self engineHasConstraint:oldPosition[0]]);
+    OJTAssertEqualRect([newView frame], CGRectMake(30, 40, 70, 30));
+    OJTAssertFalse([self engineHasConstraint:oldPosition[0]]);
 }
 
 - (void)testReplaceSubviewWithAutoresizingView
@@ -413,7 +413,7 @@
     [self layout];
 
     // The autoresizing mask constraints of the new view keep its frame.
-    XCTAssertEqualRect([newView frame], CGRectMake(15, 25, 60, 40));
+    OJTAssertEqualRect([newView frame], CGRectMake(15, 25, 60, 40));
 }
 
 // MARK: - setSubviews:
@@ -431,14 +431,14 @@
 
     [contentView setSubviews:@[added, kept]];
 
-    XCTAssertFalse([removedPosition[0] isActive]);
+    OJTAssertFalse([removedPosition[0] isActive]);
 
     [self placeView:added x:100 y:100];
     [self layout];
 
-    XCTAssertEqualRect([kept frame], CGRectMake(0, 0, 50, 20));
-    XCTAssertEqualRect([added frame], CGRectMake(100, 100, 60, 30));
-    XCTAssertFalse([self engineHasConstraint:removedPosition[0]]);
+    OJTAssertEqualRect([kept frame], CGRectMake(0, 0, 50, 20));
+    OJTAssertEqualRect([added frame], CGRectMake(100, 100, 60, 30));
+    OJTAssertFalse([self engineHasConstraint:removedPosition[0]]);
 }
 
 
@@ -450,36 +450,36 @@
 
     var left = [[view leftAnchor] constraintEqualToAnchor:[contentView leftAnchor] constant:10];
 
-    XCTAssertFalse([left isActive]);
-    XCTAssertFalse([left isInEngine]);
+    OJTAssertFalse([left isActive]);
+    OJTAssertFalse([left isInEngine]);
 
     // Active as soon as it is held, in the engine after the update pass.
     [left setActive:YES];
-    XCTAssertTrue([left isActive]);
-    XCTAssertTrue([left container] === contentView);
-    XCTAssertFalse([left isInEngine]);
+    OJTAssertTrue([left isActive]);
+    OJTAssertTrue([left container] === contentView);
+    OJTAssertFalse([left isInEngine]);
 
     [self layout];
-    XCTAssertTrue([left isActive]);
-    XCTAssertTrue([left isInEngine]);
+    OJTAssertTrue([left isActive]);
+    OJTAssertTrue([left isInEngine]);
 
     // Inactive as soon as it is removed, removed from the engine at the next update pass.
     [left setActive:NO];
-    XCTAssertFalse([left isActive]);
-    XCTAssertFalse([[contentView constraints] containsObjectIdenticalTo:left]);
-    XCTAssertTrue([left isInEngine]);
+    OJTAssertFalse([left isActive]);
+    OJTAssertFalse([[contentView constraints] containsObjectIdenticalTo:left]);
+    OJTAssertTrue([left isInEngine]);
 
     [self layout];
-    XCTAssertFalse([left isActive]);
-    XCTAssertFalse([left isInEngine]);
-    XCTAssertTrue([left container] == nil);
+    OJTAssertFalse([left isActive]);
+    OJTAssertFalse([left isInEngine]);
+    OJTAssertTrue([left container] == nil);
 
     // Activated again: held by the common ancestor.
     [left setActive:YES];
     [self layout];
-    XCTAssertTrue([left isActive]);
-    XCTAssertTrue([left isInEngine]);
-    XCTAssertEqual(CGRectGetMinX([view frame]), 10);
+    OJTAssertTrue([left isActive]);
+    OJTAssertTrue([left isInEngine]);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 10);
 }
 
 - (void)testDeactivatedBeforeUpdatePassIsInactive
@@ -491,12 +491,12 @@
     [left setActive:YES];
     [left setActive:NO];
 
-    XCTAssertFalse([left isActive]);
-    XCTAssertFalse([left isInEngine]);
-    XCTAssertTrue([left container] == nil);
+    OJTAssertFalse([left isActive]);
+    OJTAssertFalse([left isInEngine]);
+    OJTAssertTrue([left container] == nil);
 
     [self layout];
-    XCTAssertFalse([left isInEngine]);
+    OJTAssertFalse([left isInEngine]);
 }
 
 // Activated again before the update pass that removes it from the engine: the removal is cancelled.
@@ -514,15 +514,15 @@
     [left setConstant:20];
     [left setActive:YES];
 
-    XCTAssertTrue([left isActive]);
-    XCTAssertTrue([[contentView constraints] containsObjectIdenticalTo:left]);
+    OJTAssertTrue([left isActive]);
+    OJTAssertTrue([[contentView constraints] containsObjectIdenticalTo:left]);
 
     [self layout];
 
-    XCTAssertTrue([left isInEngine]);
-    XCTAssertTrue([self engineHasConstraint:left]);
+    OJTAssertTrue([left isInEngine]);
+    OJTAssertTrue([self engineHasConstraint:left]);
     // The constant changed while the removal was pending is applied.
-    XCTAssertEqual(CGRectGetMinX([view frame]), 20);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 20);
 }
 
 // Held by a view which is not in a window: active, but in no engine.
@@ -536,8 +536,8 @@
     var left = [[view leftAnchor] constraintEqualToAnchor:[container leftAnchor] constant:10];
     [left setActive:YES];
 
-    XCTAssertTrue([left isActive]);
-    XCTAssertFalse([left isInEngine]);
+    OJTAssertTrue([left isActive]);
+    OJTAssertFalse([left isInEngine]);
 }
 
 @end

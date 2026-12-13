@@ -48,12 +48,12 @@
 
 - (void)testAutolayoutEngaged
 {
-    XCTAssertTrue([theWindow isAutolayoutEnabled]);
+    OJTAssertTrue([theWindow isAutolayoutEnabled]);
 }
 
 - (void)testWindowResizingAfterRightConstraintConstantChange
 {
-    XCTAssertEqual(CGRectGetMaxX([leftView frame]),  [leftConstraint constant] + [minWidthConstraint constant]);
+    OJTAssertEqual(CGRectGetMaxX([leftView frame]),  [leftConstraint constant] + [minWidthConstraint constant]);
 
     [minWidthConstraint setPriority:CPLayoutPriorityWindowSizeStayPut + 50];
     [rightConstraint setConstant:50];
@@ -61,14 +61,14 @@
     [[contentView window] setNeedsLayout];
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertEqual(CGRectGetWidth([leftView frame]), [minWidthConstraint constant]); // required min width constraint set.
-    XCTAssertEqual(CGRectGetMaxX([leftView frame]), [leftConstraint constant] + [minWidthConstraint constant]);
-    XCTAssertEqual(CGRectGetWidth([contentView frame]), [leftConstraint constant] + [minWidthConstraint constant] + [rightConstraint constant]);
+    OJTAssertEqual(CGRectGetWidth([leftView frame]), [minWidthConstraint constant]); // required min width constraint set.
+    OJTAssertEqual(CGRectGetMaxX([leftView frame]), [leftConstraint constant] + [minWidthConstraint constant]);
+    OJTAssertEqual(CGRectGetWidth([contentView frame]), [leftConstraint constant] + [minWidthConstraint constant] + [rightConstraint constant]);
 }
 
 - (void)testWindowNotResizingAfterRightConstraintConstantChange
 {
-    XCTAssertEqual(CGRectGetMaxX([leftView frame]),  [leftConstraint constant] + [minWidthConstraint constant]);
+    OJTAssertEqual(CGRectGetMaxX([leftView frame]),  [leftConstraint constant] + [minWidthConstraint constant]);
 
     [minWidthConstraint setPriority:CPLayoutPriorityWindowSizeStayPut - 50];
     [rightConstraint setConstant:50];
@@ -79,9 +79,9 @@
     var leftPadding = CGRectGetMinX([leftView frame]);
     var totalWidth = CGRectGetWidth([contentView frame]);
 
-    XCTAssertEqual(leftPadding, [leftConstraint constant]);
-    XCTAssertEqual(CGRectGetMaxX([leftView frame]), totalWidth - [rightConstraint constant]);
-    XCTAssertEqual(CGRectGetWidth([leftView frame]), totalWidth - [rightConstraint constant] - leftPadding);
+    OJTAssertEqual(leftPadding, [leftConstraint constant]);
+    OJTAssertEqual(CGRectGetMaxX([leftView frame]), totalWidth - [rightConstraint constant]);
+    OJTAssertEqual(CGRectGetWidth([leftView frame]), totalWidth - [rightConstraint constant] - leftPadding);
 }
 
 @end
@@ -137,21 +137,21 @@
 
 - (void)testWindowResizingAfterRightConstraintConstantChange
 {
-    XCTAssertEqual(CGRectGetMaxX([leftView frame]),  [leftConstraint constant] + [minWidthConstraint constant]);
+    OJTAssertEqual(CGRectGetMaxX([leftView frame]),  [leftConstraint constant] + [minWidthConstraint constant]);
 
     [minWidthConstraint setPriority:NSLayoutPriorityWindowSizeStayPut + 50];
     [rightConstraint setConstant:50];
 
     [[NSRunLoop mainRunLoop] limitDateForMode:NSDefaultRunLoopMode];
 
-    XCTAssertEqual(CGRectGetWidth([leftView frame]), [minWidthConstraint constant]); // required min width constraint set.
-    XCTAssertEqual(CGRectGetMaxX([leftView frame]), [leftConstraint constant] + [minWidthConstraint constant]);
-    XCTAssertEqual(CGRectGetWidth([contentView frame]), [leftConstraint constant] + [minWidthConstraint constant] + [rightConstraint constant]);
+    OJTAssertEqual(CGRectGetWidth([leftView frame]), [minWidthConstraint constant]); // required min width constraint set.
+    OJTAssertEqual(CGRectGetMaxX([leftView frame]), [leftConstraint constant] + [minWidthConstraint constant]);
+    OJTAssertEqual(CGRectGetWidth([contentView frame]), [leftConstraint constant] + [minWidthConstraint constant] + [rightConstraint constant]);
 }
 
 - (void)testWindowNotResizingAfterRightConstraintConstantChange
 {
-    XCTAssertEqual(CGRectGetMaxX([leftView frame]),  [leftConstraint constant] + [minWidthConstraint constant]);
+    OJTAssertEqual(CGRectGetMaxX([leftView frame]),  [leftConstraint constant] + [minWidthConstraint constant]);
 
     [minWidthConstraint setPriority:NSLayoutPriorityWindowSizeStayPut - 50];
     [rightConstraint setConstant:50];
@@ -161,9 +161,9 @@
     float leftPadding = CGRectGetMinX([leftView frame]);
     float totalWidth = CGRectGetWidth([contentView frame]);
 
-    XCTAssertEqual(leftPadding, [leftConstraint constant]);
-    XCTAssertEqual(CGRectGetMaxX([leftView frame]), totalWidth - [rightConstraint constant]);
-    XCTAssertEqual(CGRectGetWidth([leftView frame]), totalWidth - [rightConstraint constant] - leftPadding);
+    OJTAssertEqual(leftPadding, [leftConstraint constant]);
+    OJTAssertEqual(CGRectGetMaxX([leftView frame]), totalWidth - [rightConstraint constant]);
+    OJTAssertEqual(CGRectGetWidth([leftView frame]), totalWidth - [rightConstraint constant] - leftPadding);
 }
 @end
 */

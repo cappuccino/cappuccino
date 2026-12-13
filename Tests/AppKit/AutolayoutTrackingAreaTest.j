@@ -118,7 +118,7 @@
         leadingAndWidth = [self activateRowOfViews:views child:child];
 
     [self layout];
-    XCTAssertEqualRect([views[2] frame], CGRectMake(130, 10, 50, 40));
+    OJTAssertEqualRect([views[2] frame], CGRectMake(130, 10, 50, 40));
 
     [changed makeObjectsPerformSelector:@selector(setUpdateCount:) withObject:0];
 
@@ -126,15 +126,15 @@
     [leadingAndWidth[1] setConstant:60];
     [self layout];
 
-    XCTAssertEqualRect([views[2] frame], CGRectMake(160, 10, 60, 40));
-    XCTAssertEqualRect([child frame], CGRectMake(0, 0, 60, 40));
+    OJTAssertEqualRect([views[2] frame], CGRectMake(160, 10, 60, 40));
+    OJTAssertEqualRect([child frame], CGRectMake(0, 0, 60, 40));
 
     [changed enumerateObjectsUsingBlock:function(aView)
     {
         // The origin and the size of the view changed, and its superview or subview too: one update.
-        XCTAssertEqual([aView updateCount], 1);
+        OJTAssertEqual([aView updateCount], 1);
         // The area created again in -updateTrackingAreas is in the new frame.
-        XCTAssertEqualRect([[aView boundsArea] windowRect], [self windowRectOfView:aView]);
+        OJTAssertEqualRect([[aView boundsArea] windowRect], [self windowRectOfView:aView]);
     }];
 }
 
@@ -161,11 +161,11 @@
     [leadingAndWidth[1] setConstant:60];
     [self layout];
 
-    XCTAssertEqualRect([views[2] frame], CGRectMake(160, 10, 60, 40));
+    OJTAssertEqualRect([views[2] frame], CGRectMake(160, 10, 60, 40));
 
     [changed enumerateObjectsUsingBlock:function(aView, anIndex)
     {
-        XCTAssertEqualRect([areas[anIndex] windowRect], [self windowRectOfView:aView]);
+        OJTAssertEqualRect([areas[anIndex] windowRect], [self windowRectOfView:aView]);
     }];
 }
 
@@ -184,11 +184,11 @@
     [leadingAndWidth[1] setConstant:60];
     [[theWindow _windowView] layoutSubtreeIfNeeded];
 
-    XCTAssertEqualRect([views[2] frame], CGRectMake(150, 10, 60, 40));
-    XCTAssertTrue(theWindow._inhibitUpdateTrackingAreas);
+    OJTAssertEqualRect([views[2] frame], CGRectMake(150, 10, 60, 40));
+    OJTAssertTrue(theWindow._inhibitUpdateTrackingAreas);
     [changed enumerateObjectsUsingBlock:function(aView)
     {
-        XCTAssertEqual([aView updateCount], 0);
+        OJTAssertEqual([aView updateCount], 0);
     }];
 
     [theWindow _setInhibitUpdateTrackingAreas:NO];
@@ -222,8 +222,8 @@
     [firstWidth setConstant:60];
     [views[0] layoutSubtreeIfNeeded];
 
-    XCTAssertEqualRect([last frame], CGRectMake(150, 10, 60, 40));
-    XCTAssertEqualRect([area windowRect], [self windowRectOfView:last]);
+    OJTAssertEqualRect([last frame], CGRectMake(150, 10, 60, 40));
+    OJTAssertEqualRect([area windowRect], [self windowRectOfView:last]);
 }
 */
 

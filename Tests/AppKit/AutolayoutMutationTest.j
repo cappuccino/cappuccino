@@ -35,19 +35,19 @@
      [[[sub heightAnchor] constraintEqualToConstant:50] setActive:YES];
 
      [contentView layoutSubtreeIfNeeded];
-     XCTAssertEqual(CGRectGetWidth([sub frame]), 50);
+     OJTAssertEqual(CGRectGetWidth([sub frame]), 50);
 
      var width2 = [[sub widthAnchor] constraintEqualToConstant:70];
      [width2 setPriority:950];
      [width2 setActive:YES];
      [contentView layoutSubtreeIfNeeded];
 
-     XCTAssertEqual(CGRectGetWidth([sub frame]), 70);
+     OJTAssertEqual(CGRectGetWidth([sub frame]), 70);
      [width2 setPriority:800];
      [contentView layoutSubtreeIfNeeded];
 
-     XCTAssertFalse([sub needsUpdateConstraints]);
-     XCTAssertEqual(CGRectGetWidth([sub frame]), 50);
+     OJTAssertFalse([sub needsUpdateConstraints]);
+     OJTAssertEqual(CGRectGetWidth([sub frame]), 50);
  }
 
 
@@ -64,13 +64,13 @@
       [[[sub heightAnchor] constraintEqualToConstant:50] setActive:YES];
 
       [contentView layoutSubtreeIfNeeded];
-      XCTAssertEqual(CGRectGetWidth([sub frame]), 50);
+      OJTAssertEqual(CGRectGetWidth([sub frame]), 50);
 
       [width setConstant:70];
       [contentView layoutSubtreeIfNeeded];
 
-      XCTAssertFalse([sub needsUpdateConstraints]);
-      XCTAssertEqual(CGRectGetWidth([sub frame]), 70);
+      OJTAssertFalse([sub needsUpdateConstraints]);
+      OJTAssertEqual(CGRectGetWidth([sub frame]), 70);
   }
 
 @end
@@ -104,20 +104,20 @@ class ConstraintTest : XCTestCase {
         sub.heightAnchor.constraint(equalToConstant: 50).isActive = true
 
         contentView?.layoutSubtreeIfNeeded()
-        XCTAssertEqual(sub.frame.width, 50)
+        OJTAssertEqual(sub.frame.width, 50)
 
         let width2 = sub.widthAnchor.constraint(equalToConstant: 70)
         width2.priority = 950
         width2.isActive = true
         contentView?.layoutSubtreeIfNeeded()
 
-        XCTAssertEqual(sub.frame.width, 70)
+        OJTAssertEqual(sub.frame.width, 70)
 
         width2.priority = 900
         contentView?.layoutSubtreeIfNeeded()
 
-        XCTAssertFalse(sub.needsUpdateConstraints)
-        XCTAssertEqual(sub.frame.width, 50)
+        OJTAssertFalse(sub.needsUpdateConstraints)
+        OJTAssertEqual(sub.frame.width, 50)
     }
 }
 

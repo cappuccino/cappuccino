@@ -106,7 +106,7 @@
 
     [CPLayoutConstraint activateConstraints:@[left, top, width, height]];
     [contentView layoutSubtreeIfNeeded];
-    XCTAssertEqualRect([view frame], CGRectMake(10, 20, 30, 40));
+    OJTAssertEqualRect([view frame], CGRectMake(10, 20, 30, 40));
 
     [view setOriginCount:0];
     [view setSizeCount:0];
@@ -118,9 +118,9 @@
     [contentView layoutSubtreeIfNeeded];
 
     // The frames are set when -layoutSubtreeIfNeeded returns, once for the origin and once for the size.
-    XCTAssertEqualRect([view frame], CGRectMake(11, 21, 31, 41));
-    XCTAssertEqual([view originCount], 1);
-    XCTAssertEqual([view sizeCount], 1);
+    OJTAssertEqualRect([view frame], CGRectMake(11, 21, 31, 41));
+    OJTAssertEqual([view originCount], 1);
+    OJTAssertEqual([view sizeCount], 1);
 }
 
 - (void)testTheCustomLayoutOfTheSuperviewSeesTheNewFramesOfItsSubviews
@@ -144,8 +144,8 @@
     [width setConstant:70];
     [contentView layoutSubtreeIfNeeded];
 
-    XCTAssertEqualRect([view frame], CGRectMake(5, 6, 70, 40));
-    XCTAssertEqualRect([[container subviewFramesDuringLayout] firstObject], CGRectMake(5, 6, 70, 40));
+    OJTAssertEqualRect([view frame], CGRectMake(5, 6, 70, 40));
+    OJTAssertEqualRect([[container subviewFramesDuringLayout] firstObject], CGRectMake(5, 6, 70, 40));
 }
 
 - (void)testExplicitFrameOfAViewTranslatingItsAutoresizingMaskIsKept
@@ -158,10 +158,10 @@
     // A layout of the superview before the constraints update pass does not set the frame back.
     [contentView setNeedsLayout];
     [contentView layoutIfNeeded];
-    XCTAssertEqualRect([view frame], CGRectMake(5, 5, 20, 20));
+    OJTAssertEqualRect([view frame], CGRectMake(5, 5, 20, 20));
 
     [contentView layoutSubtreeIfNeeded];
-    XCTAssertEqualRect([view frame], CGRectMake(5, 5, 20, 20));
+    OJTAssertEqualRect([view frame], CGRectMake(5, 5, 20, 20));
 }
 
 // The superview is asked for a layout when the mask of the view becomes dirty, not for each changed variable.
@@ -189,8 +189,8 @@
     [height setConstant:41];
     [contentView layoutSubtreeIfNeeded];
 
-    XCTAssertEqualRect([view frame], CGRectMake(11, 21, 31, 41));
-    XCTAssertEqual([container layoutRequestCount], 1);
+    OJTAssertEqualRect([view frame], CGRectMake(11, 21, 31, 41));
+    OJTAssertEqual([container layoutRequestCount], 1);
 }
 
 // An explicit frame change of a view under constraints asks its superview for a layout: the frame computed by the
@@ -206,7 +206,7 @@
     [view setFrame:CGRectMake(1, 2, 3, 4)];
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertEqualRect([view frame], CGRectMake(10, 20, 30, 40));
+    OJTAssertEqualRect([view frame], CGRectMake(10, 20, 30, 40));
 }
 
 // A view removed before the layout of its superview (its mask is still dirty) is laid out by its new superview.
@@ -223,7 +223,7 @@
 
     // The mask of the view is dirty, the layout of the content view is pending.
     [view setFrame:CGRectMake(1, 2, 3, 4)];
-    XCTAssertTrue(view._geometryDirtyMask !== 0);
+    OJTAssertTrue(view._geometryDirtyMask !== 0);
 
     // Its width and height constraints are kept: only its position changes in the new superview.
     [container addSubview:view];
@@ -233,7 +233,7 @@
     ]];
     [[CPRunLoop mainRunLoop] performSelectors];
 
-    XCTAssertEqualRect([view frame], CGRectMake(50, 60, 30, 40));
+    OJTAssertEqualRect([view frame], CGRectMake(50, 60, 30, 40));
 }
 
 // -valueOfAnchor:didChangeInEngine:.
@@ -242,16 +242,16 @@
     var plainView = [[CPView alloc] initWithFrame:CGRectMakeZero()],
         delegateView = [[GeometryUpdateEngineDelegateView alloc] initWithFrame:CGRectMakeZero()];
 
-    XCTAssertFalse([plainView _hasEngineDelegate]);
-    XCTAssertTrue([delegateView _hasEngineDelegate]);
+    OJTAssertFalse([plainView _hasEngineDelegate]);
+    OJTAssertTrue([delegateView _hasEngineDelegate]);
 
     [delegateView setTranslatesAutoresizingMaskIntoConstraints:NO];
     [contentView addSubview:delegateView];
     [self activateConstraintsWithInset:10 forView:delegateView inView:contentView];
     [contentView layoutSubtreeIfNeeded];
 
-    XCTAssertTrue([delegateView changeCount] > 0);
-    XCTAssertEqualRect([delegateView frame], CGRectMake(10, 10, 280, 180));
+    OJTAssertTrue([delegateView changeCount] > 0);
+    OJTAssertEqualRect([delegateView frame], CGRectMake(10, 10, 280, 180));
 }
 
 // The variables of a view cached for -_updateGeometry belong to the engine of its window.
@@ -262,7 +262,7 @@
     [contentView addSubview:view];
     [self activateConstraintsWithInset:10 forView:view inView:contentView];
     [contentView layoutSubtreeIfNeeded];
-    XCTAssertEqualRect([view frame], CGRectMake(10, 10, 280, 180));
+    OJTAssertEqualRect([view frame], CGRectMake(10, 10, 280, 180));
 
     var otherWindow = [[CPWindow alloc] initWithContentRect:CGRectMake(0, 0, 300, 200) styleMask:CPBorderlessWindowMask],
         otherContentView = [otherWindow contentView];
@@ -275,7 +275,7 @@
     [self activateConstraintsWithInset:20 forView:view inView:otherContentView];
     [otherContentView layoutSubtreeIfNeeded];
 
-    XCTAssertEqualRect([view frame], CGRectMake(20, 20, 260, 160));
+    OJTAssertEqualRect([view frame], CGRectMake(20, 20, 260, 160));
 }
 
 // Position relative to the superview, constant size (held by the view).

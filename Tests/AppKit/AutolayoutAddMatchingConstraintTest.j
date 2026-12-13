@@ -59,8 +59,8 @@
 {
     var constraints = [self leadingConstraintsOfContentView];
 
-    XCTAssertEqual([constraints count], 1);
-    XCTAssertTrue([constraints firstObject] === aConstraint);
+    OJTAssertEqual([constraints count], 1);
+    OJTAssertTrue([constraints firstObject] === aConstraint);
 }
 
 - (void)layout
@@ -73,21 +73,21 @@
     var old = [self leading:10 identifier:@"lead" priority:CPLayoutPriorityRequired];
     [old setActive:YES];
     [self layout];
-    XCTAssertEqual(CGRectGetMinX([view frame]), 10);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 10);
 
     var replacing = [self leading:50 identifier:@"lead" priority:CPLayoutPriorityRequired];
     [replacing setActive:YES];
     [self layout];
 
     // Both required: kept side by side, the two constraints would conflict.
-    XCTAssertEqual(CGRectGetMinX([view frame]), 50);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 50);
     [self assertTheOnlyLeadingConstraintIs:replacing];
 
-    XCTAssertTrue([replacing container] === contentView);
-    XCTAssertTrue([replacing isActive]);
-    XCTAssertTrue([replacing isInEngine]);
-    XCTAssertFalse([old isActive]);
-    XCTAssertFalse([old isInEngine]);
+    OJTAssertTrue([replacing container] === contentView);
+    OJTAssertTrue([replacing isActive]);
+    OJTAssertTrue([replacing isInEngine]);
+    OJTAssertFalse([old isActive]);
+    OJTAssertFalse([old isInEngine]);
 }
 
 - (void)testTheReplacingConstraintCanBeUpdated
@@ -101,12 +101,12 @@
 
     [replacing setConstant:70];
     [self layout];
-    XCTAssertEqual(CGRectGetMinX([view frame]), 70);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 70);
 
     [replacing setActive:NO];
     [[self leading:5 identifier:nil priority:CPLayoutPriorityRequired] setActive:YES];
     [self layout];
-    XCTAssertEqual(CGRectGetMinX([view frame]), 5);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 5);
 }
 
 - (void)testAMatchingConstraintUpdatesAnOptionalPriority
@@ -119,15 +119,15 @@
     var old = [self leading:10 identifier:@"lead" priority:500];
     [old setActive:YES];
     [self layout];
-    XCTAssertEqual(CGRectGetMinX([view frame]), 100);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 100);
 
     var replacing = [self leading:10 identifier:@"lead" priority:700];
     [replacing setActive:YES];
     [self layout];
 
-    XCTAssertEqual(CGRectGetMinX([view frame]), 10);
-    XCTAssertFalse([[contentView constraints] containsObjectIdenticalTo:old]);
-    XCTAssertTrue([[contentView constraints] containsObjectIdenticalTo:replacing]);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 10);
+    OJTAssertFalse([[contentView constraints] containsObjectIdenticalTo:old]);
+    OJTAssertTrue([[contentView constraints] containsObjectIdenticalTo:replacing]);
 }
 
 // The held constraint is not in the engine yet: the new constraint is added in its place.
@@ -140,10 +140,10 @@
     [replacing setActive:YES];
     [self layout];
 
-    XCTAssertEqual(CGRectGetMinX([view frame]), 50);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 50);
     [self assertTheOnlyLeadingConstraintIs:replacing];
-    XCTAssertTrue([replacing isActive]);
-    XCTAssertFalse([old isActive]);
+    OJTAssertTrue([replacing isActive]);
+    OJTAssertFalse([old isActive]);
 }
 
 // Without identifier, or with another identifier, the two constraints are held (like Apple).
@@ -159,9 +159,9 @@
     [other setActive:YES];
     [self layout];
 
-    XCTAssertEqual([[self leadingConstraintsOfContentView] count], 3);
-    XCTAssertTrue([old isActive] && [replacing isActive] && [other isActive]);
-    XCTAssertEqual(CGRectGetMinX([view frame]), 10);
+    OJTAssertEqual([[self leadingConstraintsOfContentView] count], 3);
+    OJTAssertTrue([old isActive] && [replacing isActive] && [other isActive]);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 10);
 }
 
 // A required priority cannot be set on a constraint in the engine (-setPriority:): the two constraints are held.
@@ -175,9 +175,9 @@
     [replacing setActive:YES];
     [self layout];
 
-    XCTAssertEqual([[self leadingConstraintsOfContentView] count], 2);
-    XCTAssertTrue([old isActive] && [replacing isActive]);
-    XCTAssertEqual(CGRectGetMinX([view frame]), 50);
+    OJTAssertEqual([[self leadingConstraintsOfContentView] count], 2);
+    OJTAssertTrue([old isActive] && [replacing isActive]);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 50);
 }
 
 // A constraint removed, then added again before the engine update: the removal is cancelled.
@@ -188,14 +188,14 @@
     [self layout];
 
     [old setActive:NO];
-    XCTAssertFalse([old isActive]);
+    OJTAssertFalse([old isActive]);
     [old setActive:YES];
     [self layout];
 
-    XCTAssertTrue([old isActive]);
-    XCTAssertTrue([old isInEngine]);
+    OJTAssertTrue([old isActive]);
+    OJTAssertTrue([old isInEngine]);
     [self assertTheOnlyLeadingConstraintIs:old];
-    XCTAssertEqual(CGRectGetMinX([view frame]), 10);
+    OJTAssertEqual(CGRectGetMinX([view frame]), 10);
 }
 
 @end

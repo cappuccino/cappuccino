@@ -38,41 +38,41 @@
 
 - (void)testConstraintsAreDecoded
 {
-    XCTAssertTrue(container != nil);
+    OJTAssertTrue(container != nil);
 
     var a = [self subviewWithIdentifier:@"A"],
         b = [self subviewWithIdentifier:@"B"];
 
-    XCTAssertEqual([[container constraints] count], 5);
-    XCTAssertEqual([[a constraints] count], 1);
-    XCTAssertEqual([[b constraints] count], 2);
+    OJTAssertEqual([[container constraints] count], 5);
+    OJTAssertEqual([[a constraints] count], 1);
+    OJTAssertEqual([[b constraints] count], 2);
 
     // Defaults: relation ==, multiplier 1, priority required, archived constraint.
     var leading = [self constraintIn:container firstItem:a attribute:[[a leadingAnchor] attribute]];
-    XCTAssertTrue([leading secondItem] === container);
-    XCTAssertEqual([leading relation], CPLayoutRelationEqual);
-    XCTAssertEqual([leading multiplier], 1);
-    XCTAssertEqual([leading constant], 10);
-    XCTAssertEqual([leading priority], CPLayoutPriorityRequired);
-    XCTAssertTrue([leading shouldBeArchived]);
-    XCTAssertTrue([leading identifier] == nil);
-    XCTAssertTrue([leading isActive]);
+    OJTAssertTrue([leading secondItem] === container);
+    OJTAssertEqual([leading relation], CPLayoutRelationEqual);
+    OJTAssertEqual([leading multiplier], 1);
+    OJTAssertEqual([leading constant], 10);
+    OJTAssertEqual([leading priority], CPLayoutPriorityRequired);
+    OJTAssertTrue([leading shouldBeArchived]);
+    OJTAssertTrue([leading identifier] == nil);
+    OJTAssertTrue([leading isActive]);
 
     var top = [self constraintIn:container firstItem:a attribute:CPLayoutAttributeTop];
-    XCTAssertEqual([top relation], CPLayoutRelationGreaterThanOrEqual);
-    XCTAssertEqual([top constant], 20);
-    XCTAssertEqual([top priority], 750);
-    XCTAssertEqual([top identifier], @"top");
+    OJTAssertEqual([top relation], CPLayoutRelationGreaterThanOrEqual);
+    OJTAssertEqual([top constant], 20);
+    OJTAssertEqual([top priority], 750);
+    OJTAssertEqual([top identifier], @"top");
 
     var width = [self constraintIn:container firstItem:a attribute:CPLayoutAttributeWidth];
-    XCTAssertEqual([width multiplier], 0.5);
-    XCTAssertEqual([width constant], -4);
+    OJTAssertEqual([width multiplier], 0.5);
+    OJTAssertEqual([width constant], -4);
 
     // No second item.
     var height = [self constraintIn:a firstItem:a attribute:CPLayoutAttributeHeight];
-    XCTAssertTrue([height secondAnchor] == nil);
-    XCTAssertEqual([height relation], CPLayoutRelationLessThanOrEqual);
-    XCTAssertEqual([height constant], 100);
+    OJTAssertTrue([height secondAnchor] == nil);
+    OJTAssertEqual([height relation], CPLayoutRelationLessThanOrEqual);
+    OJTAssertEqual([height constant], 100);
 }
 
 // B.top == A.bottom + NSSpace (standard spacing between siblings: 8). The symbolic constant multiplier is not
@@ -83,10 +83,10 @@
         b = [self subviewWithIdentifier:@"B"],
         top = [self constraintIn:container firstItem:b attribute:CPLayoutAttributeTop];
 
-    XCTAssertTrue([top secondItem] === a);
-    XCTAssertEqual([top symbolicConstant], @"NSSpace");
-    XCTAssertEqual([top symbolicConstantMultiplier], 1);
-    XCTAssertEqual([top constant], 8);
+    OJTAssertTrue([top secondItem] === a);
+    OJTAssertEqual([top symbolicConstant], @"NSSpace");
+    OJTAssertEqual([top symbolicConstantMultiplier], 1);
+    OJTAssertEqual([top constant], 8);
 }
 
 // Cappuccino has no layout margins: a margin attribute (here leadingMargin) is converted to the edge, with the legacy
@@ -96,9 +96,9 @@
     var b = [self subviewWithIdentifier:@"B"],
         leading = [self constraintIn:container firstItem:b attribute:[[b leadingAnchor] attribute]];
 
-    XCTAssertTrue([leading secondItem] === container);
-    XCTAssertEqual([[leading secondAnchor] attribute], [[container leadingAnchor] attribute]);
-    XCTAssertEqual([leading constant], 5);
+    OJTAssertTrue([leading secondItem] === container);
+    OJTAssertEqual([[leading secondAnchor] attribute], [[container leadingAnchor] attribute]);
+    OJTAssertEqual([leading constant], 5);
 }
 
 - (void)testViewProperties
@@ -106,15 +106,15 @@
     var a = [self subviewWithIdentifier:@"A"],
         b = [self subviewWithIdentifier:@"B"];
 
-    XCTAssertTrue([container translatesAutoresizingMaskIntoConstraints]);
-    XCTAssertFalse([a translatesAutoresizingMaskIntoConstraints]);
-    XCTAssertFalse([b translatesAutoresizingMaskIntoConstraints]);
+    OJTAssertTrue([container translatesAutoresizingMaskIntoConstraints]);
+    OJTAssertFalse([a translatesAutoresizingMaskIntoConstraints]);
+    OJTAssertFalse([b translatesAutoresizingMaskIntoConstraints]);
 
-    XCTAssertEqual([b contentHuggingPriorityForOrientation:CPLayoutConstraintOrientationHorizontal], 1);
-    XCTAssertEqual([b contentCompressionResistancePriorityForOrientation:CPLayoutConstraintOrientationVertical], 999);
+    OJTAssertEqual([b contentHuggingPriorityForOrientation:CPLayoutConstraintOrientationHorizontal], 1);
+    OJTAssertEqual([b contentCompressionResistancePriorityForOrientation:CPLayoutConstraintOrientationVertical], 999);
     // Not in the xib: the defaults of CPView.
-    XCTAssertEqual([b contentHuggingPriorityForOrientation:CPLayoutConstraintOrientationVertical], CPLayoutPriorityDefaultLow);
-    XCTAssertEqual([b contentCompressionResistancePriorityForOrientation:CPLayoutConstraintOrientationHorizontal], CPLayoutPriorityDefaultHigh);
+    OJTAssertEqual([b contentHuggingPriorityForOrientation:CPLayoutConstraintOrientationVertical], CPLayoutPriorityDefaultLow);
+    OJTAssertEqual([b contentCompressionResistancePriorityForOrientation:CPLayoutConstraintOrientationHorizontal], CPLayoutPriorityDefaultHigh);
 }
 
 - (void)testLayout
@@ -128,13 +128,13 @@
     [[CPRunLoop mainRunLoop] performSelectors];
 
     // The window border makes the content view a bit smaller than the window.
-    XCTAssertEqual(CGRectGetMinX([a frame]), 10);
-    XCTAssertEqual(CGRectGetWidth([a frame]), CGRectGetWidth([container frame]) * 0.5 - 4);
-    XCTAssertEqual(CGRectGetMinY([a frame]), 20);
-    XCTAssertEqual(CGRectGetHeight([a frame]), 100);
-    XCTAssertEqual(CGRectGetMinX([b frame]), 5);
-    XCTAssertEqual(CGRectGetMinY([b frame]), CGRectGetMaxY([a frame]) + 8);
-    XCTAssertEqualSize([b frame].size, CGSizeMake(40, 30));
+    OJTAssertEqual(CGRectGetMinX([a frame]), 10);
+    OJTAssertEqual(CGRectGetWidth([a frame]), CGRectGetWidth([container frame]) * 0.5 - 4);
+    OJTAssertEqual(CGRectGetMinY([a frame]), 20);
+    OJTAssertEqual(CGRectGetHeight([a frame]), 100);
+    OJTAssertEqual(CGRectGetMinX([b frame]), 5);
+    OJTAssertEqual(CGRectGetMinY([b frame]), CGRectGetMaxY([a frame]) + 8);
+    OJTAssertEqualSize([b frame].size, CGSizeMake(40, 30));
 }
 
 @end
