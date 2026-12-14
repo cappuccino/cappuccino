@@ -347,6 +347,115 @@
     [self assertFalse:[control isEditable]];
 }
 
+// MARK: - Pop-up style
+
+/*
+    In the test environment text measures zero, and a title gets one point
+    more than it measures. With an inset of 4 at each side, a component or
+    an empty control's title is 9 points wide; the pop-up indicator adds
+    49, and the pop-up style is 19 points high.
+
+    Geometry is compared in its string form: OJTest compares objects with
+    -isEqual:, which a plain structure such as a CGSize does not answer.
+*/
+- (CPPathControl)popUpControl
+{
+    var control = [self control];
+
+    [control setValue:CGInsetMake(0.0, 4.0, 0.0, 4.0) forThemeAttribute:@"component-inset"];
+    [control setValue:7.0 forThemeAttribute:@"separator-width"];
+    [control setValue:CGSizeMake(-1.0, 22.0) forThemeAttribute:@"min-size"];
+    [control setValue:CGSizeMake(-1.0, 19.0) forThemeAttribute:@"pop-up-min-size"];
+    [control setValue:49.0 forThemeAttribute:@"pop-up-indicator-width"];
+    [control setPathStyle:CPPathStylePopUp];
+
+    return control;
+}
+
+- (void)testThePopUpStyleIsTheLastComponentAndTheIndicator
+{
+    var control = [self popUpControl];
+
+    [control setObjectValue:@"a/b/c"];
+
+    [self assert:CGStringFromSize(CGSizeMake(58.0, 19.0)) equals:CGStringFromSize([[control cell] cellSize])];
+}
+
+- (void)testThePopUpStyleLaysOutTheLastComponentOnly
+{
+    var control = [self popUpControl],
+        cell = [control cell];
+
+    [control setObjectValue:@"a/b/c"];
+
+    var cells = [cell pathComponentCells],
+        bounds = CGRectMake(0.0, 0.0, 58.0, 19.0);
+
+    [self assertTrue:CGRectIsEmpty([cell rectOfPathComponentCell:cells[0] withFrame:bounds inView:control])];
+    [self assertTrue:CGRectIsEmpty([cell rectOfPathComponentCell:cells[1] withFrame:bounds inView:control])];
+    [self assert:CGStringFromRect(CGRectMake(0.0, 0.0, 9.0, 19.0)) equals:CGStringFromRect([cell rectOfPathComponentCell:cells[2] withFrame:bounds inView:control])];
+}
+
+/*
+    The indicator is not part of the last component, as in canonical
+    AppKit (macOS 27.3, by probe).
+*/
+- (void)testThePopUpIndicatorIsNoComponent
+{
+    var control = [self popUpControl],
+        cell = [control cell];
+
+    [control setObjectValue:@"a/b/c"];
+
+    var bounds = CGRectMake(0.0, 0.0, 58.0, 19.0);
+
+    [self assert:[cell pathComponentCells][2] same:[cell pathComponentCellAtPoint:CGPointMake(5.0, 10.0) withFrame:bounds inView:control]];
+    [self assertNull:[cell pathComponentCellAtPoint:CGPointMake(50.0, 10.0) withFrame:bounds inView:control]];
+}
+
+/*
+    An empty pop-up style control shows "Choose…" when it has no
+    placeholder, so it is as wide as one with a one-component path.
+*/
+- (void)testAnEmptyPopUpStyleControlShowsATitle
+{
+    var control = [self popUpControl];
+
+    [self assert:CGStringFromSize(CGSizeMake(58.0, 19.0)) equals:CGStringFromSize([[control cell] cellSize])];
+}
+
+- (void)testAnEmptyPopUpStyleControlShowsItsPlaceholder
+{
+    var control = [self popUpControl];
+
+    [control setPlaceholderString:@"No path"];
+
+    [self assert:CGStringFromSize(CGSizeMake(58.0, 19.0)) equals:CGStringFromSize([[control cell] cellSize])];
+}
+
+- (void)testAnEmptyStandardStyleControlWithoutPlaceholderHasNoSize
+{
+    var control = [self popUpControl];
+
+    [control setPathStyle:CPPathStyleStandard];
+
+    [self assert:CGStringFromSize(CGSizeMakeZero()) equals:CGStringFromSize([[control cell] cellSize])];
+}
+
+- (void)testThePopUpStyleTakesItsOwnHeight
+{
+    var control = [self popUpControl];
+
+    [control setObjectValue:@"a/b/c"];
+    [control setPathStyle:CPPathStyleStandard];
+
+    [self assert:22.0 equals:[[control cell] cellSize].height];
+
+    [control setPathStyle:CPPathStylePopUp];
+
+    [self assert:19.0 equals:[[control cell] cellSize].height];
+}
+
 // MARK: - Tracking
 
 /*

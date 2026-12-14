@@ -84,6 +84,7 @@ var A3ColorActiveText   = A3CPColorActiveText,
     svgChevronDown  = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5IDYiPjxwYXRoIGQ9Ik0xIDFMNC41IDQuNUw4IDEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==')",
     // A right-pointing chevron, drawn as a stroke, for a browser's branch rows.
     svgChevronRight = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMiAxMiI+PHBhdGggZD0iTTQuNSAyTDguNSA2TDQuNSAxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+')",
+    svgUpDownChevrons = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4IDEyIj48cGF0aCBkPSJNMSA0LjVMNCAxLjVMNyA0LjVNMSA3LjVMNCAxMC41TDcgNy41IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=')",
     svgPlus         = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI+PHBhdGggZD0iTTggM3YxMG0tNS01aDEwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZT0iY3VycmVudENvbG9yIiBmaWxsPSJub25lIi8+PC9zdmc+')",
     svgMinus        = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI+PHBhdGggZD0iTTMgOGgxMCIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==')",
     svgGear         = "url('data:image/svg+xml;charset=utf-8;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBkPSJNNDE2LjM0OSAyNTYuMDQ2Yy0uMDAxLTIxLjAxMyAxMy4xNDMtMzguOTQ4IDMxLjY1MS00Ni4wNjJhMTk2LjMwMiAxOTYuMzAyIDAgMCAwLTIzLjY2NC01Ny4xMzkgNDkuNDIzIDQ5LjQyMyAwIDAgMS0yMC4wODIgNC4yNTRjLTEyLjYyMSAwLTI1LjIzOC00LjgxMS0zNC44NzEtMTQuNDQyLTE0Ljg2My0xNC44NjMtMTguMjQ4LTM2Ljg0Ni0xMC4xOC01NC45N0ExOTYuMjc0IDE5Ni4yNzQgMCAwIDAgMzAyLjA3NCA2NEMyOTQuOTcxIDgyLjUyOSAyNzcuMDI3IDk1LjY5IDI1NiA5NS42OWMtMjEuMDI1IDAtMzguOTY5LTEzLjE2MS00Ni4wNzMtMzEuNjlhMTk2LjI0MyAxOTYuMjQzIDAgMCAwLTU3LjEyOCAyMy42ODhjOC4wNjggMTguMTIyIDQuNjgzIDQwLjEwNC0xMC4xODEgNTQuOTctOS42MzEgOS42MzEtMjIuMjUgMTQuNDQzLTM0Ljg3MSAxNC40NDNhNDkuNDI5IDQ5LjQyOSAwIDAgMS0yMC4wODMtNC4yNTVBMTk2LjI3MyAxOTYuMjczIDAgMCAwIDY0IDIwOS45ODRjMTguNTA5IDcuMTEyIDMxLjY1MiAyNS4wNDkgMzEuNjUyIDQ2LjA2MiAwIDIxLjAwOC0xMy4xMzIgMzguOTM2LTMxLjYzIDQ2LjA1NGExOTYuMzE4IDE5Ni4zMTggMCAwIDAgMjMuNjkyIDU3LjEyOCA0OS40MjggNDkuNDI4IDAgMCAxIDIwLjAzMi00LjIzMmMxMi42MjIgMCAyNS4yMzkgNC44MTIgMzQuODcxIDE0LjQ0MyAxNC44NDEgMTQuODQxIDE4LjIzOSAzNi43ODEgMTAuMjE1IDU0Ljg4OWExOTYuMjU3IDE5Ni4yNTcgMCAwIDAgNTcuMTMgMjMuNjczYzcuMTI4LTE4LjQ3OSAyNS4wNDYtMzEuNTk2IDQ2LjAzOC0zMS41OTYgMjAuOTkyIDAgMzguOTEgMTMuMTE1IDQ2LjAzNyAzMS41OTZhMTk2LjIzNCAxOTYuMjM0IDAgMCAwIDU3LjEzMi0yMy42NzVjLTguMDIzLTE4LjEwNi00LjYyNi00MC4wNDYgMTAuMjE2LTU0Ljg4NyA5LjYyOS05LjYzMiAyMi4yNDgtMTQuNDQ0IDM0Ljg2OC0xNC40NDQgNi44MzYgMCAxMy42NyAxLjQxMSAyMC4wMzMgNC4yMzNhMTk2LjMxOCAxOTYuMzE4IDAgMCAwIDIzLjY5Mi01Ny4xMjhjLTE4LjQ5OC03LjExOS0zMS42MjktMjUuMDQ4LTMxLjYyOS00Ni4wNTR6TTI1Ni45IDMzNS45Yy00NC4zIDAtODAtMzUuOS04MC04MCAwLTQ0LjEwMSAzNS43LTgwIDgwLTgwIDQ0LjI5OSAwIDgwIDM1Ljg5OSA4MCA4MCAwIDQ0LjEtMzUuNzAxIDgwLTgwIDgweiIvPjwvc3ZnPg==')",
@@ -6671,12 +6672,27 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
     last. The insets and the separator's width are fitted to the probe's
     widths. There is no background. The chevron takes the secondary text
     colour; the titles take the label colour, grey when disabled.
+
+    2026-12-14: The pop-up style, by probe and by rendering (macOS 27.3):
+    16, 17, 19 and 25 points high at the mini, small, regular and large
+    sizes; the last component followed by 49 points at the mini and regular
+    sizes, 46 at small and 55 at large, ending in up-and-down chevrons 6
+    points from the right edge, 8 by 12 points (about 5 by 8 at small); the
+    title 4 points further in than the component's own inset. The chevrons
+    take the label colour. The mini and large chevrons are not measured:
+    mini takes the small size and large the regular one.
 */
 + (CPPathControl)themedPathControl
 {
     var pathControl = [self makePathControl],
         chevron = A3MaskIconOfSize(svgChevronRight, A3CPColorInactiveText, CGSizeMake(12, 12)),
         hudChevron = A3MaskIconOfSize(svgChevronRight, [CPColor colorWithWhite:1.0 alpha:0.5], CGSizeMake(12, 12)),
+        upDown = A3MaskIconOfSize(svgUpDownChevrons, A3CPColorActiveText, CGSizeMake(8, 12)),
+        upDownSmall = A3MaskIconOfSize(svgUpDownChevrons, A3CPColorActiveText, CGSizeMake(6, 9)),
+        upDownDisabled = A3MaskIconOfSize(svgUpDownChevrons, A3CPColorInactiveText, CGSizeMake(8, 12)),
+        upDownSmallDisabled = A3MaskIconOfSize(svgUpDownChevrons, A3CPColorInactiveText, CGSizeMake(6, 9)),
+        hudUpDown = A3MaskIconOfSize(svgUpDownChevrons, [CPColor whiteColor], CGSizeMake(8, 12)),
+        hudUpDownSmall = A3MaskIconOfSize(svgUpDownChevrons, [CPColor whiteColor], CGSizeMake(6, 9)),
 
         themedPathControlValues =
         [
@@ -6694,7 +6710,26 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
          [@"separator-width",           7.0],
          [@"separator-image",           chevron],
          [@"separator-image",           hudChevron,                                 CPThemeStateHUD],
-         [@"minimum-component-width",   31.0]
+         [@"minimum-component-width",   31.0],
+
+         [@"pop-up-min-size",           CGSizeMake(-1.0, 19.0)],
+         [@"pop-up-min-size",           CGSizeMake(-1.0, 17.0),                     CPThemeStateControlSizeSmall],
+         [@"pop-up-min-size",           CGSizeMake(-1.0, 16.0),                     CPThemeStateControlSizeMini],
+         [@"pop-up-min-size",           CGSizeMake(-1.0, 25.0),                     CPThemeStateControlSizeLarge],
+         [@"pop-up-indicator-width",    49.0],
+         [@"pop-up-indicator-width",    46.0,                                       CPThemeStateControlSizeSmall],
+         [@"pop-up-indicator-width",    55.0,                                       CPThemeStateControlSizeLarge],
+         [@"pop-up-indicator-margin",   6.0],
+         [@"pop-up-title-offset",       4.0],
+         [@"pop-up-indicator-image",    upDown],
+         [@"pop-up-indicator-image",    upDownSmall,                                CPThemeStateControlSizeSmall],
+         [@"pop-up-indicator-image",    upDownSmall,                                CPThemeStateControlSizeMini],
+         [@"pop-up-indicator-image",    upDownDisabled,                             CPThemeStateDisabled],
+         [@"pop-up-indicator-image",    upDownSmallDisabled,                        [CPThemeStateControlSizeSmall, CPThemeStateDisabled]],
+         [@"pop-up-indicator-image",    upDownSmallDisabled,                        [CPThemeStateControlSizeMini, CPThemeStateDisabled]],
+         [@"pop-up-indicator-image",    hudUpDown,                                  CPThemeStateHUD],
+         [@"pop-up-indicator-image",    hudUpDownSmall,                             [CPThemeStateControlSizeSmall, CPThemeStateHUD]],
+         [@"pop-up-indicator-image",    hudUpDownSmall,                             [CPThemeStateControlSizeMini, CPThemeStateHUD]]
         ];
 
     [self registerThemeValues:themedPathControlValues forView:pathControl];

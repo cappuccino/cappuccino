@@ -31,6 +31,9 @@
 @class CPColor
 @class CPEvent
 
+/* The title of the pop-up style's item that chooses a new path */
+var CPPathCellChooseTitle = @"Choose…";
+
 /*!
     @ingroup appkit
     @class CPPathCell
@@ -407,6 +410,19 @@
 }
 
 /*
+    Returns the width that the title of an empty control needs in aView,
+    measured as a component's title is, with the space around it.
+*/
+- (float)_naturalWidthOfEmptyTitleInView:(CPView)aView
+{
+    var inset = [self _themeValueForAttribute:@"component-inset" inView:aView] || CGInsetMakeZero(),
+        title = [self _titleString],
+        titleWidth = title ? Math.ceil(([CPPlatformString sizeOfString:title withFont:[self font] forWidth:0] || CGSizeMakeZero()).width) + 1.0 : 0.0;
+
+    return Math.ceil(inset.left + titleWidth + inset.right);
+}
+
+/*
     Returns the widths of the components in a row anAvailableWidth points
     wide: their natural widths, shrunk in canonical AppKit's order when the
     row is too narrow. A dropped component has a width of 0.
@@ -540,16 +556,26 @@
     the height of the theme's "min-size" for the control size. Without
     components it is the size of the placeholder, or a zero size.
 
-    2026-12-10: The pop-up style's size will add its arrows when that style
-    is drawn; until then it is the size of the last component.
+    In the pop-up style it is the width of the last component, or of the
+    title an empty control shows, and the width of the pop-up indicator
+    after it, with the height of the theme's "pop-up-min-size".
 */
 - (CGSize)cellSize
 {
     var view = [self _themeView],
-        minSize = [self _themeValueForAttribute:@"min-size" inView:view],
+        isPopUp = _pathStyle === CPPathStylePopUp,
+        minSize = (isPopUp && [self _themeValueForAttribute:@"pop-up-min-size" inView:view]) || [self _themeValueForAttribute:@"min-size" inView:view],
         height = minSize ? minSize.height : 0.0,
         cells = _pathComponentCells,
         count = cells.length;
+
+    if (isPopUp)
+    {
+        var indicatorWidth = [self _themeValueForAttribute:@"pop-up-indicator-width" inView:view] || 0.0,
+            contentWidth = count ? [self _naturalWidthOfComponentCell:cells[count - 1] isLast:YES inView:view] : [self _naturalWidthOfEmptyTitleInView:view];
+
+        return CGSizeMake(contentWidth + indicatorWidth, height);
+    }
 
     if (!count)
     {
@@ -563,9 +589,6 @@
 
         return CGSizeMake(Math.ceil(inset.left + size.width + inset.right), Math.ceil(size.height));
     }
-
-    if (_pathStyle === CPPathStylePopUp)
-        return CGSizeMake([self _naturalWidthOfComponentCell:cells[count - 1] isLast:YES inView:view], height);
 
     var width = 0.0;
 
@@ -609,20 +632,29 @@
 }
 
 /*
-    The title that the cell draws itself is its placeholder, shown while
-    the path has no components; the components draw their own titles.
+    The title that the cell draws itself is shown while the path has no
+    components; the components draw their own titles. It is the
+    placeholder, or in the pop-up style without one, "Choose…".
+
+    2026-12-14: Canonical AppKit (macOS 27.3, by rendering) shows "Choose…"
+    in an empty pop-up style control without a placeholder, whether the
+    control is editable or not, and the placeholder when there is one.
 */
 - (CPString)_titleString
 {
-    return [self _placeholderText] || @"";
+    return [self _placeholderText] || (_pathStyle === CPPathStylePopUp ? CPPathCellChooseTitle : @"");
 }
 
 /*
-    The placeholder is drawn in the placeholder text colour.
+    The placeholder is drawn in the placeholder text colour, any other
+    title in the theme's text colour.
 */
 - (CPColor)_textColorInView:(CPView)aView
 {
-    return [CPColor placeholderTextColor];
+    if ([self _placeholderText])
+        return [CPColor placeholderTextColor];
+
+    return [super _textColorInView:aView];
 }
 
 /*!
@@ -666,12 +698,13 @@
         frames = [self _componentFramesWithFrame:aFrame inView:aView],
         separatorWidth = [self _themeValueForAttribute:@"separator-width" inView:aView] || 0.0,
         separatorImage = [self _themeValueForAttribute:@"separator-image" inView:aView],
-        isStandard = _pathStyle !== CPPathStylePopUp;
+        isStandard = _pathStyle !== CPPathStylePopUp,
+        titleOffset = isStandard ? 0.0 : ([self _themeValueForAttribute:@"pop-up-title-offset" inView:aView] || 0.0);
 
     if (count)
         _CPCellHideElement([aView _cellDrawingElement:@"title" forCell:self]);
     else
-        [self _drawPlaceholderWithFrame:aFrame inView:aView];
+        [self _drawEmptyTitleWithFrame:aFrame titleOffset:titleOffset inView:aView];
 
     for (var i = 0; i < count; i++)
     {
@@ -684,6 +717,8 @@
         else
         {
             var contentFrame = CGRectMakeCopy(frame);
+
+            contentFrame.origin.x += titleOffset;
 
             if (hasSeparator)
                 contentFrame.size.width = Math.max(0.0, CGRectGetWidth(frame) - separatorWidth);
@@ -708,6 +743,8 @@
         [self _hideSeparator:i inView:aView];
 
     _drawnSeparatorCount = count;
+
+    [self _drawPopUpIndicatorWithFrame:aFrame inView:aView];
 }
 
 - (void)_hideSeparator:(int)anIndex inView:(CPView)aView
@@ -743,22 +780,53 @@
 }
 
 /*
-    Draws the placeholder, centred vertically and inset like a component's
-    title, or hides it if there is none.
+    Draws the title of an empty control, centred vertically and inset like a
+    component's title, or hides it if there is none. In the pop-up style it
+    is drawn titleOffset points further in, and stops short of the pop-up
+    indicator.
 */
-- (void)_drawPlaceholderWithFrame:(CGRect)aFrame inView:(CPView)aView
+- (void)_drawEmptyTitleWithFrame:(CGRect)aFrame titleOffset:(float)titleOffset inView:(CPView)aView
 {
-    if (![self _placeholderText])
+    if (![self _titleString])
     {
         _CPCellHideElement([aView _cellDrawingElement:@"title" forCell:self]);
         return;
     }
 
     var inset = [self _themeValueForAttribute:@"component-inset" inView:aView] || CGInsetMakeZero(),
+        indicatorWidth = _pathStyle === CPPathStylePopUp ? ([self _themeValueForAttribute:@"pop-up-indicator-width" inView:aView] || 0.0) : 0.0,
         lineHeight = [[self font] defaultLineHeightForFont] || CGRectGetHeight(aFrame),
-        frame = CGRectMake(CGRectGetMinX(aFrame) + inset.left, Math.round(CGRectGetMidY(aFrame) - lineHeight / 2.0), Math.max(0.0, CGRectGetWidth(aFrame) - inset.left - inset.right), lineHeight);
+        left = CGRectGetMinX(aFrame) + inset.left + titleOffset,
+        frame = CGRectMake(left, Math.round(CGRectGetMidY(aFrame) - lineHeight / 2.0), Math.max(0.0, CGRectGetMaxX(aFrame) - indicatorWidth - inset.right - left + titleOffset), lineHeight);
 
     [self _drawTitleWithFrame:frame inView:aView];
+}
+
+/*
+    Draws the pop-up style's indicator, the theme's "pop-up-indicator-image",
+    or hides it in the standard style.
+
+    2026-12-14: Canonical AppKit draws the indicator the theme's
+    "pop-up-indicator-margin" from the right edge of a control at its
+    natural size (macOS 27.3, by rendering). A wider control is not
+    measured: the indicator stays at the right edge, as a pop-up button's
+    does, which the pop-up style resembles.
+*/
+- (void)_drawPopUpIndicatorWithFrame:(CGRect)aFrame inView:(CPView)aView
+{
+    var image = _pathStyle === CPPathStylePopUp ? [self _themeValueForAttribute:@"pop-up-indicator-image" inView:aView] : nil;
+
+    if (!image)
+    {
+        _CPCellHideElement([aView _cellDrawingElement:@"pop-up-indicator" forCell:self]);
+        _CPCellHideElement([aView _cellDrawingElement:@"pop-up-indicator-css" forCell:self]);
+        return;
+    }
+
+    var size = [image size] || CGSizeMakeZero(),
+        margin = [self _themeValueForAttribute:@"pop-up-indicator-margin" inView:aView] || 0.0;
+
+    _CPCellDrawImage(aView, self, @"pop-up-indicator", image, CGRectMake(Math.round(CGRectGetMaxX(aFrame) - margin - size.width), Math.round(CGRectGetMidY(aFrame) - size.height / 2.0), size.width, size.height));
 }
 
 // MARK: - Tracking

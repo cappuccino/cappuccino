@@ -87,7 +87,10 @@
     The measures of a component, which the cell reads from the control's
     theme: the space at its left and right, the size of its image, the
     space between image and title, the width of the separator after it, the
-    separator's image, and the width a shortened component keeps.
+    separator's image, and the width a shortened component keeps. For the
+    pop-up style: the control's height, the width after the last component
+    that ends in the pop-up indicator, the indicator's distance from the
+    right edge, its image, and how much further in the title is drawn.
 */
 + (CPDictionary)themeAttributes
 {
@@ -97,7 +100,12 @@
             @"image-title-spacing": 0.0,
             @"separator-width": 0.0,
             @"separator-image": [CPNull null],
-            @"minimum-component-width": 0.0
+            @"minimum-component-width": 0.0,
+            @"pop-up-min-size": [CPNull null],
+            @"pop-up-indicator-width": 0.0,
+            @"pop-up-indicator-margin": 0.0,
+            @"pop-up-indicator-image": [CPNull null],
+            @"pop-up-title-offset": 0.0
         };
 }
 
