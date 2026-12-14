@@ -112,6 +112,28 @@ var CPPathCellChooseTitle = @"Choose…";
     _placeholderAttributedString = nil;
 }
 
+/*!
+    Initializes a path cell with no path. It is a text cell, with the
+    system font.
+*/
+/*
+    2026-12-14: Canonical AppKit's path cell is a text cell: its font is the
+    system font (macOS 27.3, by probe), and it draws its placeholder in it.
+    CPCell's -init makes a null cell, which has no font, so the placeholder
+    was drawn in the browser's default font. The type is set directly:
+    -setType: would give the cell CPCell's default title as its value,
+    and a path cell's value is its path, empty here.
+*/
+- (id)init
+{
+    self = [super init];
+
+    if (self)
+        _type = CPTextCellType;
+
+    return self;
+}
+
 // MARK: - Style and path
 
 /*!

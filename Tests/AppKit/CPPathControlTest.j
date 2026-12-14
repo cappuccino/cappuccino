@@ -77,6 +77,18 @@
     [self assert:CPLeftMouseUpMask equals:[cell sendActionOn:CPLeftMouseUpMask]];
 }
 
+/*
+    The placeholder is drawn in the cell's font, so the cell must have one.
+*/
+- (void)testANewPathCellIsATextCellWithAFont
+{
+    var cell = [[CPPathCell alloc] init];
+
+    [self assert:CPTextCellType equals:[cell type]];
+    [self assertNotNull:[cell font]];
+    [self assertNull:[cell objectValue]];
+}
+
 - (void)testAPathCellFindsNoComponentWithoutAPath
 {
     var cell = [[CPPathCell alloc] init],
