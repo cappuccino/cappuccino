@@ -25,7 +25,14 @@
 @import <Foundation/CPURL.j>
 
 @import "CPAlert.j"
-@import "CPApplication.j"
+/*
+    2026-12-14: importing CPApplication.j here closed an import cycle
+    (CPApplication imports CPDocumentController, which imports this file),
+    which capp-build rejects. The panel needs only the CPApp global from the
+    application, which CPApplication_Constants.j defines; messages to CPApp
+    resolve at run time. CPOKButton and CPCancelButton come from CPPanel.j.
+*/
+@import "CPApplication_Constants.j"
 @import "CPButton.j"
 @import "CPPanel.j"
 @import "CPPlatformFilePanel.j"
