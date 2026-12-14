@@ -1,6 +1,5 @@
 @import <Foundation/Foundation.j>
 @import <AppKit/AppKit.j>
-#include "macros.h"
 
 [CPApplication sharedApplication];
 

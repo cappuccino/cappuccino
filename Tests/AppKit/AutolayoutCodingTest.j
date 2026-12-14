@@ -6,7 +6,6 @@
 @import <AppKit/AppKit.j>
 @import <AppKit/CPLayoutConstraintEngine.j>
 @import <Foundation/Foundation.j>
-#include "macros.h"
 
 [CPApplication sharedApplication];
 

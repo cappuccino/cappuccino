@@ -7,7 +7,6 @@
 */
 
 @import <AppKit/AppKit.j>
-#include "macros.h"
 
 [CPApplication sharedApplication];
 

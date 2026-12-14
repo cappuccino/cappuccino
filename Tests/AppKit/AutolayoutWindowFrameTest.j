@@ -12,7 +12,6 @@
 
 @import <AppKit/AppKit.j>
 @import <AppKit/CPLayoutConstraintEngine.j>
-#include "macros.h"
 
 [CPApplication sharedApplication];
 

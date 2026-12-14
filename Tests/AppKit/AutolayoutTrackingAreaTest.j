@@ -9,7 +9,6 @@
 @import <AppKit/AppKit.j>
 @import <AppKit/CPLayoutConstraintEngine.j>
 @import <AppKit/CPTrackingArea.j>
-#include "macros.h"
 
 [CPApplication sharedApplication];
 
