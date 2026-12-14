@@ -399,6 +399,24 @@
     _delegate = aDelegate;
 }
 
+/*
+    The cell tells the control before it shows the pop-up style's menu or
+    the open panel of "Choose…", and the control tells its delegate. The
+    cell's own delegate is told by the cell, and stays the application's to
+    set.
+*/
+- (void)_pathCell:(CPPathCell)aCell willPopUpMenu:(CPMenu)aMenu
+{
+    if ([_delegate respondsToSelector:@selector(pathControl:willPopUpMenu:)])
+        [_delegate pathControl:self willPopUpMenu:aMenu];
+}
+
+- (void)_pathCell:(CPPathCell)aCell willDisplayOpenPanel:(CPOpenPanel)anOpenPanel
+{
+    if ([_delegate respondsToSelector:@selector(pathControl:willDisplayOpenPanel:)])
+        [_delegate pathControl:self willDisplayOpenPanel:anOpenPanel];
+}
+
 /*!
     Sets which drag operations a component dragged out of the control
     allows, within the application (isLocal YES) or outside it. Canonical

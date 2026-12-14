@@ -43,6 +43,18 @@
     A path control shows the same path as a row of components, the companion that canonical
     AppKit offers a browser. It shows the path as a string, split on "/". A click on a
     component selects that level in the browser, through the control's clickedPathItem.
+
+    A second path control, in the pop-up style, shows the same path as its last component.
+    A press opens a menu of the components, the last first; choosing one selects that level,
+    as a click on the first control does. The path is the application's own, so the control
+    is not editable, as an application makes it: its menu has no "Choose…".
+
+    A third path control, in the pop-up style and editable, holds a file. Its menu offers
+    "Choose…", which opens an open panel; the chosen file becomes the control's path, and the
+    control sends its action with no clicked item. The browser gives no path to a file, so
+    the path is the file's name alone.
+
+    The last action field reports each menu as the delegate sees it, and each choice.
 */
 
 @import <Foundation/Foundation.j>
@@ -55,7 +67,11 @@ var BrowserTabMargin        = 20.0,
     BrowserTabBrowserHeight = 220.0,
     BrowserTabFieldHeight   = 25.0,
     BrowserTabRowGap        = 10.0,
-    BrowserTabLabelWidth    = 85.0;
+    BrowserTabLabelWidth    = 85.0,
+    BrowserTabWideLabelWidth = 130.0,
+    BrowserTabPathBoxHeight = 131.0,
+    BrowserTabPathBoxInset  = 12.0,
+    BrowserTabPathBoxSpacing = 12.0;
 
 @implementation BrowserTabViewController : KitchenSinkTabViewController
 {
@@ -64,6 +80,8 @@ var BrowserTabMargin        = 20.0,
     CPTextField     _selectionField;
     CPTextField     _pathField;
     CPPathControl   _pathControl;
+    CPPathControl   _popUpPathControl;
+    CPPathControl   _filePathControl;
     CPTextField     _actionField;
 }
 
@@ -89,7 +107,7 @@ var BrowserTabMargin        = 20.0,
 
 - (void)loadView
 {
-    var containerView = [[CPView alloc] initWithFrame:CGRectMake(0.0, 0.0, 560.0, 460.0)],
+    var containerView = [[CPView alloc] initWithFrame:CGRectMake(0.0, 0.0, 560.0, 596.0)],
         width = CGRectGetWidth([containerView bounds]) - 2.0 * BrowserTabMargin,
         y = BrowserTabMargin;
 
@@ -158,15 +176,68 @@ var BrowserTabMargin        = 20.0,
     _pathField = [self _addField:@"Path:" toView:containerView atY:y width:width];
     y += BrowserTabFieldHeight + BrowserTabRowGap;
 
-    var pathLabel = [self _addLabel:@"Path control:" toView:containerView atY:y];
-    _pathControl = [[CPPathControl alloc] initWithFrame:CGRectMake(BrowserTabMargin + BrowserTabLabelWidth, y + 1.0, width - BrowserTabLabelWidth, 22.0)];
+    /*
+        The path controls, together in a box titled "Path control", so that they read as the
+        one control: two on the browser's path, one in each presentation, and one in the
+        pop-up presentation on a file. Each row is labelled with its presentation.
+    */
+    /*
+        Extra space above and below the box sets it apart from the fields around it, and its
+        title from the field above, until CPBox draws its title as canonical AppKit does.
+    */
+    y += BrowserTabPathBoxSpacing;
+
+    var pathBox = [[CPBox alloc] initWithFrame:CGRectMake(BrowserTabMargin, y, width, BrowserTabPathBoxHeight)];
+
+    /*
+        A box shows no title until it is given a title position. Aristo3's box has no content
+        margins, so the rows are inset within the content view.
+    */
+    [pathBox setTitle:@"Path control"];
+    [pathBox setTitlePosition:CPAtTop];
+    [pathBox setAutoresizingMask:CPViewWidthSizable];
+    [containerView addSubview:pathBox];
+
+    var boxView = [pathBox contentView],
+        boxX = BrowserTabPathBoxInset,
+        boxWidth = CGRectGetWidth([boxView bounds]) - 2.0 * BrowserTabPathBoxInset,
+        boxY = BrowserTabPathBoxInset;
+
+    var pathLabel = [self _addLabel:@"Standard:" toView:boxView atY:boxY];
+    _pathControl = [[CPPathControl alloc] initWithFrame:CGRectMake(boxX + BrowserTabWideLabelWidth, boxY + 1.0, boxWidth - BrowserTabWideLabelWidth, 22.0)];
     [_pathControl setPlaceholderString:@"No selection"];
     [_pathControl setTarget:self];
     [_pathControl setAction:@selector(choosePathItem:)];
     [_pathControl setAutoresizingMask:CPViewWidthSizable];
-    [containerView addSubview:_pathControl];
+    [boxView addSubview:_pathControl];
+    [pathLabel setFrameOrigin:CGPointMake(boxX, 0.0)];
     [self _centreLabel:pathLabel onControl:_pathControl];
-    y += BrowserTabFieldHeight + BrowserTabRowGap;
+    boxY += BrowserTabFieldHeight + BrowserTabRowGap;
+
+    var popUpLabel = [self _addLabel:@"Alternate (pop-up):" toView:boxView atY:boxY];
+    _popUpPathControl = [[CPPathControl alloc] initWithFrame:CGRectMake(boxX + BrowserTabWideLabelWidth, boxY + 1.0, 220.0, 19.0)];
+    [_popUpPathControl setPathStyle:CPPathStylePopUp];
+    [_popUpPathControl setEditable:NO];
+    [_popUpPathControl setPlaceholderString:@"No selection"];
+    [_popUpPathControl setTarget:self];
+    [_popUpPathControl setAction:@selector(choosePathItem:)];
+    [_popUpPathControl setDelegate:self];
+    [boxView addSubview:_popUpPathControl];
+    [popUpLabel setFrameOrigin:CGPointMake(boxX, 0.0)];
+    [self _centreLabel:popUpLabel onControl:_popUpPathControl];
+    boxY += BrowserTabFieldHeight + BrowserTabRowGap;
+
+    var fileLabel = [self _addLabel:@"File (pop-up):" toView:boxView atY:boxY];
+    _filePathControl = [[CPPathControl alloc] initWithFrame:CGRectMake(boxX + BrowserTabWideLabelWidth, boxY + 1.0, 220.0, 19.0)];
+    [_filePathControl setPathStyle:CPPathStylePopUp];
+    [_filePathControl setPlaceholderString:@"No file"];
+    [_filePathControl setTarget:self];
+    [_filePathControl setAction:@selector(chooseFileItem:)];
+    [_filePathControl setDelegate:self];
+    [boxView addSubview:_filePathControl];
+    [fileLabel setFrameOrigin:CGPointMake(boxX, 0.0)];
+    [self _centreLabel:fileLabel onControl:_filePathControl];
+    y += BrowserTabPathBoxHeight + BrowserTabRowGap + BrowserTabPathBoxSpacing;
 
     _actionField = [self _addField:@"Last action:" toView:containerView atY:y width:width];
 
@@ -337,6 +408,29 @@ var BrowserTabMargin        = 20.0,
     [_browser setAutohidesScroller:[sender state] === CPOnState];
 }
 
+
+// --------------------------------------------------------------------------------
+// Path control delegate
+// --------------------------------------------------------------------------------
+
+- (void)pathControl:(CPPathControl)aPathControl willPopUpMenu:(CPMenu)aMenu
+{
+    [_actionField setStringValue:[CPString stringWithFormat:@"%@: menu of %d items", [self _nameOfPathControl:aPathControl], [aMenu numberOfItems]]];
+}
+
+- (void)pathControl:(CPPathControl)aPathControl willDisplayOpenPanel:(CPOpenPanel)anOpenPanel
+{
+    [_actionField setStringValue:[CPString stringWithFormat:@"%@: Choose\u2026 opens the open panel", [self _nameOfPathControl:aPathControl]]];
+}
+
+- (CPString)_nameOfPathControl:(CPPathControl)aPathControl
+{
+    if (aPathControl === _filePathControl)
+        return @"File (pop-up)";
+
+    return aPathControl === _popUpPathControl ? @"Alternate (pop-up)" : @"Standard";
+}
+
 // --------------------------------------------------------------------------------
 // Selection and Path
 // --------------------------------------------------------------------------------
@@ -353,8 +447,22 @@ var BrowserTabMargin        = 20.0,
     if (column === CPNotFound || column < 0)
         return;
 
+    [_actionField setStringValue:[CPString stringWithFormat:@"%@: chose %@", [self _nameOfPathControl:sender], [[sender clickedPathItem] title]]];
+
     [_browser selectRow:[_browser selectedRowInColumn:column] inColumn:column];
     [self _showSelection];
+}
+
+/*
+    The file path control's action. With no clicked item, "Choose…" has set the path from the
+    open panel; otherwise a component was chosen from the menu, which changes nothing.
+*/
+- (void)chooseFileItem:(id)sender
+{
+    if ([sender clickedPathItem])
+        [_actionField setStringValue:[CPString stringWithFormat:@"File (pop-up): chose %@", [[sender clickedPathItem] title]]];
+    else
+        [_actionField setStringValue:[CPString stringWithFormat:@"File (pop-up): Choose\u2026 set the path to %@", [[sender URL] absoluteString]]];
 }
 
 /*
@@ -387,6 +495,7 @@ var BrowserTabMargin        = 20.0,
 
     [_pathField setStringValue:@"/" + path.join(@"/")];
     [_pathControl setObjectValue:path.length ? @"/" + path.join(@"/") : nil];
+    [_popUpPathControl setObjectValue:path.length ? @"/" + path.join(@"/") : nil];
 }
 
 @end

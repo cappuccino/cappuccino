@@ -26,10 +26,15 @@
 @import "CPPlatformString.j"
 @import "CPPathControl_Constants.j"
 @import "CPPathComponentCell.j"
+@import "CPMenu.j"
+@import "CPMenuItem.j"
+@import "CPOpenPanel.j"
 
 @class CPAttributedString
 @class CPColor
 @class CPEvent
+@class _CPMenuWindow
+@class _CPMenuItemStandardView
 
 /* The title of the pop-up style's item that chooses a new path */
 var CPPathCellChooseTitle = @"Choose…";
@@ -83,6 +88,13 @@ var CPPathCellChooseTitle = @"Choose…";
 
     /* The click count of the press being tracked */
     int                     _trackingClickCount;
+
+    /* The pop-up style's last menu: its component items, each with its
+       component cell, and the view it opened in. They are kept until the
+       next menu is built, so that an item's action finds its component
+       whenever the menu sends it. */
+    CPArray                 _popUpMenuComponentItems;
+    CPView                  _popUpMenuView;
 }
 
 /*!
@@ -873,10 +885,18 @@ var CPPathCellChooseTitle = @"Choose…";
 }
 
 /*!
-    Tracks a press, remembering its click count for the release.
+    Tracks a press, remembering its click count for the release. In the
+    pop-up style the press opens the menu instead, which takes the press
+    over, and the method returns YES.
 */
 - (BOOL)trackMouse:(CPEvent)anEvent inRect:(CGRect)cellFrame ofView:(CPView)aView untilMouseUp:(BOOL)untilMouseUp
 {
+    if (_pathStyle === CPPathStylePopUp)
+    {
+        [self _popUpMenuWithFrame:cellFrame inView:aView];
+        return YES;
+    }
+
     _trackingClickCount = [anEvent clickCount];
 
     return [super trackMouse:anEvent inRect:cellFrame ofView:aView untilMouseUp:untilMouseUp];
@@ -912,6 +932,205 @@ var CPPathCellChooseTitle = @"Choose…";
         [super _stopTrackingAt:aPoint result:aResult mouseIsUp:mouseIsUp];
 
     _clickedPathComponentCell = nil;
+}
+
+// MARK: - Pop-up menu
+
+/*
+    2026-12-14: The pop-up style's menu, after canonical AppKit (macOS 27.3,
+    by hand probe):
+    - A press anywhere on the control opens it, the indicator included. It
+      is built afresh for each press. A menu set with -setMenu: is the
+      control's context menu, as for any view, and never replaces it.
+    - When the control is editable, it begins with "Choose…" and, if there
+      are components, a separator. Then come the components, the last
+      first, each with its image; the last is checked when the control is
+      editable, and nothing is checked when it is not.
+    - The delegates see the menu before it opens, and what they change in it
+      is shown.
+    - The menu is at least as wide as the control. The item of the last
+      component, or "Choose…" for an empty control, lies over the control,
+      its title in line with the control's, as a pop-up button's menu does.
+    - A component chosen from the menu sends the action, with that
+      component as the clicked one. The path does not change.
+    - An empty control that is not editable has nothing to offer; canonical
+      AppKit was not measured there, and Cappuccino opens no menu.
+*/
+
+/*
+    Builds the menu, lets the delegates change it, and opens it over the
+    control in aView.
+*/
+- (void)_popUpMenuWithFrame:(CGRect)aFrame inView:(CPView)aView
+{
+    var menu = [self _buildPopUpMenu],
+        cells = _pathComponentCells,
+        count = cells.length;
+
+    _popUpMenuView = aView;
+
+    if ([_delegate respondsToSelector:@selector(pathCell:willPopUpMenu:)])
+        [_delegate pathCell:self willPopUpMenu:menu];
+
+    if ([aView respondsToSelector:@selector(_pathCell:willPopUpMenu:)])
+        [aView _pathCell:self willPopUpMenu:menu];
+
+    if (![menu numberOfItems] || ![aView window])
+        return;
+
+    var positionedItem = count ? [self _popUpMenuItemForComponentCell:cells[count - 1]] : [menu itemAtIndex:0];
+
+    if (positionedItem && [menu indexOfItem:positionedItem] === CPNotFound)
+        positionedItem = nil;
+
+    var inset = [self _themeValueForAttribute:@"component-inset" inView:aView] || CGInsetMakeZero(),
+        titleOffset = [self _themeValueForAttribute:@"pop-up-title-offset" inView:aView] || 0.0,
+        standardLeftMargin = [_CPMenuWindow _standardLeftMargin] + [_CPMenuItemStandardView _standardLeftMargin],
+        location = CGPointMake(CGRectGetMinX(aFrame) + inset.left + titleOffset - standardLeftMargin, CGRectGetMinY(aFrame));
+
+    if ([aView hasThemeState:CPThemeStateHUD])
+        [menu setThemeState:CPThemeStateHUD];
+    else
+        [menu unsetThemeState:CPThemeStateHUD];
+
+    [menu setFont:[self font]];
+    [menu setMinimumWidth:CGRectGetWidth(aFrame)];
+    [menu _highlightItemAtIndex:CPNotFound];
+
+    [menu _popUpMenuPositioningItem:positionedItem
+                         atLocation:location
+                               topY:CGRectGetMinY(aFrame)
+                            bottomY:CGRectGetMaxY(aFrame)
+                             inView:aView
+                           callback:nil];
+}
+
+/*
+    Returns a new menu of the path, as the pop-up style shows it.
+*/
+- (CPMenu)_buildPopUpMenu
+{
+    var menu = [[CPMenu alloc] initWithTitle:@""],
+        cells = _pathComponentCells,
+        count = cells.length,
+        isEditable = [self isEditable];
+
+    _popUpMenuComponentItems = [];
+
+    if (isEditable)
+    {
+        var chooseItem = [[CPMenuItem alloc] initWithTitle:CPPathCellChooseTitle action:@selector(_chooseItemClicked:) keyEquivalent:@""];
+
+        [chooseItem setTarget:self];
+        [menu addItem:chooseItem];
+
+        if (count)
+            [menu addItem:[CPMenuItem separatorItem]];
+    }
+
+    for (var i = count - 1; i >= 0; i--)
+    {
+        var componentCell = cells[i],
+            item = [[CPMenuItem alloc] initWithTitle:[componentCell stringValue] || @"" action:@selector(_componentItemClicked:) keyEquivalent:@""];
+
+        [item setTarget:self];
+        [item setImage:[componentCell image]];
+
+        if (isEditable && i === count - 1)
+            [item setState:CPOnState];
+
+        [menu addItem:item];
+        _popUpMenuComponentItems.push({ item: item, cell: componentCell });
+    }
+
+    return menu;
+}
+
+- (CPMenuItem)_popUpMenuItemForComponentCell:(CPPathComponentCell)aCell
+{
+    for (var i = 0, count = (_popUpMenuComponentItems || []).length; i < count; i++)
+        if (_popUpMenuComponentItems[i].cell === aCell)
+            return _popUpMenuComponentItems[i].item;
+
+    return nil;
+}
+
+- (CPPathComponentCell)_componentCellForPopUpMenuItem:(CPMenuItem)anItem
+{
+    for (var i = 0, count = (_popUpMenuComponentItems || []).length; i < count; i++)
+        if (_popUpMenuComponentItems[i].item === anItem)
+            return _popUpMenuComponentItems[i].cell;
+
+    return nil;
+}
+
+/*
+    A component was chosen from the menu: sends the action with it as the
+    clicked component.
+*/
+- (@action)_componentItemClicked:(CPMenuItem)anItem
+{
+    var componentCell = [self _componentCellForPopUpMenuItem:anItem],
+        view = _popUpMenuView;
+
+    if (!componentCell || ![view respondsToSelector:@selector(sendAction:to:)])
+        return;
+
+    _clickedPathComponentCell = componentCell;
+    [view sendAction:[self action] to:[self target]];
+    _clickedPathComponentCell = nil;
+}
+
+/*
+    "Choose…" was chosen from the menu: opens an open panel, and a choice
+    in it becomes the path and sends the action, with no clicked component.
+
+    2026-12-14: The panel is set up as canonical AppKit sets it up (macOS
+    27.3, by hand probe): files can be chosen, folders too when there are no
+    allowed types, one at a time, of the allowed types, starting at the
+    path. The delegates see the panel before it opens. That a choice sets
+    the path and sends the action with no clicked component is from Apple's
+    header; the probe could not complete the panel.
+
+    In a browser, the panel's URL is the chosen file's name, or its path
+    inside a chosen folder, not a location: the browser gives no path to a
+    file. The control then shows that name or path. A browser does not let
+    the user choose files and folders in one dialog, so with no allowed
+    types the panel offers files. The starting folder has no effect.
+
+    The panel runs from the menu item's action, during the user's action,
+    which the browser requires for its file dialog.
+*/
+- (@action)_chooseItemClicked:(CPMenuItem)anItem
+{
+    var view = _popUpMenuView,
+        panel = [CPOpenPanel openPanel],
+        cell = self;
+
+    [panel setCanChooseFiles:YES];
+    [panel setCanChooseDirectories:!_allowedTypes];
+    [panel setAllowsMultipleSelection:NO];
+    [panel setAllowedFileTypes:_allowedTypes];
+    [panel setDirectoryURL:[self URL]];
+
+    if ([_delegate respondsToSelector:@selector(pathCell:willDisplayOpenPanel:)])
+        [_delegate pathCell:self willDisplayOpenPanel:panel];
+
+    if ([view respondsToSelector:@selector(_pathCell:willDisplayOpenPanel:)])
+        [view _pathCell:self willDisplayOpenPanel:panel];
+
+    [panel beginWithCompletionHandler:function(aResponse)
+    {
+        var URL = aResponse === CPOKButton ? [panel URL] : nil;
+
+        if (!URL)
+            return;
+
+        [cell setURL:URL];
+
+        if ([view respondsToSelector:@selector(sendAction:to:)])
+            [view sendAction:[cell action] to:[cell target]];
+    }];
 }
 
 // MARK: - Pointer

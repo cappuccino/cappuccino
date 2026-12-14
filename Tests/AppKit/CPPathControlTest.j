@@ -468,6 +468,126 @@
     [self assert:19.0 equals:[[control cell] cellSize].height];
 }
 
+// MARK: - Pop-up menu
+
+/*
+    A press on a pop-up style control builds its menu and shows it to the
+    delegates. The control is in no window, so the menu does not open, but
+    its items act as they do when chosen.
+*/
+- (CPMenu)menuOfPopUpControl:(CPPathControl)aControl delegate:(_CPPathControlTestTarget)aDelegate
+{
+    [aControl setDelegate:aDelegate];
+    [aControl mouseDown:[CPEvent mouseEventWithType:CPLeftMouseDown location:CGPointMake(5.0, 10.0) modifierFlags:0 timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:0]];
+
+    return [aDelegate menu];
+}
+
+- (CPArray)titlesOfMenu:(CPMenu)aMenu
+{
+    return [aMenu itemArray].map(function(anItem) { return [anItem isSeparatorItem] ? @"---" : [anItem title]; });
+}
+
+- (CPMenuItem)itemTitled:(CPString)aTitle inMenu:(CPMenu)aMenu
+{
+    return [aMenu itemAtIndex:[aMenu indexOfItemWithTitle:aTitle]];
+}
+
+- (void)testThePopUpMenuOffersChooseAndTheComponentsLastFirst
+{
+    var control = [self popUpControl],
+        menu;
+
+    [control setObjectValue:@"a/b/c"];
+    menu = [self menuOfPopUpControl:control delegate:[_CPPathControlTestTarget new]];
+
+    [self assert:[@"Choose\u2026", @"---", @"c", @"b", @"a"] equals:[self titlesOfMenu:menu]];
+    [self assert:CPOnState equals:[[self itemTitled:@"c" inMenu:menu] state]];
+    [self assert:CPOffState equals:[[self itemTitled:@"b" inMenu:menu] state]];
+}
+
+- (void)testThePopUpMenuOfAControlThatIsNotEditableHasTheComponentsOnly
+{
+    var control = [self popUpControl],
+        menu;
+
+    [control setObjectValue:@"a/b/c"];
+    [control setEditable:NO];
+    menu = [self menuOfPopUpControl:control delegate:[_CPPathControlTestTarget new]];
+
+    [self assert:[@"c", @"b", @"a"] equals:[self titlesOfMenu:menu]];
+    [self assert:CPOffState equals:[[self itemTitled:@"c" inMenu:menu] state]];
+}
+
+- (void)testThePopUpMenuOfAnEmptyControlOffersChooseAlone
+{
+    var menu = [self menuOfPopUpControl:[self popUpControl] delegate:[_CPPathControlTestTarget new]];
+
+    [self assert:[@"Choose\u2026"] equals:[self titlesOfMenu:menu]];
+}
+
+- (void)testThePopUpMenuIsBuiltForEachPressAndIsNotTheViewsMenu
+{
+    var control = [self popUpControl],
+        delegate = [_CPPathControlTestTarget new],
+        contextMenu = [[CPMenu alloc] initWithTitle:@"Context"];
+
+    [control setObjectValue:@"a/b/c"];
+    [control setMenu:contextMenu];
+
+    var first = [self menuOfPopUpControl:control delegate:delegate],
+        second = [self menuOfPopUpControl:control delegate:delegate];
+
+    [self assert:contextMenu same:[control menu]];
+    [self assertFalse:first === contextMenu];
+    [self assertFalse:first === second];
+}
+
+- (void)testTheCellsDelegateSeesThePopUpMenuToo
+{
+    var control = [self popUpControl],
+        cellDelegate = [_CPPathControlTestTarget new],
+        controlDelegate = [_CPPathControlTestTarget new];
+
+    [control setObjectValue:@"a/b/c"];
+    [[control cell] setDelegate:cellDelegate];
+
+    var menu = [self menuOfPopUpControl:control delegate:controlDelegate];
+
+    [self assert:menu same:[cellDelegate cellMenu]];
+}
+
+- (void)testAPressInTheStandardStyleBuildsNoMenu
+{
+    var control = [self popUpControl],
+        delegate = [_CPPathControlTestTarget new];
+
+    [control setObjectValue:@"a/b/c"];
+    [control setPathStyle:CPPathStyleStandard];
+    [control setDelegate:delegate];
+    [self click:control at:5.0 count:1];
+
+    [self assertNull:[delegate menu]];
+}
+
+- (void)testAComponentChosenFromTheMenuSendsTheActionWithItAsTheClickedItem
+{
+    var control = [self popUpControl],
+        target = [_CPPathControlTestTarget new];
+
+    [control setObjectValue:@"a/b/c"];
+    [control setTarget:target];
+    [control setAction:@selector(pathAction:)];
+
+    var item = [self itemTitled:@"b" inMenu:[self menuOfPopUpControl:control delegate:target]];
+
+    [[item target] performSelector:[item action] withObject:item];
+
+    [self assert:[@"action b"] equals:[target log]];
+    [self assertNull:[control clickedPathItem]];
+    [self assert:@"a/b/c" equals:[control objectValue]];
+}
+
 // MARK: - Tracking
 
 /*
@@ -546,6 +666,18 @@
 @implementation _CPPathControlTestTarget : CPObject
 {
     CPArray _log;
+    CPMenu  _menu       @accessors(readonly, property=menu);
+    CPMenu  _cellMenu   @accessors(readonly, property=cellMenu);
+}
+
+- (void)pathControl:(CPPathControl)aPathControl willPopUpMenu:(CPMenu)aMenu
+{
+    _menu = aMenu;
+}
+
+- (void)pathCell:(CPPathCell)aPathCell willPopUpMenu:(CPMenu)aMenu
+{
+    _cellMenu = aMenu;
 }
 
 - (CPArray)log
