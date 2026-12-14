@@ -125,7 +125,6 @@
     }
 
     var font = [self font],
-        lineHeight = (font && [font defaultLineHeightForFont]) || CGRectGetHeight(aFrame),
         titleWidth = right - left,
         minimumTitleWidth = font ? [font size] : 8.0;
 
@@ -135,7 +134,18 @@
         return;
     }
 
-    [super drawInteriorWithFrame:CGRectMake(left, Math.round(CGRectGetMidY(aFrame) - lineHeight / 2.0), titleWidth, lineHeight) inView:aView];
+    [super drawInteriorWithFrame:CGRectMake(left, CGRectGetMinY(aFrame), titleWidth, CGRectGetHeight(aFrame)) inView:aView];
+
+    /*
+        2026-12-10: The title's line is as tall as the component, so that the
+        browser centres the text in it. A box one line high, centred by
+        arithmetic, put the glyphs above the centre, because the browser
+        places text at the top of its box with its own line spacing.
+    */
+    var title = [aView _cellDrawingElement:@"title" forCell:self];
+
+    if (title)
+        title.style.lineHeight = CGRectGetHeight(aFrame) + "px";
 }
 
 /*
