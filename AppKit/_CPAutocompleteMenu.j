@@ -25,6 +25,7 @@
 @import "CPTextField.j"
 @import "CPTableView.j"
 @import "_CPMenuWindow.j"
+@import "CPPanel.j"
 
 @class CPScrollView
 
