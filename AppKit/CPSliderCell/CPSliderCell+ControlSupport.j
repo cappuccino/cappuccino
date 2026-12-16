@@ -37,11 +37,12 @@
 */
 - (void)_setTrackFillColor:(CPColor)aColor
 {
+    _trackFillColor = aColor;
 }
 
 - (CPColor)_trackFillColor
 {
-    return nil;
+    return _trackFillColor;
 }
 
 /*
@@ -50,11 +51,13 @@
 */
 - (void)_setNeutralValue:(double)aValue
 {
+    _neutralValue = aValue;
+    _hasNeutralValue = YES;
 }
 
 - (double)_neutralValue
 {
-    return [self minValue];
+    return _hasNeutralValue ? _neutralValue : [self minValue];
 }
 
 /*
@@ -64,11 +67,12 @@
 */
 - (void)_setTintProminence:(CPTintProminence)aProminence
 {
+    _tintProminence = aProminence;
 }
 
 - (CPTintProminence)_tintProminence
 {
-    return CPTintProminenceAutomatic;
+    return _tintProminence;
 }
 
 @end

@@ -23,6 +23,8 @@
 @import "CPActionCell.j"
 @import "CPSlider_Constants.j"
 
+@class CPColor
+
 /*!
     @ingroup appkit
     @class CPSliderCell
@@ -45,9 +47,36 @@
     - The knob is 20 points thick at the regular size.
     - A cell decides whether it is vertical from its control view's shape,
       before it is drawn: a view taller than it is wide is vertical.
+
+    The value, by probe:
+    - The cell is a null cell, yet its numeric values are those of its
+      value, which is always a number: a string is read as a number.
+    - A value outside the range is set to the nearer end of the range. A new
+      maximum below the value brings the value down to it; a new minimum
+      above the value leaves the value where it is, and canonical AppKit
+      does not reorder a minimum set above the maximum.
+    - While the value is limited to the tick marks, a new value goes to the
+      closest tick mark, and so does the value when the limit is set.
 */
 @implementation CPSliderCell : CPActionCell
 {
+    double                  _minValue;
+    double                  _maxValue;
+    double                  _altIncrementValue;
+    CPSliderType            _sliderType;
+
+    /* YES or NO once set; nil while the control view's shape decides */
+    BOOL                    _isVertical;
+
+    CPInteger               _numberOfTickMarks;
+    CPTickMarkPosition      _tickMarkPosition;
+    BOOL                    _allowsTickMarkValuesOnly;
+
+    /* Settings that canonical AppKit declares only on NSSlider */
+    CPColor                 _trackFillColor;
+    double                  _neutralValue;
+    BOOL                    _hasNeutralValue;
+    CPTintProminence        _tintProminence;
 }
 
 /*!
@@ -59,6 +88,142 @@
     return YES;
 }
 
+// MARK: - Initializing a cell
+
+/*!
+    Initializes a slider cell with the range 0 to 1 and the value 0. It
+    sends its action on the press, while dragging and on the release.
+*/
+- (id)init
+{
+    self = [super init];
+
+    if (self)
+    {
+        _maxValue = 1.0;
+        _sendActionMask = CPLeftMouseDownMask | CPLeftMouseDraggedMask | CPLeftMouseUpMask;
+    }
+
+    return self;
+}
+
+/*
+    Sets the values that each initializer shares.
+*/
+- (void)_initCellDefaults
+{
+    [super _initCellDefaults];
+
+    _minValue = 0.0;
+    _maxValue = 0.0;
+    _altIncrementValue = 0.0;
+    _sliderType = CPSliderTypeLinear;
+    _isVertical = nil;
+    _numberOfTickMarks = 0;
+    _tickMarkPosition = CPTickMarkPositionBelow;
+    _allowsTickMarkValuesOnly = NO;
+
+    _trackFillColor = nil;
+    _neutralValue = 0.0;
+    _hasNeutralValue = NO;
+    _tintProminence = CPTintProminenceAutomatic;
+
+    [super setObjectValue:0.0];
+}
+
+// MARK: - Value
+
+/*
+    Returns aValue as a number in the range, at the closest tick mark while
+    the value is limited to the tick marks.
+*/
+- (double)_valueForProposedValue:(id)aValue
+{
+    var number = aValue;
+
+    if (number && number.isa && [number respondsToSelector:@selector(doubleValue)])
+        number = [number doubleValue];
+    else if (typeof number !== "number")
+        number = parseFloat(number);
+
+    if (!isFinite(number))
+        number = 0.0;
+
+    number = MAX(_minValue, MIN(_maxValue, number));
+
+    if (_allowsTickMarkValuesOnly)
+        number = [self closestTickMarkValueToValue:number];
+
+    return number;
+}
+
+/*!
+    Sets the value, brought into the range and, while the value is limited
+    to the tick marks, to the closest one.
+
+    2026-12-16: A value that is not a number is read as one, and a value
+    that cannot be read, nil included, is 0. Canonical AppKit's handling of
+    nil is not measured.
+*/
+- (void)setObjectValue:(id)aValue
+{
+    [super setObjectValue:[self _valueForProposedValue:aValue]];
+}
+
+/*!
+    Returns the value.
+*/
+- (double)doubleValue
+{
+    return _objectValue || 0.0;
+}
+
+- (float)floatValue
+{
+    return [self doubleValue];
+}
+
+/*
+    2026-12-16: The integer values are the value without its fraction, as
+    C's conversion gives; Apple does not document them for a slider.
+*/
+- (CPInteger)integerValue
+{
+    return Math.trunc([self doubleValue]);
+}
+
+- (int)intValue
+{
+    return [self integerValue];
+}
+
+// MARK: - Continuity
+
+/*!
+    Sets whether the cell sends its action while the knob is dragged.
+*/
+/*
+    2026-12-16: A slider cell is continuous when it sends its action while
+    dragging; canonical AppKit's continuous cell sends it on the press,
+    while dragging and on the release (macOS 27.3, by probe). CPCell's
+    continuity, periodic actions, does not apply.
+*/
+- (void)setContinuous:(BOOL)shouldBeContinuous
+{
+    if (shouldBeContinuous)
+        _sendActionMask |= CPLeftMouseDownMask | CPLeftMouseDraggedMask;
+    else
+        _sendActionMask &= ~CPLeftMouseDraggedMask;
+}
+
+/*!
+    Returns YES if the cell sends its action while the knob is dragged.
+*/
+- (BOOL)isContinuous
+{
+    return (_sendActionMask & CPLeftMouseDraggedMask) !== 0;
+}
+
 // MARK: - Value range
 
 /*!
@@ -66,6 +231,7 @@
 */
 - (void)setMinValue:(double)aValue
 {
+    _minValue = aValue;
 }
 
 /*!
@@ -73,7 +239,7 @@
 */
 - (double)minValue
 {
-    return 0.0;
+    return _minValue;
 }
 
 /*!
@@ -81,6 +247,10 @@
 */
 - (void)setMaxValue:(double)aValue
 {
+    _maxValue = aValue;
+
+    if ([self doubleValue] > aValue)
+        [super setObjectValue:aValue];
 }
 
 /*!
@@ -88,7 +258,7 @@
 */
 - (double)maxValue
 {
-    return 1.0;
+    return _maxValue;
 }
 
 /*!
@@ -97,6 +267,7 @@
 */
 - (void)setAltIncrementValue:(double)aValue
 {
+    _altIncrementValue = aValue;
 }
 
 /*!
@@ -105,7 +276,7 @@
 */
 - (double)altIncrementValue
 {
-    return 0.0;
+    return _altIncrementValue;
 }
 
 // MARK: - Shape
@@ -115,6 +286,7 @@
 */
 - (void)setSliderType:(CPSliderType)aType
 {
+    _sliderType = aType;
 }
 
 /*!
@@ -122,7 +294,7 @@
 */
 - (CPSliderType)sliderType
 {
-    return CPSliderTypeLinear;
+    return _sliderType;
 }
 
 /*!
@@ -130,14 +302,26 @@
 */
 - (void)setVertical:(BOOL)isVertical
 {
+    _isVertical = !!isVertical;
 }
 
 /*!
-    Returns YES if a linear slider is vertical.
+    Returns YES if a linear slider is vertical: as set, or, until it is
+    set, if the control view is taller than it is wide.
 */
 - (BOOL)isVertical
 {
-    return NO;
+    if (_isVertical !== nil && _isVertical !== undefined)
+        return _isVertical;
+
+    var view = [self controlView];
+
+    if (!view)
+        return NO;
+
+    var size = [view frameSize];
+
+    return size.height > size.width;
 }
 
 /*!

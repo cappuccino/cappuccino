@@ -33,3 +33,4 @@
 @import "CPSliderCell+Geometry.j"
 @import "CPSliderCell+Drawing.j"
 @import "CPSliderCell+ControlSupport.j"
+@import "CPSliderCell+Coding.j"
