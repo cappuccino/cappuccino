@@ -100,8 +100,21 @@ function _CPSliderCellDrawColor(aView, aCell, aName, aColor, aFrame)
 {
     var view = [self _themeView];
 
-    if (view)
-        _CPSliderCellDrawColor(view, self, @"knob", [self _themeValue:@"knob-color"], aRect);
+    if (!view)
+        return;
+
+    _CPSliderCellDrawColor(view, self, @"knob", [self _themeValue:@"knob-color"], aRect);
+
+    /*
+        2026-12-16: The knob stays in front of the bar, its filled part and the tick marks. A
+        view keeps a cell's elements in the order they were made, and the filled part or a tick
+        mark made after the knob, when the value first left the minimum or the tick marks
+        changed, covered the knob.
+    */
+    var knob = [view _cellDrawingElement:@"knob" forCell:self] || [view _cellDrawingElement:@"knob-css" forCell:self];
+
+    if (knob)
+        knob.style.zIndex = 1;
 }
 
 /*!
