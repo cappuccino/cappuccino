@@ -51,7 +51,9 @@
         like a SQL WHERE clause or a LINQ Where expression. Like a LINQ expression tree, a
         CPPredicate can be evaluated against objects in memory or translated for a data store.
     -   The table is bound to an array controller. The search and the editor together set the
-        array controller's filter predicate. Click a column heading to sort.
+        array controller's filter predicate. Click a column heading to sort. The Category
+        column sorts in the order of the periodic table, not of the alphabet: its sort
+        descriptor is a CPSortDescriptor subclass that compares the rows itself.
 
     CPPredicateEditor is a subclass of CPRuleEditor, so the tab also exercises the rule editor.
     The rule editor's own delegate-driven form, which builds rows without templates, has no
@@ -78,6 +80,29 @@
 - (id)transformedValue:(id)aValue
 {
     return aValue ? @"Yes" : @"No";
+}
+
+@end
+
+/*
+    Sorts elements by category in the order of the periodic table, from the alkali metals to
+    the actinides. The names of the categories say nothing about that order, so the descriptor
+    overrides compareObject:toObject: and compares the places of the two categories in
+    [PeriodicTable categories]. It has no state of its own, so reversedSortDescriptor, which a
+    second click on the column heading uses, needs no override.
+*/
+@implementation FilteringCategorySortDescriptor : CPSortDescriptor
+{
+}
+
+- (CPComparisonResult)compareObject:(id)lhsObject toObject:(id)rhsObject
+{
+    var categories = [PeriodicTable categories],
+        lhsIndex = [categories indexOfObject:[lhsObject valueForKeyPath:[self key]]],
+        rhsIndex = [categories indexOfObject:[rhsObject valueForKeyPath:[self key]]],
+        result = lhsIndex < rhsIndex ? CPOrderedAscending : (lhsIndex > rhsIndex ? CPOrderedDescending : CPOrderedSame);
+
+    return [self ascending] ? result : -result;
 }
 
 @end
@@ -234,6 +259,8 @@
     [self _addColumnWithKey:@"state" title:@"State" width:80.0 alignment:CPLeftTextAlignment transformer:nil toTableView:tableView];
     [self _addColumnWithKey:@"mass" title:@"Atomic Mass" width:100.0 alignment:CPRightTextAlignment transformer:nil toTableView:tableView];
     [self _addColumnWithKey:@"radioactive" title:@"Radioactive" width:90.0 alignment:CPLeftTextAlignment transformer:[[FilteringYesNoTransformer alloc] init] toTableView:tableView];
+
+    [[tableView tableColumnWithIdentifier:@"category"] setSortDescriptorPrototype:[FilteringCategorySortDescriptor sortDescriptorWithKey:@"category" ascending:YES]];
 
     [tableView bind:CPSelectionIndexesBinding toObject:_arrayController withKeyPath:@"selectionIndexes" options:nil];
     [tableView bind:@"sortDescriptors" toObject:_arrayController withKeyPath:@"sortDescriptors" options:nil];
