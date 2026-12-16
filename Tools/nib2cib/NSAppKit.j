@@ -56,6 +56,7 @@
 @import "NSObjectController.j"
 @import "NSOutlineView.j"
 @import "NSParagraphStyle.j"
+@import "NSPathControl.j"
 @import "NSPopUpButton.j"
 @import "NSPredicateEditor.j"
 @import "NSResponder.j"

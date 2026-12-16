@@ -32,4 +32,5 @@
 @import "NSNull.j"
 @import "NSNumberFormatter.j"
 @import "NSSet.j"
+@import "NSURL.j"
 @import "NSValue.j"

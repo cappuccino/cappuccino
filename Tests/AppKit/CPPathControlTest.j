@@ -12,6 +12,11 @@
 @class _CPPathControlTestTarget
 
 @implementation CPPathControlTest : OJTestCase
+{
+    /* Connected by Resources/PathControlFromCib.cib */
+    CPPathControl   cibStandardPathControl;
+    CPPathControl   cibPopUpPathControl;
+}
 
 - (void)setUp
 {
@@ -654,6 +659,61 @@
     [control setPathStyle:CPPathStyleStandard];
 
     [self assert:[15, 10, 16, 9] equals:[self widthsOf:control]];
+}
+
+// MARK: - Conversion from a xib
+
+/*
+    Resources/PathControlFromCib.cib is converted by nib2cib from the xib beside it: a
+    standard path control with a URL, a placeholder and two allowed types, not editable, and an
+    editable pop-up path control with a placeholder.
+*/
+- (void)loadPathControlCib
+{
+    var cib = [CPBundle loadCibFile:[[CPBundle bundleForClass:CPPathControlTest] pathForResource:"PathControlFromCib.cib"] externalNameTable:@{ CPCibOwner: self }];
+
+    [self assertNotNull:cib message:@"the cib loads"];
+    [self assertNotNull:cibStandardPathControl message:@"the cib connects its standard path control"];
+    [self assertNotNull:cibPopUpPathControl message:@"the cib connects its pop-up path control"];
+}
+
+- (void)testAPathControlFromACibKeepsItsSettings
+{
+    [self loadPathControlCib];
+
+    var control = cibStandardPathControl;
+
+    [self assert:[CPPathControl class] equals:[control class]];
+    [self assert:[CPPathCell class] equals:[[control cell] class]];
+    [self assert:CPPathStyleStandard equals:[control pathStyle]];
+    [self assert:@"https://example.com/Users/Shared/Projects" equals:[[control URL] absoluteString]];
+    [self assert:[@"Users", @"Shared", @"Projects"] equals:[self titlesOf:control]];
+    [self assert:@"No path" equals:[control placeholderString]];
+    [self assert:[@"public.plain-text", @"public.folder"] equals:[control allowedTypes]];
+    [self assertFalse:[control isEditable] message:@"not editable"];
+    [self assertTrue:[control isEnabled]];
+}
+
+- (void)testAPopUpPathControlFromACibKeepsItsSettings
+{
+    [self loadPathControlCib];
+
+    var control = cibPopUpPathControl;
+
+    [self assert:CPPathStylePopUp equals:[control pathStyle]];
+    [self assertNull:[control URL]];
+    [self assert:[] equals:[control pathItems]];
+    [self assert:@"No file" equals:[control placeholderString]];
+    [self assertTrue:[control isEditable] message:@"editable"];
+}
+
+- (void)testAPathControlFromACibHasTheControlsDefaults
+{
+    [self loadPathControlCib];
+
+    [self assertNull:[cibStandardPathControl delegate]];
+    [self assert:CPDragOperationEvery equals:[cibStandardPathControl draggingSourceOperationMaskForLocal:YES]];
+    [self assert:CPDragOperationNone equals:[cibStandardPathControl draggingSourceOperationMaskForLocal:NO]];
 }
 
 // MARK: - Keyboard
