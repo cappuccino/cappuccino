@@ -32,6 +32,13 @@
     textField = [CPTextField textFieldWithStringValue:@"" placeholder:@"" width:100];
     slider = [[CPSlider alloc] initWithFrame:CGRectMakeZero()];
     button = [CPButton buttonWithTitle:@"Mute"];
+
+    /*
+        The volume runs from 0 to 11, as in the cib of the third test and in
+        Apple's Simple Bindings Adoption sample. The tests set it to 9, which
+        a slider of canonical AppKit's default range, 0 to 1, would not hold.
+    */
+    [slider setMaxValue:11.0];
 }
 
 /*!
