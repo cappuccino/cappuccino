@@ -404,6 +404,23 @@ var SharedColorPanel = nil,
     [_opacitySlider setTarget:self];
     [_opacitySlider setAction:@selector(setOpacity:)];
 
+    /*
+        2026-12-16: The slider shows the opacity of the panel's colour from the start. It took
+        the colour's opacity only when the colour changed after the slider was made, so it began
+        at its own default value: CPSlider's former default, 50, put the knob at the end of the
+        range by chance; canonical AppKit's default, 0, puts it at the start.
+    */
+    [_opacitySlider setFloatValue:_color ? [_color alphaComponent] : 1.0];
+
+    /*
+        2026-12-16: The label takes the slider's frame top and height and centres its text
+        vertically, in place of a fixed frame that put the text, drawn at the top of the frame,
+        above the knob. CPTextField still draws centred text a few points above the centre of
+        its frame; that lies in the text field, not in this layout.
+    */
+    [opacityLabel setVerticalAlignment:CPCenterVerticalTextAlignment];
+    [opacityLabel setFrame:CGRectMake(10, CGRectGetMinY([_opacitySlider frame]), 60, CGRectGetHeight([_opacitySlider frame]))];
+
     [contentView addSubview:_toolbar];
     [contentView addSubview:previewBox];
     [contentView addSubview:_previewLabel];
