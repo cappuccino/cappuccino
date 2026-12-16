@@ -478,6 +478,93 @@
     [self assert:1 equals:[mutableArray count] message:"mutable copy should have content"];
 }
 
+- (void)testSortUsingDescriptorsAsksADescriptorThatComparesInItsOwnWay
+{
+    var byLength = [[LengthSortDescriptor alloc] initWithKey:@"self" ascending:YES],
+        array = [@"aaa", @"c", @"bb", @"dddd"];
+
+    [array sortUsingDescriptors:[byLength]];
+    [self assert:[@"c", @"bb", @"aaa", @"dddd"] equals:array];
+    [self assertTrue:[byLength asked] > 0];
+
+    [self assert:[@"c", @"bb", @"aaa"] equals:[[@"aaa", @"c", @"bb"] sortedArrayUsingDescriptors:[byLength]]];
+    [self assert:[@"c", @"bb", @"aaa"] equals:[[CPSet setWithObjects:@"aaa", @"c", @"bb"] sortedArrayUsingDescriptors:[byLength]]];
+
+    // Combined with plain descriptors, each applied in order.
+    var byName = [[CPSortDescriptor alloc] initWithKey:@"self" ascending:NO];
+
+    [self assert:[@"b", @"a", @"dd", @"cc", @"eee"] equals:[[@"cc", @"a", @"eee", @"dd", @"b"] sortedArrayUsingDescriptors:[byLength, byName]]];
+    [self assert:[@"eee", @"dd", @"cc", @"b", @"a"] equals:[[@"cc", @"a", @"eee", @"dd", @"b"] sortedArrayUsingDescriptors:[byName, byLength]]];
+
+    // The sort is stable.
+    [self assert:[@"b", @"a", @"dd", @"cc"] equals:[[@"dd", @"b", @"cc", @"a"] sortedArrayUsingDescriptors:[byLength]]];
+
+    // Inserting asks the descriptor too, and agrees with the sort.
+    var sorted = [@"c", @"bb", @"dddd"];
+
+    [self assert:2 equals:[sorted insertObject:@"aaa" inArraySortedByDescriptors:[byLength]]];
+    [self assert:[@"c", @"bb", @"aaa", @"dddd"] equals:sorted];
+}
+
+- (void)testSortUsingDescriptorsHonoursAnOverrideOfTheDeprecatedComparison
+{
+    var byLength = [[DeprecatedLengthSortDescriptor alloc] initWithKey:@"self" ascending:YES],
+        byName = [[CPSortDescriptor alloc] initWithKey:@"self" ascending:NO],
+        warnings = [],
+        logger = function(aString, aLevel, aTitle)
+        {
+            warnings.push(aString);
+        };
+
+    CPLogRegisterSingle(logger, @"warn");
+
+    try
+    {
+        [self assert:[@"b", @"a", @"dd", @"cc", @"eee"] equals:[[@"cc", @"a", @"eee", @"dd", @"b"] sortedArrayUsingDescriptors:[byLength, byName]]];
+
+        // The override is reported once for the sort, not once for each comparison.
+        [self assert:1 equals:[warnings count]];
+        [self assertTrue:[warnings[0] rangeOfString:@"compareObject:withObject:"].location !== CPNotFound];
+
+        var sorted = [@"c", @"bb", @"dddd"];
+
+        [self assert:2 equals:[sorted insertObject:@"aaa" inArraySortedByDescriptors:[byLength]]];
+        [self assert:2 equals:[warnings count]];
+
+        // A plain descriptor and one that overrides the canonical method report nothing.
+        [[@"b", @"a"] sortedArrayUsingDescriptors:[byName, [[LengthSortDescriptor alloc] initWithKey:@"self" ascending:YES]]];
+        [self assert:2 equals:[warnings count]];
+    }
+    finally
+    {
+        CPLogUnregister(logger);
+    }
+}
+
+- (void)testCompareObjectWithObjectForwardsToCompareObjectToObject
+{
+    var descending = [[CPSortDescriptor alloc] initWithKey:@"self" ascending:NO],
+        warnings = [],
+        logger = function(aString, aLevel, aTitle)
+        {
+            warnings.push(aString);
+        };
+
+    [self assert:CPOrderedDescending equals:[descending compareObject:@"a" toObject:@"b"]];
+
+    CPLogRegisterSingle(logger, @"warn");
+
+    try
+    {
+        [self assert:CPOrderedDescending equals:[descending compareObject:@"a" withObject:@"b"]];
+        [self assert:1 equals:[warnings count]];
+    }
+    finally
+    {
+        CPLogUnregister(logger);
+    }
+}
+
 @end
 
 @implementation CPPrettyObject : CPObject
@@ -606,6 +693,37 @@
 - (void)replaceObjectAtIndex:(CPUInteger)anIndex withObject:(id)anObject
 {
     array[anIndex] = anObject;
+}
+
+@end
+
+// A sort descriptor that compares strings by length, which a key and a selector cannot express.
+@implementation LengthSortDescriptor : CPSortDescriptor
+{
+    int _asked @accessors(property=asked);
+}
+
+- (CPComparisonResult)compareObject:(id)lhsObject toObject:(id)rhsObject
+{
+    _asked = (_asked || 0) + 1;
+
+    var difference = [lhsObject length] - [rhsObject length];
+
+    return difference < 0 ? CPOrderedAscending : (difference > 0 ? CPOrderedDescending : CPOrderedSame);
+}
+
+@end
+
+// The same comparison under the deprecated name, as code written before the rename has it.
+@implementation DeprecatedLengthSortDescriptor : CPSortDescriptor
+{
+}
+
+- (CPComparisonResult)compareObject:(id)lhsObject withObject:(id)rhsObject
+{
+    var difference = [lhsObject length] - [rhsObject length];
+
+    return difference < 0 ? CPOrderedAscending : (difference > 0 ? CPOrderedDescending : CPOrderedSame);
 }
 
 @end

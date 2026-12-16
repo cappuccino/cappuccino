@@ -372,7 +372,7 @@ REPEATS = 10;
         result = CPOrderedSame;
 
         while (i < count)
-            if ((result = [descriptors[i++] compareObject:lhs withObject:rhs]) !== CPOrderedSame)
+            if ((result = [descriptors[i++] compareObject:lhs toObject:rhs]) !== CPOrderedSame)
                 return result;
 
         return result;
