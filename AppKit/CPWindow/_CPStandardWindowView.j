@@ -36,6 +36,13 @@ var _CPStandardWindowViewDividerViewHeight = 1.0;
     CPView          _solidView;
 }
 
+// MARK: -
+// MARK: ConstraintBasedLayout
++ (BOOL)refusesConstraintBasedLayout
+{
+    return YES;
+}
+
 + (CPString)defaultThemeClass
 {
     return @"textured-window-head-view";
@@ -218,6 +225,9 @@ var _CPStandardWindowViewDividerViewHeight = 1.0;
 
         _dividerView = [[CPView alloc] initWithFrame:CGRectMake(0.0, CGRectGetMaxY([_headView frame]), CGRectGetWidth(bounds), _CPStandardWindowViewDividerViewHeight)];
 
+// MARK: -
+// MARK: ConstraintBasedLayout DEBUG
+        [_dividerView setIdentifier:@"dividerView"];
         [_dividerView setAutoresizingMask:CPViewWidthSizable];
         [_dividerView setHitTests:NO];
 
@@ -226,6 +236,9 @@ var _CPStandardWindowViewDividerViewHeight = 1.0;
         var y = CGRectGetMinY([_dividerView frame]);
 
         _bodyView = [[CPView alloc] initWithFrame:CGRectMake(0.0, y, CGRectGetWidth(bounds), CGRectGetHeight(bounds) - y)];
+// MARK: -
+// MARK: ConstraintBasedLayout DEBUG
+        [_bodyView setIdentifier:@"bodyView"];
 
         [_bodyView setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
         [_bodyView setHitTests:NO];
@@ -244,6 +257,10 @@ var _CPStandardWindowViewDividerViewHeight = 1.0;
         _closeButton = [self _windowButton];
         _minimizeButton = [self _windowButton];
         _zoomButton = [self _windowButton];
+// MARK: -
+// MARK: ConstraintBasedLayout DEBUG
+        [_closeButton setIdentifier:@"closeButton"];
+        [_minimizeButton setIdentifier:@"minimizeButton"];
 
         [_closeButton setEnabled:!!(_styleMask & CPClosableWindowMask)];
         [_minimizeButton setEnabled:!!(_styleMask & CPMiniaturizableWindowMask)];
@@ -611,6 +628,17 @@ var _CPStandardWindowViewDividerViewHeight = 1.0;
 - (BOOL)_isWindowButton:(id)anObject
 {
     return anObject === _closeButton || anObject === _minimizeButton || anObject === _zoomButton;
+}
+
+@end
+
+@implementation _CPStandardWindowView (ConstraintBasedLayout)
+
+- (void)setFrameSize:(CGSize)aSize
+{
+    [[self window] _sizeToFitWindowViewSize:aSize];
+
+    [super setFrameSize:aSize];
 }
 
 @end

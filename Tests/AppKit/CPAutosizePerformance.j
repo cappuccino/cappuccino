@@ -18,13 +18,12 @@
 
 - (void)testAutosizePerf
 {
-    var dur = 0,
-        masks = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    var dur = 0;
 
     for (var i = 0; i < 64; i++)
         dur += [self _testAutosizePerfWithMask:i];
 
-    CPLog.warn(dur + " ms when autosizing " + RESIZES_COUNT + " times a window with " + NUMBER_OF_VIEWS + " views, using masks " + masks);
+    CPLog.warn(dur + " ms when autosizing " + RESIZES_COUNT + " times a window with " + NUMBER_OF_VIEWS + " views, using masks O to 63");
 }
 
 - (CPInteger)_testAutosizePerfWithMask:(CPInteger)aMask
@@ -51,6 +50,7 @@
     {
         var size = 600 + k;
         [_autoSizeWindow setFrame:CGRectMake(0, 0, size, size)];
+        [[CPRunLoop mainRunLoop] performSelectors];
     }
 
     var total = new Date() - start;

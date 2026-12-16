@@ -434,6 +434,9 @@ function _CPImageViewRecordsAreSame(aRecord, anotherRecord)
         }
         [_shadowView setHidden:NO];
     }
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -627,6 +630,37 @@ function _CPImageViewRecordsAreSame(aRecord, anotherRecord)
     }
 
     return YES;
+}
+
+@end
+
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPImageView (ConstraintBasedLayout)
+
++ (CGSize)_defaultHuggingPriorities
+{
+    return CGSizeMake(CPLayoutPriorityDefaultLow, CPLayoutPriorityDefaultLow);
+}
+
+- (CGSize)intrinsicContentSize
+{
+    // cocoa: returns this when imageFrameStyle == NSImageFrameNone and (-1,-1) otherwise.
+    // Currently imageFrameStyle not implemented in cappuccino, equivalent to NSImageFrameNone.
+    var image = [self image];
+
+    if (image == nil)
+        return CGSizeMakeZero();
+
+    return [image size];
+}
+
+- (CGInset)alignmentRectInsets
+{
+    if (!_hasShadow || !_shadowView)
+        return CGInsetMakeZero();
+
+    return CGInsetMake([_shadowView topInset], [_shadowView rightInset], [_shadowView bottomInset], [_shadowView leftInset]);
 }
 
 @end

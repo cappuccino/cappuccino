@@ -360,6 +360,9 @@ CPButtonImageOffset   = 3.0;
 
     [self setNeedsLayout];
     [self setNeedsDisplay:YES];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -381,6 +384,9 @@ CPButtonImageOffset   = 3.0;
 
     [self setNeedsLayout];
     [self setNeedsDisplay:YES];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 - (CPString)alternateTitle
@@ -397,6 +403,9 @@ CPButtonImageOffset   = 3.0;
     [self setValue:anImage forThemeAttribute:@"image" inState:_bezelState];
     // if we omit this, images will disappear as soon as the button becomes disabled
     [self setValue:anImage forThemeAttribute:@"image" inState:_bezelState.and(CPThemeStateDisabled)];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 - (CPImage)image
@@ -415,6 +424,9 @@ CPButtonImageOffset   = 3.0;
 {
     [self setValue:anImage forThemeAttribute:@"image" inState:_bezelState.and(CPThemeStateHighlighted)];
     [self setValue:anImage forThemeAttribute:@"image" inState:_bezelState.and(CPThemeStateSelected)];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -457,6 +469,10 @@ CPButtonImageOffset   = 3.0;
 
     [self setNeedsDisplay:YES];
     [self setNeedsLayout];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    // The current title and image of the "on" state depend on showsStateBy (-_currentTitle, -_currentImage).
+    [self invalidateIntrinsicContentSize];
 }
 
 - (CPInteger)showsStateBy
@@ -870,6 +886,9 @@ CPButtonImageOffset   = 3.0;
         else
             _bezelState = CPThemeStateNormal;
     }
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 - (BOOL)isBordered
@@ -983,6 +1002,93 @@ CPButtonImageOffset   = 3.0;
 
 @end
 
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPButton (ConstraintBasedLayout)
+
+- (CGSize)_defaultContentHuggingPriorities
+{
+    var bezelStyle = [self bezelStyle];
+
+    if (bezelStyle == CPRegularSquareBezelStyle || bezelStyle ==  CPSmallSquareBezelStyle)
+        return CGSizeMake(CPLayoutPriorityDefaultLow, CPLayoutPriorityDefaultLow);
+
+    return [super _defaultContentHuggingPriorities];
+}
+
+- (CGSize)intrinsicContentSize
+{
+    return [self _alignmentRectSizeForFrameSize:[self _intrinsicSizeWithTitle:[self _currentTitle] image:[self _currentImage]]];
+}
+
+/*
+    The frame size of the button with the given title and image. Also used by CPPopUpButton for its items.
+*/
+- (CGSize)_intrinsicSizeWithTitle:(CPString)aTitle image:(CPImage)anImage
+{
+    var contentVisualState = [self _contentVisualState],
+        imagePosition = [self valueForThemeAttribute:@"image-position"],
+        imageOffset = [self valueForThemeAttribute:@"image-offset" inState:contentVisualState],
+        contentInset = [self valueForThemeAttribute:@"content-inset" inState:contentVisualState],
+        minSize = [self currentValueForThemeAttribute:@"min-size"],
+        maxSize = [self currentValueForThemeAttribute:@"max-size"],
+        font = [self font],
+        size = _CPImageAndTextViewContentSize(anImage, imagePosition, imageOffset, aTitle, font);
+
+    // Without a title, the height of a line of text is kept (as -_minimumFrameSize does), except for image only buttons.
+    if (![aTitle length] && (imagePosition !== CPImageOnly || !anImage))
+        size.height = MAX(size.height, [@" " sizeWithFont:font].height);
+
+    size.width = MAX(size.width + contentInset.left + contentInset.right, minSize.width);
+    size.height = MAX(size.height + contentInset.top + contentInset.bottom, minSize.height);
+
+    if (maxSize.width >= 0.0)
+        size.width = MIN(size.width, maxSize.width);
+
+    if (maxSize.height >= 0.0)
+        size.height = MIN(size.height, maxSize.height);
+
+    return size;
+}
+
+/*
+    The baselines are computed by CPControl (-_baselineMetrics) at the intrinsic content size: the title is in the
+    content rect (content-inset), below or above the image when the image is above or below the title, like
+    -[_CPImageAndTextView layoutSubviews]. An image only button has no text (its baselines are its bottom and top).
+*/
+- (CGRect)_baselineTextRectForFrameSize:(CGSize)aSize
+{
+    var contentVisualState = [self _contentVisualState],
+        imagePosition = [self valueForThemeAttribute:@"image-position"],
+        image = [self _currentImage],
+        rect = [self contentRectForBounds:CGRectMake(0.0, 0.0, aSize.width, aSize.height)];
+
+    if (!image || imagePosition === CPNoImage)
+        return rect;
+
+    if (imagePosition === CPImageOnly)
+        return nil;
+
+    var imageHeight = [image size].height + [self valueForThemeAttribute:@"image-offset" inState:contentVisualState];
+
+    if (imagePosition === CPImageAbove)
+    {
+        rect.origin.y += imageHeight;
+        rect.size.height -= imageHeight;
+    }
+    else if (imagePosition === CPImageBelow)
+        rect.size.height -= imageHeight;
+
+    return rect;
+}
+
+- (CPVerticalTextAlignment)_baselineVerticalAlignment
+{
+    return [self valueForThemeAttribute:@"vertical-alignment" inState:[self _contentVisualState]];
+}
+
+@end
+
 @implementation CPButton (NS)
 
 - (void)setBezelStyle:(unsigned)aBezelStyle
@@ -1016,6 +1122,10 @@ CPButtonImageOffset   = 3.0;
 
     if ((_bezelStyle === CPDisclosureBezelStyle) || (_bezelStyle === CPRoundedDisclosureBezelStyle))
         [self setShowsStateBy:CPContentsCellMask];
+
+    // The default hugging priorities depend on the bezel style (see -_defaultContentHuggingPriorities).
+    [self _defaultContentPrioritiesDidChange];
+    [self invalidateIntrinsicContentSize];
 }
 
 - (unsigned)bezelStyle

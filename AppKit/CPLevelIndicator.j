@@ -324,6 +324,17 @@ CPRatingLevelIndicatorStyle                 = 3;
 }
 
 @end
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPLevelIndicator (ConstraintBasedLayout)
+
+- (CGSize)intrinsicContentSize
+{
+    // TODO: get height from theme attribute
+    return CGSizeMake(CPViewNoIntrinsicMetric, 18.0);
+}
+
+@end
 
 var CPLevelIndicatorStyleKey                    = "CPLevelIndicatorStyleKey",
     CPLevelIndicatorMinValueKey                 = "CPLevelIndicatorMinValueKey",

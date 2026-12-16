@@ -192,6 +192,9 @@ var AFFINITY = 5;
     _sliderType = aSliderType;
 
     [self _refreshCachesAndStates];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 - (CPSliderType)sliderType
@@ -396,7 +399,28 @@ var AFFINITY = 5;
     return _altIncrementValue;
 }
 
-- (CPInteger)isVertical
+- (void)setFrameSize:(CGSize)aSize
+{
+    [super setFrameSize:aSize];
+    [self _recalculateIsVertical];
+}
+
+- (void)_recalculateIsVertical
+{
+    // Recalculate isVertical.
+    var bounds = [self bounds],
+        width = CGRectGetWidth(bounds),
+        height = CGRectGetHeight(bounds);
+
+    _isVertical = width < height;
+
+    if (_isVertical)
+        [self setThemeState:CPThemeStateVertical];
+    else
+        [self unsetThemeState:CPThemeStateVertical];
+}
+
+- (BOOL)isVertical
 {
     return _isVertical;
 }
@@ -754,6 +778,10 @@ var AFFINITY = 5;
     }
     else
         [self setNeedsDisplay:YES];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    // The thickness of a linear slider depends on the tick marks (see -intrinsicContentSize).
+    [self invalidateIntrinsicContentSize];
 }
 
 // Returns the bounding rectangle of the tick mark at the given index.
@@ -1059,6 +1087,41 @@ var AFFINITY = 5;
 }
 
 // MARK: -
+
+@end
+
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPSlider (ConstraintBasedLayout)
+
+- (CGSize)intrinsicContentSize
+{
+    var tickMarkMargin = [self currentValueForThemeAttribute:@"tick-mark-margin"];
+
+    if ([self sliderType] === CPCircularSlider)
+    {
+        var trackColor = [self currentValueForThemeAttribute:@"track-color"],
+            trackImage = [trackColor isKindOfClass:[CPColor class]] ? [trackColor patternImage] : nil;
+
+        if (!trackImage)
+            return CGSizeMake(CPViewNoIntrinsicMetric, CPViewNoIntrinsicMetric);
+
+        var trackSize = [trackImage size];
+
+        return [self _alignmentRectSizeForFrameSize:CGSizeMake(trackSize.width + tickMarkMargin * 2, trackSize.height + tickMarkMargin * 2)];
+    }
+
+    var isVertical = [self isVertical],
+        knobSize = [self currentValueForThemeAttribute:@"knob-size"],
+        tickMarkSize = [self currentValueForThemeAttribute:@"tick-mark-size"],
+        thickness = MAX([self currentValueForThemeAttribute:@"track-width"], isVertical ? knobSize.width : knobSize.height)
+                    + [self currentValueForThemeAttribute:@"top-margin"] + [self currentValueForThemeAttribute:@"bottom-margin"];
+
+    if ([self numberOfTickMarks] > 0)
+        thickness += (isVertical ? tickMarkSize.width : tickMarkSize.height) + tickMarkMargin;
+
+    return [self _alignmentRectSizeForFrameSize:(isVertical ? CGSizeMake(thickness, CPViewNoIntrinsicMetric) : CGSizeMake(CPViewNoIntrinsicMetric, thickness))];
+}
 
 @end
 

@@ -28,6 +28,7 @@
 @implementation _CPCibCustomView : CPView
 {
     CPString    _className;
+    CPView      _replacementView @accessors(getter=replacementView);
 }
 
 - (CPString)customClassName
@@ -57,7 +58,10 @@ var _CPCibCustomViewClassNameKey = @"_CPCibCustomViewClassNameKey";
     self = [super initWithCoder:aCoder];
 
     if (self)
+    {
         _className = [aCoder decodeObjectForKey:_CPCibCustomViewClassNameKey];
+        _replacementView = nil;
+    }
 
     return self;
 }
@@ -115,6 +119,9 @@ var _CPCibCustomViewClassNameKey = @"_CPCibCustomViewClassNameKey";
         [view setHidden:[self isHidden]];
         [view setAlphaValue:[self alphaValue]];
         [view setIdentifier:[self identifier]];
+// MARK: -
+// MARK: ConstraintBasedLayout
+        [view setTranslatesAutoresizingMaskIntoConstraints:[self translatesAutoresizingMaskIntoConstraints]];
 
         // Trying to fix not ready view bug (or running condition)
         view._appearance = self._appearance;
@@ -129,11 +136,17 @@ var _CPCibCustomViewClassNameKey = @"_CPCibCustomViewClassNameKey";
         [view _loadThemeAttributes];
 
         [_superview replaceSubview:self with:view];
+        _replacementView = view;
 
         var backgroundColor = [self backgroundColor];
 
         if (backgroundColor)
             [view setBackgroundColor:backgroundColor];
+// MARK: -
+// MARK: ConstraintBasedLayout
+        [view _setInternalConstraints:[self _internalConstraints]];
+        [view _setHuggingPriorities:[self _huggingPriorities]];
+        [view _setCompressionPriorities:[self _compressionPriorities]];
     }
 
     return view;

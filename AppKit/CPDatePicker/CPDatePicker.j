@@ -1,7 +1,7 @@
 /* CPDatePicker.j
 * AppKit
 *
-* Created by Alexandre Wilhelm 
+* Created by Alexandre Wilhelm
 * Copyright 2012 <alexandre.wilhelmfr@gmail.com>
 *
 * This library is free software; you can redistribute it and/or
@@ -467,6 +467,10 @@ CPEraDatePickerElementFlag              = 0x0100;
 
     [self setNeedsDisplay:YES];
     [self setNeedsLayout];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    // -setControlSize: with the same control size does not invalidate.
+    [self invalidateIntrinsicContentSize];
 }
 
 /*! Set the elements of the datePicker
@@ -484,6 +488,10 @@ CPEraDatePickerElementFlag              = 0x0100;
 
     [self setNeedsDisplay:YES];
     [self setNeedsLayout];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    // The size of the graphical style depends on the clock and calendar elements (see -_graphicalFrameSize).
+    [self invalidateIntrinsicContentSize];
 }
 
 /*! Set the mode of the datePicker
@@ -554,6 +562,9 @@ CPEraDatePickerElementFlag              = 0x0100;
         [self setThemeState:CPThemeStateBezeled];
     else
         [self unsetThemeState:CPThemeStateBezeled];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -571,6 +582,9 @@ CPEraDatePickerElementFlag              = 0x0100;
         [self setThemeState:CPThemeStateBordered];
     else
         [self unsetThemeState:CPThemeStateBordered];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -751,6 +765,49 @@ var CPDatePickerModeKey         = @"CPDatePickerModeKey",
     CPLocaleKey                 = @"CPLocaleKey",
     CPBorderedKey               = @"CPBorderedKey",
     CPDateValueKey              = @"CPDateValueKey";
+
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPDatePicker (ConstraintBasedLayout)
+
+- (CGSize)intrinsicContentSize
+{
+    if (_datePickerStyle === CPClockAndCalendarDatePickerStyle)
+        return [self _alignmentRectSizeForFrameSize:[self _graphicalFrameSize]];
+
+    var minSize = [self currentValueForThemeAttribute:@"min-size"],
+        maxSize = [self currentValueForThemeAttribute:@"max-size"],
+        height = minSize.height > 0 ? minSize.height : CPViewNoIntrinsicMetric;
+
+    if (height > 0 && maxSize.height > 0)
+        height = MIN(height, maxSize.height);
+
+    return [self _alignmentRectSizeForFrameSize:CGSizeMake(CPViewNoIntrinsicMetric, height)];
+}
+
+/*
+    The frame size of a date picker in the graphical style: the calendar, the clock, or both side by side.
+*/
+- (CGSize)_graphicalFrameSize
+{
+    var hasClock = (_datePickerElements & CPHourMinuteSecondDatePickerElementFlag) || (_datePickerElements & CPHourMinuteDatePickerElementFlag),
+        hasCalendar = (_datePickerElements & CPYearMonthDayDatePickerElementFlag) || (_datePickerElements & CPYearMonthDatePickerElementFlag),
+        minSize = [self valueForThemeAttribute:@"min-size-calendar"],
+        sizeClock = [self valueForThemeAttribute:@"size-clock"];
+
+    if (!hasClock)
+        return CGSizeMakeCopy(minSize);
+
+    if (!hasCalendar)
+        return CGSizeMakeCopy(sizeClock);
+
+    var frameSize = CGSizeMakeCopy(minSize);
+    frameSize.width += sizeClock.width + [self valueForThemeAttribute:@"calendar-clock-margin"];
+
+    return frameSize;
+}
+
+@end
 
 @implementation CPDatePicker (CPCoding)
 

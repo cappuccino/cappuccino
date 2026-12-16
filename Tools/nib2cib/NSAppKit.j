@@ -44,6 +44,7 @@
 @import "NSIBObjectData.j"
 @import "NSImage.j"
 @import "NSImageView.j"
+@import "NSLayoutAnchor.j"
 @import "NSLayoutConstraint.j"
 @import "NSLayoutManager.j"
 @import "NSLevelIndicator.j"

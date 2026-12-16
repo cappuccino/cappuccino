@@ -66,18 +66,6 @@
     CPUserInterfaceLayoutOrientationHorizontal = 0;
     CPUserInterfaceLayoutOrientationVertical   = 1;
 
-@typedef CPLayoutAttribute
-    CPLayoutAttributeLeft      = 1;
-    CPLayoutAttributeRight     = 2;
-    CPLayoutAttributeTop       = 3;
-    CPLayoutAttributeBottom    = 4;
-    CPLayoutAttributeLeading   = 5;
-    CPLayoutAttributeTrailing  = 6;
-    CPLayoutAttributeWidth     = 7;
-    CPLayoutAttributeHeight    = 8;
-    CPLayoutAttributeCenterX   = 9;
-    CPLayoutAttributeCenterY   = 10;
-
 @typedef CPEdgeInsets
 
 /*!

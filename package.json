@@ -6,7 +6,7 @@
   },
   "dependencies": {
     "@objj/jake": "latest",
-    "@objj/ojtest": "latest",
+    "@objj/ojtest": "github:cappuccino/ojtest#node",
     "@objj/runtime": "^1.2.4",
     "acorn-walk": "^8.2.0",
     "terser": "^5.14.2"

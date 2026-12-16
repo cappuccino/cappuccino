@@ -237,6 +237,9 @@ CPThemeStateScrollerKnobDark    = CPThemeState("scroller-knob-dark");
     }
 
     //[self _adjustScrollerSize];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 - (void)setObjectValue:(id)aValue
@@ -803,6 +806,22 @@ CPThemeStateScrollerKnobDark    = CPThemeState("scroller-knob-dark");
 - (void)animationDidEnd:(CPAnimation)animation
 {
     [self unsetThemeState:CPThemeStateSelected];
+}
+
+@end
+
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPScroller (ConstraintBasedLayout)
+
+- (CGSize)intrinsicContentSize
+{
+    var scrollerWidth = [self scrollerWidth];
+
+    if ([self isVertical])
+        return [self _alignmentRectSizeForFrameSize:CGSizeMake(scrollerWidth, CPViewNoIntrinsicMetric)];
+
+    return [self _alignmentRectSizeForFrameSize:CGSizeMake(CPViewNoIntrinsicMetric, scrollerWidth)];
 }
 
 @end

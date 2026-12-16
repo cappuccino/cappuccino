@@ -24,13 +24,14 @@
 @import <Foundation/CPObjJRuntime.j>
 
 @import "CGGeometry.j"
-@import "CPToolbar.j"
 @import "CPView.j"
 @import "CPWindow_Constants.j"
-@import "_CPToolTip.j"
 
 @class CPViewController
 
+@class CPToolbar
+@class _CPCibCustomView
+@class CPWindow
 
 @implementation _CPCibWindowTemplate : CPObject
 {
@@ -122,6 +123,21 @@
     var contentViewAutoresizesSubviews = [_windowView autoresizesSubviews];
 
     [_windowView setAutoresizesSubviews:NO];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    var constraints = [_windowView _constraintsArray];
+
+    [constraints enumerateObjectsUsingBlock:function(aConstraint, idx, stop)
+    {
+        var firstItem = [aConstraint firstItem];
+        if (firstItem && [firstItem isKindOfClass:[_CPCibCustomView class]])
+            [aConstraint _setFirstItem:[firstItem replacementView]];
+
+        var secondItem = [aConstraint secondItem];
+        if (secondItem && [secondItem isKindOfClass:[_CPCibCustomView class]])
+            [aConstraint _setSecondItem:[secondItem replacementView]];
+    }];
+
     [theWindow setContentView:_windowView];
     [_windowView setAutoresizesSubviews:contentViewAutoresizesSubviews];
 
@@ -145,6 +161,11 @@
 
     theWindow._positioningMask = _wtFlags;
     theWindow._positioningScreenRect = _screenRect;
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [theWindow setAutolayoutEnabled:NO];
+    [theWindow _setNeedsLayout:NO];
+    [theWindow _setLayoutEngine:nil];
 
     return theWindow;
 }
@@ -193,6 +214,14 @@ var _CPCibWindowTemplateMinSizeKey                          = @"_CPCibWindowTemp
 
         _windowTitle = [aCoder decodeObjectForKey:_CPCibWindowTemplateWindowTitleKey];
         _windowView = [aCoder decodeObjectForKey:_CPCibWindowTemplateWindowViewKey];
+// MARK: -
+// MARK: ConstraintBasedLayout
+        // If the content view does not have archived constraints, assume this window
+        // does not want to enable Autolayout. By switching the contentView translate flag
+        // from the default YES to NO, we tell the window to not engage Autolayout
+        // see CPWindow -engageAutolayoutIfNeeded.
+        if ([_windowView _internalConstraints] == nil)
+            [_windowView setTranslatesAutoresizingMaskIntoConstraints:NO];
 
         _windowAutorecalculatesKeyViewLoop = [aCoder decodeBoolForKey:_CPCibWindowTemplateWindowAutorecalculatesKeyViewLoop];
         _windowIsFullPlatformWindow = [aCoder decodeBoolForKey:_CPCibWindowTemplateWindowIsFullPlatformWindowKey];
@@ -240,4 +269,3 @@ var _CPCibWindowTemplateMinSizeKey                          = @"_CPCibWindowTemp
 }
 
 @end
-

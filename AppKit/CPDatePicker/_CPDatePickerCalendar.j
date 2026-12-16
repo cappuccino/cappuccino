@@ -173,19 +173,17 @@
         sizeClock = [_datePicker valueForThemeAttribute:@"size-clock"],
         calendarClockMargin = [_datePicker valueForThemeAttribute:@"calendar-clock-margin"];
 
+    // The frame sizes of the date picker are computed by -[CPDatePicker _graphicalFrameSize] (also used by -intrinsicContentSize).
     if (_hasClock)
     {
         if (!_isClockOnly)
         {
-            var frameSize = CGSizeMakeCopy(minSize);
-            frameSize.width += sizeClock.width + calendarClockMargin;
-
-            [_datePicker setFrameSize:frameSize];
+            [_datePicker setFrameSize:[_datePicker _graphicalFrameSize]];
             [_datePickerClock setFrameOrigin:CGPointMake(sizeCalendar.width + calendarClockMargin, [self bounds].size.height / 2 - sizeClock.height / 2)];
         }
         else
         {
-            [_datePicker setFrameSize:sizeClock];
+            [_datePicker setFrameSize:[_datePicker _graphicalFrameSize]];
             [_datePickerClock setFrameOrigin:CGPointMake(0, 0)];
         }
 
@@ -195,7 +193,7 @@
     }
     else
     {
-        [_datePicker setFrameSize:minSize];
+        [_datePicker setFrameSize:[_datePicker _graphicalFrameSize]];
         [_datePickerClock setHidden:YES];
     }
 

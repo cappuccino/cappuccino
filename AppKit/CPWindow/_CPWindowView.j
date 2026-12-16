@@ -257,6 +257,9 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
     DOMElement  _frameBorderElement;
 
     BOOL        _isTracking @accessors(getter=_isTracking);
+// MARK: -
+// MARK: ConstraintBasedLayout
+    CGSize      _intrinsicSize @accessors(setter=_setIntrinsicSize:);
 }
 
 /*
@@ -383,6 +386,9 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
         _toolbarOffset = CGSizeMakeZero();
         _toolbarRevealHeight = nil;
         _isTracking = NO;
+// MARK: -
+// MARK: ConstraintBasedLayout
+        _intrinsicSize = CGSizeMake(CGRectGetWidth(aFrame), CGRectGetHeight(aFrame));
     }
 
     return self;
@@ -999,6 +1005,9 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
     if (shouldShowResizeIndicator && CPWindowResizeStyle === CPWindowResizeStyleLegacy)
     {
         _resizeIndicator = [[CPImageView alloc] initWithFrame:CGRectMakeZero()];
+// MARK: -
+// MARK: ConstraintBasedLayout
+        [_resizeIndicator setIdentifier:@"resizeIndicator"];
         [_resizeIndicator setAutoresizingMask:CPViewMinXMargin | CPViewMinYMargin];
 
         [self addSubview:_resizeIndicator];
@@ -1244,6 +1253,7 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
             shadowHeight = [self currentValueForThemeAttribute:@"shadow-height"];
 
         _sheetShadowView = [[CPView alloc] initWithFrame:CGRectMake(FLOOR((myWidth - shadowWidth) / 2), 0, shadowWidth, shadowHeight)];
+        [_sheetShadowView setIdentifier:@"_sheetShadowView"];
         [_sheetShadowView setAutoresizingMask:CPViewWidthSizable];
         [self addSubview:_sheetShadowView];
     }
@@ -1536,6 +1546,42 @@ function _CPWindowViewSetCornerRadii(aDOMElement, someRadii)
 
     [self addTrackingArea:_windowViewTrackingArea];
     [super updateTrackingAreas];
+}
+
+@end
+
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation _CPWindowView (ConstraintBasedLayout)
+
++ (CGSize)_defaultHuggingPriorities
+{
+    return CGSizeMake(CPLayoutPriorityWindowSizeStayPut, CPLayoutPriorityWindowSizeStayPut);
+}
+
++ (CGSize)_defaultCompressionPriorities
+{
+    return CGSizeMake(CPLayoutPriorityWindowSizeStayPut, CPLayoutPriorityWindowSizeStayPut);
+}
+
+- (CGSize)intrinsicContentSize
+{
+    return _intrinsicSize;
+}
+
+- (void)_updateGeometry
+{
+    [super _updateGeometry];
+    [[self window] _updateFrameFromCurrentWindowViewFrame];
+    [self setNeedsLayout];
+}
+
+- (void)_needsUpdateConstraintsInSubtreeDidChangeFrom:(BOOL)wasNeeded
+{
+    [super _needsUpdateConstraintsInSubtreeDidChangeFrom:wasNeeded];
+
+    if (!wasNeeded && [self _needsUpdateConstraintsInSubtree])
+        [[self window] setNeedsLayout];
 }
 
 @end

@@ -162,6 +162,13 @@
     [_buttonDown setEnabled:shouldEnabled];
 }
 
+- (CGSize)_minimumFrameSize
+{
+    var upSize = [self currentValueForThemeAttribute:@"up-button-size"],
+        downSize = [self currentValueForThemeAttribute:@"down-button-size"];
+
+    return CGSizeMake(upSize.width, upSize.height + downSize.height);
+}
 
 - (void)setFrame:(CGRect)aFrame
 {
@@ -169,9 +176,16 @@
         downSize = [self currentValueForThemeAttribute:@"down-button-size"],
         minSize = CGSizeMake(upSize.width, upSize.height + downSize.height),
         frame = CGRectMakeCopy(aFrame);
+// MARK: -
+// MARK: ConstraintBasedLayout
+    if (![_window isAutolayoutEnabled])
+    {
+        var minSize = [self _minimumFrameSize];
 
-    frame.size.width = MAX(minSize.width, frame.size.width);
-    frame.size.height = MAX(minSize.height, frame.size.height);
+        frame.size.width = MAX(minSize.width, frame.size.width);
+        frame.size.height = MAX(minSize.height, frame.size.height);
+    }
+
     [super setFrame:frame];
 }
 
@@ -258,7 +272,10 @@
 
 - (void)_sizeToFit
 {
-    [self setFrame:CGRectMake([self frameOrigin].x, [self frameOrigin].y, 0, 0)];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    if (![_window isAutolayoutEnabled])
+        [self setFrame:CGRectMake([self frameOrigin].x, [self frameOrigin].y, 0, 0)];
 }
 
 /*!
@@ -342,6 +359,20 @@
             @"up-button-size": CGSizeMakeZero(),
             @"down-button-size": CGSizeMakeZero(),
         };
+}
+
+@end
+
+@implementation CPStepper (ConstraintBasedLayout)
+
++ (CGSize)_defaultHuggingPriorities
+{
+    return CGSizeMake(CPLayoutPriorityDefaultHigh, CPLayoutPriorityDefaultHigh);
+}
+
+- (CGSize)intrinsicContentSize
+{
+    return [self _minimumFrameSize];
 }
 
 @end

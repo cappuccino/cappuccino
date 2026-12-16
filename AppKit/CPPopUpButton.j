@@ -38,6 +38,8 @@ CPPopUpButtonStatePullsDown = CPThemeState("pulls-down");
 {
     CPUInteger  _selectedIndex;
     CPRectEdge  _preferredEdge;
+    // The menu observed for CPMenuDidChangeItemNotification (see -_setObservedMenu:).
+    CPMenu      _observedMenu;
 }
 
 + (CPString)defaultThemeClass
@@ -100,6 +102,9 @@ CPPopUpButtonStatePullsDown = CPThemeState("pulls-down");
         [self addObserver:self forKeyPath:@"menu.items" options:options context:nil];
         [self addObserver:self forKeyPath:@"_firstItem.changeCount" options:options context:nil];
         [self addObserver:self forKeyPath:@"selectedItem.changeCount" options:options context:nil];
+// MARK: -
+// MARK: ConstraintBasedLayout
+        [self _setObservedMenu:[self menu]];
     }
 
     return self;
@@ -138,6 +143,10 @@ CPPopUpButtonStatePullsDown = CPThemeState("pulls-down");
     [items[0] setHidden:[self pullsDown]];
 
     [self synchronizeTitleAndSelectedItem];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    // The first item of a pull-down button is its title, even if it is hidden (see -intrinsicContentSize).
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -575,6 +584,13 @@ CPPopUpButtonStatePullsDown = CPThemeState("pulls-down");
     {
         var changeKind = [changes objectForKey:CPKeyValueChangeKindKey],
             indexOfSelectedItem = [self indexOfSelectedItem];
+// MARK: -
+// MARK: ConstraintBasedLayout
+        // The width of the pop-up button is the width of its widest item (see -intrinsicContentSize).
+        if (changeKind === CPKeyValueChangeSetting)
+            [self _setObservedMenu:[self menu]];
+
+        [self invalidateIntrinsicContentSize];
 
         if (changeKind === CPKeyValueChangeRemoval)
         {
@@ -792,6 +808,54 @@ CPPopUpButtonStatePullsDown = CPThemeState("pulls-down");
     while (count-- > 1)
         if (value !== [objects[count] valueForKeyPath:aKeyPath])
             [[self selectedItem] setState:CPOffState];
+}
+
+@end
+
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPPopUpButton (ConstraintBasedLayout)
+
+- (CGSize)intrinsicContentSize
+{
+    var size = [self _intrinsicSizeWithTitle:[self title] image:[self image]],
+        items = [self itemArray];
+
+    for (var i = 0, count = [items count]; i < count; i++)
+    {
+        var item = items[i];
+
+        if ([item isSeparatorItem] || ([item isHidden] && !(i === 0 && [self pullsDown])))
+            continue;
+
+        var itemSize = [self _intrinsicSizeWithTitle:[item title] image:[item image]];
+
+        size.width = MAX(size.width, itemSize.width);
+        size.height = MAX(size.height, itemSize.height);
+    }
+
+    return [self _alignmentRectSizeForFrameSize:size];
+}
+
+- (void)_setObservedMenu:(CPMenu)aMenu
+{
+    if (_observedMenu === aMenu)
+        return;
+
+    var defaultCenter = [CPNotificationCenter defaultCenter];
+
+    if (_observedMenu)
+        [defaultCenter removeObserver:self name:CPMenuDidChangeItemNotification object:_observedMenu];
+
+    _observedMenu = aMenu;
+
+    if (_observedMenu)
+        [defaultCenter addObserver:self selector:@selector(_menuDidChangeItem:) name:CPMenuDidChangeItemNotification object:_observedMenu];
+}
+
+- (void)_menuDidChangeItem:(CPNotification)aNotification
+{
+    [self invalidateIntrinsicContentSize];
 }
 
 @end
@@ -1116,6 +1180,9 @@ var DEPRECATED_CPPopUpButtonMenuKey             = @"CPPopUpButtonMenuKey",
         [self addObserver:self forKeyPath:@"menu.items" options:options context:nil];
         [self addObserver:self forKeyPath:@"_firstItem.changeCount" options:options context:nil];
         [self addObserver:self forKeyPath:@"selectedItem.changeCount" options:options context:nil];
+// MARK: -
+// MARK: ConstraintBasedLayout
+        [self _setObservedMenu:[self menu]];
     }
 
     return self;

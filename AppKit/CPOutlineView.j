@@ -2992,6 +2992,18 @@ function SHOULD_SELECT_ITEM(anOutlineView, anItem)
 
 @end
 
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPDisclosureButton (ConstraintBasedLayout)
+
+- (CGSize)intrinsicContentSize
+{
+    return [self _alignmentRectSizeForFrameSize:CGSizeMake(10.0, 10.0)];
+}
+
+@end
+
+
 var CPOutlineViewIndentationPerLevelKey = @"CPOutlineViewIndentationPerLevelKey",
     CPOutlineViewOutlineTableColumnKey = @"CPOutlineViewOutlineTableColumnKey",
     CPOutlineViewDataSourceKey = @"CPOutlineViewDataSourceKey",

@@ -435,6 +435,9 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
     else
         [self unsetThemeState:CPThemeStateEditable];
 
+    [self _defaultContentPrioritiesDidChange];
+    [self invalidateIntrinsicContentSize];
+
     // We only allow first responder status if the field is enabled, and editable or selectable.
     if (!(shouldBeEditable && ![self isSelectable]) && [[self window] firstResponder] === self)
         [[self window] makeFirstResponder:nil];
@@ -517,6 +520,9 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
         [self setThemeState:CPThemeStateBezeled];
     else
         [self unsetThemeState:CPThemeStateBezeled];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -539,6 +545,9 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
         [self setThemeState:CPTextFieldStateRounded];
     else
         [self unsetThemeState:CPTextFieldStateRounded];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -562,6 +571,9 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
         [self setThemeState:CPThemeStateBordered];
     else
         [self unsetThemeState:CPThemeStateBordered];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -1590,8 +1602,11 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
     [self _setObjectValue:aValue useFormatter:YES];
 }
 
+// MARK: ConstraintBasedLayout
 - (void)_setObjectValue:(id)aValue useFormatter:(BOOL)useFormatter
 {
+    var previousStringValue = _stringValue;
+
     [super setObjectValue:aValue];
 
     var formatter = [self formatter];
@@ -1623,6 +1638,11 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
         [self _inputElement].value = _stringValue;
 
     [self _updatePlaceholderState];
+
+// MARK: -
+// MARK: ConstraintBasedLayout
+    if (_stringValue !== previousStringValue)
+        [self invalidateIntrinsicContentSize];
 }
 
 - (void)_updatePlaceholderState
@@ -1650,6 +1670,9 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
         [self setNeedsLayout];
         [self setNeedsDisplay:YES];
     }
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -2158,7 +2181,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 - (void)layoutSubviews
 {
     var bezelColor = [self currentValueForThemeAttribute:@"bezel-color"];
-    
+
     if ([bezelColor isCSSBased])
     {
         // CSS Styling
@@ -2166,7 +2189,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 
         // We need to call [super setBackgroundColor:] as we have redefined it here
         [super setBackgroundColor:bezelColor];
-        
+
         var contentView    = [self layoutEphemeralSubviewNamed:@"content-view"
                                                     positioned:CPWindowAbove
                                relativeToEphemeralSubviewNamed:nil],
@@ -2181,9 +2204,9 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
         var bezelView = [self layoutEphemeralSubviewNamed:@"bezel-view"
                                                positioned:CPWindowBelow
                           relativeToEphemeralSubviewNamed:@"content-view"];
-        
+
         [bezelView setBackgroundColor:bezelColor];
-        
+
         var contentView = [self layoutEphemeralSubviewNamed:@"content-view"
                                                  positioned:CPWindowAbove
                             relativeToEphemeralSubviewNamed:@"bezel-view"];
@@ -2234,16 +2257,16 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 
     // Apply the font to the default/normal state
     [self setValue:aFont forThemeAttribute:@"font"];
-    
+
     // Apply to standard editing and border states
     [self setValue:aFont forThemeAttribute:@"font" inState:CPThemeStateEditing];
     [self setValue:aFont forThemeAttribute:@"font" inState:CPThemeStateBezeled];
     [self setValue:aFont forThemeAttribute:@"font" inState:CPThemeStateBordered];
     [self setValue:aFont forThemeAttribute:@"font" inState:CPTextFieldStateRounded];
-    
+
     // Use CPThemeState() function to create composite states instead of array literals
     [self setValue:aFont forThemeAttribute:@"font" inState:CPThemeState(CPTextFieldStateRounded, CPThemeStateEditing)];
-    
+
     // Apply across all standard control size states
     [self setValue:aFont forThemeAttribute:@"font" inState:CPThemeStateControlSizeRegular];
     [self setValue:aFont forThemeAttribute:@"font" inState:CPThemeStateControlSizeSmall];
@@ -2255,6 +2278,9 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
     [self setValue:aFont forThemeAttribute:@"font" inState:CPThemeState(CPThemeStateTableDataView, CPThemeStateSelectedDataView, CPThemeStateFirstResponder, CPThemeStateKeyWindow)];
 
     [self _layoutSubviewsInEffectiveAppearance];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 - (void)takeValueFromKeyPath:(CPString)aKeyPath ofObjects:(CPArray)objects
@@ -2282,6 +2308,8 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 - (void)setTextColor:(CPColor)aColor
 {
+    var previousAttribute = _themeAttributes && _themeAttributes[@"text-color"];
+
     // We don't want to change the text-color of the placeHolder of the textField
     var placeholderColor = [self valueForThemeAttribute:@"text-color" inState:CPTextFieldStatePlaceholder];
 
@@ -2306,7 +2334,9 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 
     [self setValue:placeholderColor forThemeAttribute:@"text-color" inState:CPTextFieldStatePlaceholder];
 
-    [self _layoutSubviewsInEffectiveAppearance];
+    // layout only when the color changed
+    if (_themeAttributes[@"text-color"] !== previousAttribute)
+        [self _layoutSubviewsInEffectiveAppearance];
 }
 
 - (void)viewDidHide
@@ -2402,6 +2432,61 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 {
     if (scrollingOrigin)
         [[[self enclosingScrollView] contentView] setBoundsOrigin:scrollingOrigin];
+}
+
+@end
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPTextField (ConstraintBasedLayout)
+
+- (CGSize)_defaultContentHuggingPriorities
+{
+    if (![self isEditable])
+        return CGSizeMake(271, CPLayoutPriorityDefaultHigh);
+
+    return CGSizeMake(CPLayoutPriorityDefaultLow, CPLayoutPriorityDefaultHigh);
+}
+
+- (CGSize)intrinsicContentSize
+{
+    var size = [self _singleLineFrameSize];
+
+    if ([self isEditable])
+        size.width = CPViewNoIntrinsicMetric;
+
+    return [self _alignmentRectSizeForFrameSize:size];
+}
+
+- (CGSize)_singleLineFrameSize
+{
+    var contentInset = [self currentValueForThemeAttribute:@"content-inset"],
+        minSize = [self currentValueForThemeAttribute:@"min-size"],
+        maxSize = [self currentValueForThemeAttribute:@"max-size"],
+        text = _stringValue || [self placeholderString] || @" ",
+        textSize = [text sizeWithFont:[self font]],
+        // Account for possible fractional pixels at right and bottom edges
+        size = CGSizeMake(textSize.width + 1 + contentInset.left + contentInset.right,
+                          textSize.height + 1 + contentInset.top + contentInset.bottom);
+
+    if ([self isBezeled])
+    {
+        size.height = MAX(size.height, minSize.height);
+
+        if (maxSize.width > 0.0)
+            size.width = MIN(size.width, maxSize.width);
+
+        if (maxSize.height > 0.0)
+            size.height = MIN(size.height, maxSize.height);
+    }
+
+    size.width = MAX(size.width, minSize.width);
+
+    return size;
+}
+
+- (CGRect)_baselineTextRectForFrameSize:(CGSize)aSize
+{
+    return [self contentRectForBounds:CGRectMake(0.0, 0.0, aSize.width, aSize.height)];
 }
 
 @end
@@ -2639,7 +2724,7 @@ var CPTextFieldIsEditableKey            = "CPTextFieldIsEditableKey",
 
         [self addTrackingArea:_textFieldTrackingArea];
     }
-    
+
     [super updateTrackingAreas];
 }
 

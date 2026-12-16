@@ -218,6 +218,10 @@
     // The layout places the vertical grid lines and the column selection again.
     [self setNeedsLayout];
     [self _markDrawingPassForDisplay];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    if ([_window isAutolayoutEnabled])
+        [self invalidateIntrinsicContentSize];
 }
 
 /*!

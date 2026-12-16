@@ -279,6 +279,9 @@ CPProgressIndicatorHUDBarStyle = 2;
     _controlSize = aControlSize;
 
     [self setNeedsLayout];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -353,6 +356,11 @@ CPProgressIndicatorHUDBarStyle = 2;
     _style = aStyle;
 
     [self setNeedsLayout];
+
+    // The default hugging priorities depend on the style (see -_defaultContentHuggingPriorities).
+    [self _defaultContentPrioritiesDidChange];
+    // The intrinsic content size depends on the style (see -intrinsicContentSize).
+    [self invalidateIntrinsicContentSize];
 }
 
 /*!
@@ -585,6 +593,34 @@ CPProgressIndicatorHUDBarStyle = 2;
 
 @end
 
+// MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPProgressIndicator (ConstraintBasedLayout)
+
+- (CGSize)_defaultContentHuggingPriorities
+{
+    if (_style == CPProgressIndicatorSpinningStyle)
+        return CGSizeMake(CPLayoutPriorityDefaultHigh, CPLayoutPriorityDefaultHigh);
+
+    return [super _defaultContentHuggingPriorities];
+}
+
+- (CGSize)intrinsicContentSize
+{
+    if (_style == CPProgressIndicatorSpinningStyle)
+    {
+        var size = 32.0;
+        if (_controlSize === CPMiniControlSize) size = 16.0;
+        else if (_controlSize === CPSmallControlSize) size = 24.0;
+
+        return CGSizeMake(size, size);
+    }
+
+    return CGSizeMake(CPViewNoIntrinsicMetric, [self valueForThemeAttribute:@"default-height"]);
+}
+
+
+@end
 
 @implementation CPProgressIndicator (CPCoding)
 

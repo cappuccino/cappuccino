@@ -87,6 +87,23 @@ var NSViewAutoresizingMask = 0x3F,
         */
         if ([aCoder containsValueForKey:@"NSViewShadow"])
             [self setShadow:[aCoder decodeObjectForKey:@"NSViewShadow"]];
+
+        // MARK: ConstraintBasedLayout
+        // Initialize the autolayout ivars like -[CPView initWithCoder:] does (before decoding the constraints and
+        // the priorities). Without this, the setters called by the NS_initWithCoder: of the subclasses
+        // (-setBezelStyle: -> -_defaultContentPrioritiesDidChange...) fail on nil ivars (_contentSizeConstraints...).
+        [self _initAutolayoutIvars];
+
+        if ([aCoder containsValueForKey:@"NSViewConstraints"])
+            _internalConstraints = [aCoder decodeObjectForKey:@"NSViewConstraints"];
+
+        _translatesAutoresizingMaskIntoConstraints = ![aCoder decodeBoolForKey:@"NSDoNotTranslateAutoresizingMask"];
+
+        if ([aCoder containsValueForKey:@"NSHuggingPriority"])
+            _huggingPriorities = [aCoder decodeSizeForKey:@"NSHuggingPriority"];
+
+        if ([aCoder containsValueForKey:@"NSAntiCompressionPriority"])
+            _compressionPriorities = [aCoder decodeSizeForKey:@"NSAntiCompressionPriority"];
     }
 
     return self;
@@ -161,6 +178,21 @@ var NSViewAutoresizingMask = 0x3F,
 
 @end
 
+// MARK: -
+// MARK: ConstraintBasedLayout
+
+@implementation CPView (ConstraintBasedLayout)
+
+/*
+    Overrides -[CPView invalidateIntrinsicContentSize] in nib2cib.
+    The intrinsic content size is computed when the cib is loaded.
+*/
+- (void)invalidateIntrinsicContentSize
+{
+}
+
+@end
+
 @implementation NSView : CPView
 
 - (id)initWithCoder:(CPCoder)aCoder
@@ -174,4 +206,3 @@ var NSViewAutoresizingMask = 0x3F,
 }
 
 @end
-

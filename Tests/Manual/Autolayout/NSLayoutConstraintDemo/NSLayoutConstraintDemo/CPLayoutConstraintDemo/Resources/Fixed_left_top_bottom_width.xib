@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.Cocoa.XIB" version="3.0" toolsVersion="24765" targetRuntime="MacOSX.Cocoa" propertyAccessControl="none" useAutolayout="YES">
+    <dependencies>
+        <plugIn identifier="com.apple.InterfaceBuilder.CocoaPlugin" version="24765"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <objects>
+        <customObject id="-2" userLabel="File's Owner" customClass="WindowController">
+            <connections>
+                <outlet property="window" destination="572" id="972"/>
+            </connections>
+        </customObject>
+        <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
+        <customObject id="-3" userLabel="Application" customClass="NSObject"/>
+        <window allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" restorable="NO" hasShadow="NO" animationBehavior="default" id="572" customClass="MyWindow">
+            <windowStyleMask key="styleMask" titled="YES" closable="YES" miniaturizable="YES" resizable="YES"/>
+            <rect key="contentRect" x="576" y="375" width="657" height="198"/>
+            <rect key="screenRect" x="0.0" y="0.0" width="1680" height="1027"/>
+            <view key="contentView" identifier="mainView" id="573" customClass="GridView">
+                <rect key="frame" x="0.0" y="0.0" width="657" height="198"/>
+                <autoresizingMask key="autoresizingMask"/>
+                <subviews>
+                    <customView identifier="leftView" horizontalHuggingPriority="750" verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="574" customClass="ColorView">
+                        <rect key="frame" x="47" y="63" width="300" height="98"/>
+                        <constraints>
+                            <constraint firstAttribute="width" constant="300" id="1014"/>
+                        </constraints>
+                    </customView>
+                </subviews>
+                <constraints>
+                    <constraint firstAttribute="bottom" secondItem="574" secondAttribute="bottom" constant="63" id="1010"/>
+                    <constraint firstItem="574" firstAttribute="leading" secondItem="573" secondAttribute="leading" constant="47" id="1012"/>
+                    <constraint firstItem="574" firstAttribute="top" secondItem="573" secondAttribute="top" constant="37" id="1013"/>
+                </constraints>
+            </view>
+        </window>
+    </objects>
+</document>

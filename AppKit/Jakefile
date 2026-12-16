@@ -1,5 +1,6 @@
 
 require("../common.jake");
+var childProcess = require("child_process");
 
 var framework = require("../Jake/frameworktask.js").framework,
     BundleTask = require("../Jake/bundletask.js").BundleTask;
@@ -10,6 +11,7 @@ const utilsFile = ObjectiveJ.utils.file;
 $BUILD_PATH = path.join($BUILD_DIR, $CONFIGURATION, 'AppKit');
 
 AppKitFiles = new FileList("**/*.j").exclude('CoreGraphics/CGContextCanvas.j', 'CoreGraphics/CGContextVML.j', 'Themes/**/*', 'Tools/**/*');
+AppKitFiles.include("Autolayout/kiwi/dist/kiwi.js");
 
 appKitTask = framework ("AppKit", function(appKitTask)
 {
@@ -49,6 +51,12 @@ filedir ($BUILD_CJS_CAPPUCCINO_APPKIT, ["AppKit"], function()
 
 subtasks (["Themes"], ["clean", "clobber"]);
 
+// Autolayout Engine
+task ("Kiwi", function() {
+    colorPrint("Building Autolayout engine", "magenta");
+    childProcess.execSync('npm install && npm run build-iife', { cwd:"Autolayout/kiwi"});
+});
+
 task ("Theme", [$BUILD_CJS_CAPPUCCINO_APPKIT], function()
 {
     subjake(["Themes"], "build");
@@ -63,7 +71,9 @@ task ("Theme", [$BUILD_CJS_CAPPUCCINO_APPKIT], function()
     utilsFile.cp_r(path.join($BUILD_DIR, $CONFIGURATION, 'Aristo3.blend'), path.join($BUILD_CJS_CAPPUCCINO_APPKIT, "Resources", "Aristo3.blend"));
 });
 
-task ("build", ["AppKit", $BUILD_CJS_CAPPUCCINO_APPKIT, "Theme"]);
+task ("build", ["Kiwi", "AppKit", $BUILD_CJS_CAPPUCCINO_APPKIT, "Theme"]);
+
+task ("build-appkit-only", ["Kiwi", $BUILD_CJS_CAPPUCCINO_APPKIT]);
 
 CLOBBER.include($BUILD_CJS_CAPPUCCINO_APPKIT);
 CLOBBER.include(path.join(__dirname, "Build"));

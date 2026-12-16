@@ -31,10 +31,14 @@ var displayObjects      = [],
     layoutObjects       = [],
     layoutObjectsByUID  = { },
 
-    runLoop             = [CPRunLoop mainRunLoop];
+    runLoop             = [CPRunLoop mainRunLoop],
+    locked              = 0,
+    retain              = 0;
 
 function _CPDisplayServerAddDisplayObject(anObject)
 {
+    if (locked > 0) return;
+
     var UID = [anObject UID];
 
     if (typeof displayObjectsByUID[UID] !== "undefined")
@@ -48,6 +52,8 @@ function _CPDisplayServerAddDisplayObject(anObject)
 
 function _CPDisplayServerAddLayoutObject(anObject)
 {
+    if (locked > 0) return;
+
     var UID = [anObject UID];
 
     if (typeof layoutObjectsByUID[UID] !== "undefined")
@@ -63,9 +69,33 @@ function _CPDisplayServerAddLayoutObject(anObject)
 {
 }
 
+// Lock input
++ (void)lock
+{
+    locked++;
+}
+
+// Unlock input
++ (void)unlock
+{
+    locked = MAX(locked - 1, 0);
+}
+
+// Lock output
++ (void)retain
+{
+    retain++;
+}
+
+// Unlock output
++ (void)release
+{
+    retain = MAX(retain - 1, 0);
+}
+
 + (void)run
 {
-    while (layoutObjects.length || displayObjects.length)
+    while ((displayObjects.length || layoutObjects.length) && retain === 0)
     {
         var index = 0;
 

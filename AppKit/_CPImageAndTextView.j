@@ -916,45 +916,10 @@ var _CPimageAndTextViewFrameSizeChangedFlag         = 1 << 0,
 
 - (void)sizeToFit
 {
-    var size = CGSizeMakeZero();
+    if ((_imagePosition !== CPImageOnly) && [_text length] > 0 && !_textSize)
+        _textSize = _CPImageAndTextViewTextSize(_text, _font);
 
-    if ((_imagePosition !== CPNoImage) && _image)
-    {
-        var imageSize = [_image size];
-
-        size.width += imageSize.width;
-        size.height += imageSize.height;
-    }
-
-    if ((_imagePosition !== CPImageOnly) && [_text length] > 0)
-    {
-        if (!_textSize)
-        {
-            _textSize = [_text sizeWithFont:_font || [CPFont systemFontOfSize:0]];
-
-            // Account for fractional pixels
-            _textSize.width += 1;
-            _textSize.height += 1;
-        }
-
-        if (!_image || _imagePosition === CPImageOverlaps)
-        {
-            size.width = MAX(size.width, _textSize.width);
-            size.height = MAX(size.height, _textSize.height);
-        }
-        else if (_imagePosition === CPImageLeft || _imagePosition === CPImageRight)
-        {
-            size.width += _textSize.width + _imageOffset;
-            size.height = MAX(size.height, _textSize.height);
-        }
-        else if (_imagePosition === CPImageAbove || _imagePosition === CPImageBelow)
-        {
-            size.width = MAX(size.width, _textSize.width);
-            size.height += _textSize.height + _imageOffset;
-        }
-    }
-
-    [self setFrameSize:size];
+    [self setFrameSize:_CPImageAndTextViewContentSize(_image, _imagePosition, _imageOffset, _text, _font, _textSize)];
 }
 
 - (void)setFrameSize:(CGSize)aSize
@@ -975,3 +940,57 @@ var _CPimageAndTextViewFrameSizeChangedFlag         = 1 << 0,
 }
 
 @end
+
+/*
+    The size of the text drawn by an _CPImageAndTextView, accounting for fractional pixels.
+*/
+var _CPImageAndTextViewTextSize = function(aText, aFont)
+{
+    var textSize = [aText sizeWithFont:aFont || [CPFont systemFontOfSize:0]];
+
+    // Account for fractional pixels
+    textSize.width += 1;
+    textSize.height += 1;
+
+    return textSize;
+};
+
+/*
+    The size of the content (image and text) of an _CPImageAndTextView configured with the given values,
+    i.e. the size set by -sizeToFit. aTextSize is optional: it is computed from aText and aFont when missing.
+*/
+_CPImageAndTextViewContentSize = function(anImage, anImagePosition, anImageOffset, aText, aFont, aTextSize)
+{
+    var size = CGSizeMakeZero();
+
+    if ((anImagePosition !== CPNoImage) && anImage)
+    {
+        var imageSize = [anImage size];
+
+        size.width += imageSize.width;
+        size.height += imageSize.height;
+    }
+
+    if ((anImagePosition !== CPImageOnly) && [aText length] > 0)
+    {
+        var textSize = aTextSize || _CPImageAndTextViewTextSize(aText, aFont);
+
+        if (!anImage || anImagePosition === CPImageOverlaps)
+        {
+            size.width = MAX(size.width, textSize.width);
+            size.height = MAX(size.height, textSize.height);
+        }
+        else if (anImagePosition === CPImageLeft || anImagePosition === CPImageRight)
+        {
+            size.width += textSize.width + anImageOffset;
+            size.height = MAX(size.height, textSize.height);
+        }
+        else if (anImagePosition === CPImageAbove || anImagePosition === CPImageBelow)
+        {
+            size.width = MAX(size.width, textSize.width);
+            size.height += textSize.height + anImageOffset;
+        }
+    }
+
+    return size;
+};

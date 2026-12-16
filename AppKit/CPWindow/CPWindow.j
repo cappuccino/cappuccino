@@ -48,6 +48,7 @@
 @import "_CPShadowWindowView.j"
 @import "_CPStandardWindowView.j"
 @import "_CPToolTipWindowView.j"
+@import "CPLayoutConstraintEngine.j"
 
 @class CPMenu
 @class CPProgressIndicator
@@ -296,7 +297,15 @@ var CPWindowActionMessageKeys = [
     _CPWindowToolbarAnimation           _toolbarAnimation;
     BOOL                                _isUserToolbarToggle;
 
-    BOOL                                _inhibitUpdateTrackingAreas;    // Used by the CPView when updating tracking areas
+// MARK: -
+// MARK: ConstraintBasedLayout
+    CPLayoutConstraintEngine            _layoutEngine @accessors;
+    BOOL                                _autolayoutEnabled @accessors(getter=isAutolayoutEnabled, setter=setAutolayoutEnabled:);
+    // A view of the window has constraints or requires constraint based layout (see -_autolayoutEngagedSomewhereInWindow).
+    BOOL                                _autolayoutRequested;
+    // A contraint needs update in one or more subviews of this window.
+    BOOL                                _needsLayout @accessors(getter=needsLayout);
+    BOOL                                _inhibitUpdateTrackingAreas @accessors(setter=_setInhibitUpdateTrackingAreas:);    // Used by the CPView when updating tracking areas
 }
 
 @global document
@@ -403,6 +412,9 @@ CPTexturedBackgroundWindowMask
         [_windowView _setWindow:self];
         [_windowView setNextResponder:self];
 
+        // DEBUG - CAN BE REMOVED
+        [_windowView setIdentifier:@"windowView"];
+
         // Size calculation needs _windowView
         _minSize = [self _calculateMinSizeForProposedSize:CGSizeMake(0.0, 0.0)];
         _maxSize = CGSizeMake(1000000.0, 1000000.0);
@@ -410,7 +422,8 @@ CPTexturedBackgroundWindowMask
         [self setMovableByWindowBackground:aStyleMask & CPHUDBackgroundWindowMask];
 
         // Create a generic content view.
-        [self setContentView:[[CPView alloc] initWithFrame:CGRectMakeZero()]];
+        var contentView = [[CPView alloc] initWithFrame:CGRectMakeZero()];
+        [self setContentView:contentView];
 
         _firstResponder = self;
 
@@ -443,6 +456,12 @@ CPTexturedBackgroundWindowMask
         _defaultButtonDisabledTemporarily = NO;
         _keyViewLoopIsDirty = NO;
         _hasBecomeKeyWindow = NO;
+// MARK: -
+// MARK: ConstraintBasedLayout
+        _autolayoutEnabled = NO;
+        _autolayoutRequested = NO;
+        _needsLayout = NO;
+        _layoutEngine = NULL;
 
         [self setShowsResizeIndicator:_styleMask & CPResizableWindowMask];
 
@@ -828,14 +847,32 @@ CPTexturedBackgroundWindowMask
 
         if (!CGSizeEqualToSize(size, newSize))
         {
-            sizeChanged = YES;
-            size.width = newSize.width;
-            size.height = newSize.height;
+// MARK: -
+// MARK: ConstraintBasedLayout
+            if (_autolayoutEnabled && [self _inLiveResize])
+            {
+                [_windowView _setIntrinsicSize:newSize];
+                [_windowView invalidateIntrinsicContentSize];
+                [self setNeedsLayout];
+            }
+            else
+            {
+                sizeChanged = YES;
+                size.width = newSize.width;
+                size.height = newSize.height;
 
-            [_windowView setFrameSize:size];
+                [_windowView setFrameSize:size];
 
-            if (_hasShadow)
-                [_shadowView setNeedsLayout];
+                if (_autolayoutEnabled)
+                {
+                    [_windowView _setIntrinsicSize:CGSizeMakeCopy(size)];
+                    [_windowView invalidateIntrinsicContentSize];
+                    [self setNeedsLayout];
+                }
+
+                if (_hasShadow)
+                    [_shadowView setNeedsLayout];
+            }
 
             if (!_isAnimating)
                 [[CPNotificationCenter defaultCenter] postNotificationName:CPWindowDidResizeNotification object:self];
@@ -915,6 +952,17 @@ CPTexturedBackgroundWindowMask
     }
 
     return frame;
+}
+
+- (void)_sizeToFitWindowViewSize:(CGSize)newSize
+{
+    var size = _frame.size;
+
+    size.width = newSize.width;
+    size.height = newSize.height;
+
+    if (_hasShadow)
+        [_shadowView setNeedsLayout];
 }
 
 /*
@@ -1008,6 +1056,16 @@ CPTexturedBackgroundWindowMask
 
     if (_styleMask & CPHUDBackgroundWindowMask)
         [_contentView _setThemeStateRecursively:CPThemeStateHUD];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    if (!CPDOMAvailable)
+    {
+        // In DOM, this happens in AppKit/Platform/DOM/CPPlatformWindow+DOM.j - (void)order:window:relativeTo:
+        // Like in DOM, so that -_autolayoutEngagedSomewhereInWindow engages autolayout immediately once the
+        // window has been ordered in.
+        _hasBeenOrderedIn = YES;
+        [self _engageAutolayoutIfNeeded];
+    }
 }
 
 - (void)_orderFront
@@ -1601,12 +1659,12 @@ CPTexturedBackgroundWindowMask
 
         return;
     }
-    
+
     if ([[self actualTheme] isCSSBased])
     {
         // When using CSS theming, we get rid of _shadowView and add CSS shadowing directly
         // on the _windowView
-        
+
         if (CPDOMAvailable)
         {
             // We must check that _windowView exists as _updateShadow can be called by
@@ -1637,7 +1695,7 @@ CPTexturedBackgroundWindowMask
             [_shadowView _recomputeAppearanceWithSuperviewEffectiveAppearance:[self effectiveAppearance]];
             [_shadowView setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
             [_shadowView setNeedsLayout];
-            
+
             if (CPDOMAvailable)
             {
                 CPDOMDisplayServerInsertBefore(_DOMElement, _shadowView._DOMElement, _windowView._DOMElement);
@@ -5600,6 +5658,133 @@ var interpolate = function(fromValue, toValue, progress)
 @end
 
 // MARK: -
+// MARK: ConstraintBasedLayout
+
+@implementation CPWindow (ConstraintBasedLayout)
+
+- (CPLayoutConstraintEngine)_layoutEngineIfExists
+{
+    return _layoutEngine;
+}
+
+- (CPLayoutConstraintEngine)_layoutEngine
+{
+    if (_layoutEngine === NULL)
+    {
+        _layoutEngine = [[CPLayoutConstraintEngine alloc] initWithDelegate:self];
+        [_layoutEngine setIdentifier:"window"];
+    }
+
+    return _layoutEngine;
+}
+
+/*
+Updates the constraints based on changes to views in the window since the last layout.
+
+- (void)updateConstraintsIfNeeded
+
+@discussion Whenever a new layout pass is triggered for a window, the system invokes this method to ensure that any constraints for views in the window are updated with information from the current view hierarchy and its constraints. This method is called automatically by the system, but may be invoked manually if you need to examine the most up to date constraints.
+
+Subclasses should not override this method.
+*/
+- (BOOL)updateConstraintsIfNeeded
+{
+    [_CPDisplayServer retain];
+
+    var result = [_windowView updateConstraintsIfNeeded];
+
+    [_CPDisplayServer release];
+
+    return result;
+}
+
+- (void)setNeedsLayout
+{
+    if (_needsLayout || !_autolayoutEnabled)
+        return;
+
+    _needsLayout = YES;
+
+    _CPDisplayServerAddLayoutObject(self);
+}
+
+/*
+Updates the layout of views in the window based on the current views and constraints.
+
+- (void)layoutIfNeeded
+
+@discussion Before displaying a window that uses constraints-based layout the system invokes this method to ensure that the layout of all views is up to date. This method updates the layout if needed, first invoking updateConstraintsIfNeeded to ensure that all constraints are up to date. This method is called automatically by the system, but may be invoked manually if you need to examine the most up to date layout.
+
+Subclasses should not override this method.
+*/
+
+- (void)layoutIfNeeded
+{
+    if (_needsLayout)
+    {
+        ENGINE_DEBUG('CPWindow -layoutIfNeeded');
+        [_windowView layoutSubtreeIfNeeded];
+        _needsLayout = NO;
+    }
+}
+
+- (void)_updateFrameFromCurrentWindowViewFrame
+{
+    var windowFrame = [self frame];
+    windowFrame.size = CGSizeMakeCopy([_windowView frameSize]);
+
+    _autolayoutEnabled = NO;
+    [self setFrame:windowFrame display:YES animate:NO];
+    _autolayoutEnabled = YES;
+
+    // The window prefers to stay at its new size (CPLayoutPriorityWindowSizeStayPut):
+    // keep the window view intrinsic size, i.e. its content size constraints, in sync.
+    [_windowView _setIntrinsicSize:CGSizeMakeCopy(windowFrame.size)];
+    [_windowView invalidateIntrinsicContentSize];
+}
+
+- (void)_engageAutolayoutIfNeeded
+{
+    if (_autolayoutEnabled === NO && [self _shouldEngageAutolayout])
+    {
+        ENGINE_INFO('Autolayout is now engaged in Window ' + [self description] + ' _windowView frame:' + CPStringFromRect([_windowView frame]));
+        _autolayoutEnabled = YES;
+        [_windowView _setIntrinsicSize:[_windowView frameSize]];
+        [_windowView _constraintBasedLayoutSubtreeInit];
+
+        [self setNeedsLayout];
+    }
+}
+
+- (BOOL)_shouldEngageAutolayout
+{
+    return _autolayoutRequested;
+}
+
+- (void)_autolayoutEngagedSomewhereInWindow
+{
+    if (_autolayoutRequested)
+        return;
+
+    _autolayoutRequested = YES;
+
+    // Like Apple, the content view fills the window.
+    [_contentView setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+
+    if (_hasBeenOrderedIn)
+        [self _engageAutolayoutIfNeeded];
+}
+
+@end
+
+@implementation CPWindow (CPLayoutConstraintEngineDelegate)
+
+- (void)engine:(id)anEngine constraintDidChangeInContainer:(id)aContainer
+{
+    //[[aContainer _superitem] _informContainerThatSubviewsNeedSolvingInEngine];
+}
+
+@end
 
 function _CPWindowFullPlatformWindowSessionMake(aWindowView, aContentRect, hasShadow, aLevel)
 {

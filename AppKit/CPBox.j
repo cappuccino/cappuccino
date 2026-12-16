@@ -252,6 +252,12 @@ CPBelowBottom = 6;
     _boxType = aBoxType;
 
     [self refreshDisplay];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
+
+    // The default hugging priorities depend on the box type (see -_defaultContentHuggingPriorities).
+    [self _defaultContentPrioritiesDidChange];
 }
 
 - (void)setTransparent:(BOOL)shouldBeTransparent
@@ -294,7 +300,7 @@ CPBelowBottom = 6;
     {
         return;
     }
-    
+
     if ((_boxType !== CPBoxCustom) || (_borderType !== CPLineBorder))
     {
         CPLog.warn("CPBox setBorderColor: the box must be of type CPBoxCustom AND border of type CPLineBorder in order to use setBorderColor. Property is ignored.");
@@ -320,7 +326,7 @@ CPBelowBottom = 6;
     {
         return;
     }
-    
+
     if ((_boxType !== CPBoxCustom) || (_borderType !== CPLineBorder))
     {
         CPLog.warn("CPBox setBorderWidth: the box must be of type CPBoxCustom AND border of type CPLineBorder in order to use setBorderWidth. Property is ignored.");
@@ -346,7 +352,7 @@ CPBelowBottom = 6;
     {
         return;
     }
-    
+
     if ((_boxType !== CPBoxCustom) || (_borderType !== CPLineBorder))
     {
         CPLog.warn("CPBox setCornerRadius: the box must be of type CPBoxCustom AND border of type CPLineBorder in order to use setCornerRadius. Property is ignored.");
@@ -381,7 +387,7 @@ CPBelowBottom = 6;
     {
         return;
     }
-    
+
     if ((_boxType !== CPBoxCustom) || (_borderType !== CPLineBorder))
     {
         CPLog.warn("CPBox setFillColor: the box must be of type CPBoxCustom AND border of type CPLineBorder in order to use setFillColor. Property is ignored.");
@@ -455,6 +461,9 @@ CPBelowBottom = 6;
     _title = aTitle;
 
     [self _manageTitlePositioning];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 - (void)setTitlePosition:(int)aTitlePotisition
@@ -465,6 +474,9 @@ CPBelowBottom = 6;
     _titlePosition = aTitlePotisition;
 
     [self _manageTitlePositioning];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
 }
 
 - (CPFont)titleFont
@@ -484,6 +496,28 @@ CPBelowBottom = 6;
         [self setValue:aFont forThemeAttribute:@"title-font"];
 
     [_titleView setFont:aFont];
+// MARK: -
+// MARK: ConstraintBasedLayout
+    [self invalidateIntrinsicContentSize];
+}
+
+- (CPColor)titleColor
+{
+    if ([self hasThemeAttribute:@"title-color"])
+        return [self valueForThemeAttribute:@"title-color"];
+    else
+        return [_titleView textColor];
+}
+
+- (void)setTitleColor:(CPColor)aColor
+{
+    if ([aColor isEqual:[self titleColor]])
+        return;
+
+    if ([self hasThemeAttribute:@"title-color"])
+        [self setValue:aColor forThemeAttribute:@"title-color"];
+
+    [_titleView setTextColor:aColor];
 }
 
 - (CPColor)titleColor
@@ -614,6 +648,11 @@ CPBelowBottom = 6;
         [super setValue:aValue forKey:aKey];
 }
 
+- (BOOL)_separatorBoxIsHorizontal
+{
+    return CGRectGetHeight([self bounds]) === 5.0;
+}
+
 - (void)drawRect:(CGRect)rect
 {
     if ([self isCSSBased] && (_boxType !== CPBoxCustom))
@@ -625,10 +664,10 @@ CPBelowBottom = 6;
     {
         // NSBox does not include a horizontal flag for the separator type. We have to determine
         // the type of separator to draw by the width and height of the frame.
-        if (CGRectGetWidth(bounds) === 5.0)
-            return [self _drawVerticalSeparatorInRect:bounds];
-        else if (CGRectGetHeight(bounds) === 5.0)
+        if ([self _separatorBoxIsHorizontal])
             return [self _drawHorizontalSeparatorInRect:bounds];
+        else
+            return [self _drawVerticalSeparatorInRect:bounds];
     }
 
     if (_transparent)
@@ -839,7 +878,44 @@ CPBelowBottom = 6;
 @end
 
 // MARK: -
+// MARK: ConstraintBasedLayout
+@implementation CPBox (ConstraintBasedLayout)
 
+- (CGSize)intrinsicContentSize
+{
+    if (_boxType == CPBoxSeparator)
+    {
+        var borderWidth = [self borderWidth];
+        return ([self _separatorBoxIsHorizontal]) ? CGSizeMake(CPViewNoIntrinsicMetric, borderWidth) : CGSizeMake(borderWidth, CPViewNoIntrinsicMetric);
+    }
+
+    if (_titlePosition == CPNoTitle || _boxType == CPBoxCustom || ![_title length])
+        return CGSizeMake(CPViewNoIntrinsicMetric, CPViewNoIntrinsicMetric);
+
+    var titleWidth = [_title sizeWithFont:[self titleFont]].width + 1,
+        titleLeftOffset = [self valueForThemeAttribute:@"title-left-offset"];
+
+    return CGSizeMake(titleWidth + 2 * titleLeftOffset, CPViewNoIntrinsicMetric);
+}
+
+- (CGSize)_defaultContentHuggingPriorities
+{
+    var result = CGSizeMake(CPLayoutPriorityDefaultLow, CPLayoutPriorityDefaultLow);
+
+    if (_boxType == CPBoxSeparator)
+    {
+        if ([self _separatorBoxIsHorizontal])
+            result.height = CPLayoutPriorityDefaultHigh;
+        else
+            result.width = CPLayoutPriorityDefaultHigh;
+    }
+
+    return result;
+}
+
+@end
+
+// MARK: -
 var CPBoxTypeKey          = @"CPBoxTypeKey",
     CPBoxBorderTypeKey    = @"CPBoxBorderTypeKey",
     CPBoxTitleKey         = @"CPBoxTitleKey",
