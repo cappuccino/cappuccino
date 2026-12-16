@@ -42,6 +42,12 @@ A3DefineDarkThemeColor(@"borderBlueColor", [CPColor colorWithCSSString:@"rgb(10,
 A3DefineDarkThemeColor(@"borderBlueColor", [CPColor colorWithHexString:@"0A64D2"]);
 A3DefineDarkThemeColor(@"borderBlueInactiveColor", [CPColor colorWithHexString:@"444444"]);
 A3DefineDarkThemeColor(@"borderBlueLightColor", [CPColor colorWithCSSString:@"rgb(60,130,220)"]);
+/*
+    2026-12-16: The focus glow keeps the value that every focus ring wrote out as a literal
+    before it became a named colour, so the dark appearance looks as it did. A glow fitted to
+    the dark border blue waits for the dark colour refinement.
+*/
+A3DefineDarkThemeColor(@"focusGlowColor", [CPColor colorWithCSSString:@"rgb(59,127,202)"]);
 A3DefineDarkThemeColor(@"borderBlueHighlightedColor", [CPColor colorWithCSSString:@"rgb(40,150,255)"]);
 A3DefineDarkThemeColor(@"backgroundColor", [CPColor colorWithCSSString:@"rgb(45,45,45)"]);
 A3DefineDarkThemeColor(@"backgroundInactiveColor", [CPColor colorWithCSSString:@"rgb(38,38,38)"]);

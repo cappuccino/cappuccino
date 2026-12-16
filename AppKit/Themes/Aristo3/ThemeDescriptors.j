@@ -156,6 +156,31 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
                                      size:aSize];
 }
 
+/*
+    Returns Aristo3's focus ring as a CSS dictionary for a focused bezel: a one-point line in
+    the border blue, a two-point glow in the focus glow colour, and the fade with which both
+    appear. someProperties adds to the ring what a control needs or replaces what it changes:
+    its fill, its corner radius, or a stronger glow. Every focus ring in Aristo3 is built here,
+    so that they share one weight and one colour, and both follow the appearance.
+*/
+function A3FocusRingCSS(someProperties)
+{
+    var dictionary = @{
+                       @"border-color": A3ColorBorderBlue,
+                       @"border-style": @"solid",
+                       @"border-width": @"1px",
+                       @"border-radius": @"0px",
+                       @"box-sizing": @"border-box",
+                       @"box-shadow": [@"0px 0px 2px 0px ", A3ColorFocusGlow],
+                       @"transition-duration": @"0.35s, 0.35s",
+                       @"transition-property": @"box-shadow, border-color"
+                      };
+
+    [dictionary addEntriesFromDictionary:someProperties];
+
+    return dictionary;
+}
+
 @implementation Aristo3ThemeDescriptor : BKThemeDescriptor
 
 + (CPString)themeName
@@ -2267,17 +2292,9 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
                                                      @"box-sizing": @"border-box"
                                                      }],
 
-    bezelFocusedCssColor = [CPColor colorWithCSSDictionary:@{
-                                                             @"background-color": A3ColorBackgroundWhite,
-                                                             @"border-color": A3ColorBorderBlue,
-                                                             @"border-style": @"solid",
-                                                             @"border-width": @"1px",
-                                                             @"border-radius": @"0px",
-                                                             @"box-sizing": @"border-box",
-                                                             @"box-shadow": @"0px 0px 2px 0px rgb(59,127,202)",
-                                                             @"transition-duration": @"0.35s, 0.35s",
-                                                             @"transition-property": @"box-shadow, border"
-                                                             }],
+    bezelFocusedCssColor = [CPColor colorWithCSSDictionary:A3FocusRingCSS(@{
+        @"background-color": A3ColorBackgroundWhite
+    })],
 
     // --- HUD STYLES ---
     // Transparent background with a subtle light border
@@ -2618,17 +2635,9 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
                                                       @"transition-property": @"box-shadow, border"
                                                       }],
 
-    bezelFocusedCssColor = [CPColor colorWithCSSDictionary:@{
-                                                             @"background-color": A3ColorBackgroundWhite,
-                                                             @"border-color": @"A3ColorBorderBlue",
-                                                             @"border-style": @"solid",
-                                                             @"border-width": @"1px",
-                                                             @"border-radius": @"0px",
-                                                             @"box-sizing": @"border-box",
-                                                             @"box-shadow": @"0px 0px 2px 0px rgb(59,127,202)",
-                                                             @"transition-duration": @"0.35s, 0.35s",
-                                                             @"transition-property": @"box-shadow, border"
-                                                             }],
+    bezelFocusedCssColor = [CPColor colorWithCSSDictionary:A3FocusRingCSS(@{
+        @"background-color": A3ColorBackgroundWhite
+    })],
 
     bezelDisabledCssColor = [CPColor colorWithCSSDictionary:@{
                                                               @"background-color": A3ColorBackgroundWhite,
@@ -2666,16 +2675,7 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
                                                                 @"transition-property": @"box-shadow, border-color"
                                                                 }],
 
-    unborderedBezelFocusedCssColor = [CPColor colorWithCSSDictionary:@{
-                                                                       @"border-color": @"A3ColorBorderBlue",
-                                                                       @"border-style": @"solid",
-                                                                       @"border-width": @"1px",
-                                                                       @"border-radius": @"0px",
-                                                                       @"box-sizing": @"border-box",
-                                                                       @"box-shadow": @"0px 0px 2px 0px rgb(59,127,202)",
-                                                                       @"transition-duration": @"0.35s, 0.35s",
-                                                                       @"transition-property": @"box-shadow, border-color"
-                                                                       }],
+    unborderedBezelFocusedCssColor = [CPColor colorWithCSSDictionary:A3FocusRingCSS(@{})],
 
     borderedBezelCssColor = [CPColor colorWithCSSDictionary:@{
                                                               @"border-color": A3ColorNotKeyDarkBorder,
@@ -2687,16 +2687,7 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
                                                               @"transition-property": @"box-shadow, border-color"
                                                               }],
 
-    borderedBezelFocusedCssColor = [CPColor colorWithCSSDictionary:@{
-                                                                     @"border-color": @"A3ColorBorderBlue",
-                                                                     @"border-style": @"solid",
-                                                                     @"border-width": @"1px",
-                                                                     @"border-radius": @"0px",
-                                                                     @"box-sizing": @"border-box",
-                                                                     @"box-shadow": @"0px 0px 2px 0px rgb(59,127,202)",
-                                                                     @"transition-duration": @"0.35s, 0.35s",
-                                                                     @"transition-property": @"box-shadow, border-color"
-                                                                     }],
+    borderedBezelFocusedCssColor = [CPColor colorWithCSSDictionary:A3FocusRingCSS(@{})],
     // --- HUD STYLES ---
     hudBezelCssColor = [CPColor colorWithCSSDictionary:@{
                                                                         @"background-color": @"rgba(0, 0, 0, 0.3)",
@@ -2854,17 +2845,10 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
                                                       @"transition-property": @"box-shadow, border"
                                                       }],
 
-    bezelFocusedCssColor = [CPColor colorWithCSSDictionary:@{
-                                                             @"background-color": A3ColorBackgroundWhite,
-                                                             @"border-color": @"A3ColorBorderBlue",
-                                                             @"border-style": @"solid",
-                                                             @"border-width": @"1px",
-                                                             @"border-radius": @"5px",
-                                                             @"box-sizing": @"border-box",
-                                                             @"box-shadow": @"0px 0px 2px 0px rgb(59,127,202)",
-                                                             @"transition-duration": @"0.35s, 0.35s",
-                                                             @"transition-property": @"box-shadow, border"
-                                                             }],
+    bezelFocusedCssColor = [CPColor colorWithCSSDictionary:A3FocusRingCSS(@{
+        @"background-color": A3ColorBackgroundWhite,
+        @"border-radius": @"5px"
+    })],
 
     bezelDisabledCssColor = [CPColor colorWithCSSDictionary:@{
                                                               @"background-color": A3ColorBackgroundWhite,
@@ -3275,17 +3259,9 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
                                                       @"transition-property": @"box-shadow, border"
                                                       }],
 
-    bezelFocusedCssColor = [CPColor colorWithCSSDictionary:@{
-                                                             @"background-color": A3ColorBackgroundWhite,
-                                                             @"border-color": @"A3ColorBorderBlue",
-                                                             @"border-style": @"solid",
-                                                             @"border-width": @"1px",
-                                                             @"border-radius": @"0px",
-                                                             @"box-sizing": @"border-box",
-                                                             @"box-shadow": @"0px 0px 2px 0px rgb(59,127,202)",
-                                                             @"transition-duration": @"0.35s, 0.35s",
-                                                             @"transition-property": @"box-shadow, border"
-                                                             }],
+    bezelFocusedCssColor = [CPColor colorWithCSSDictionary:A3FocusRingCSS(@{
+        @"background-color": A3ColorBackgroundWhite
+    })],
 
     bezelDisabledCssColor = [CPColor colorWithCSSDictionary:@{
                                                               @"background-color": A3ColorBackgroundWhite,
@@ -4191,17 +4167,10 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
                                     beforeDictionary:separatorCSS(@"17px", nil)
                                      afterDictionary:arrowCSS(A3ColorBorderBlue, "-8px", "25px")],
 
-    bezelFocusedCssColor = [CPColor colorWithCSSDictionary:@{
-                                                                 @"background-color": A3ColorBackgroundWhite,
-                                                                 @"border-color": A3ColorBorderBlue,
-                                                                 @"border-style": @"solid",
-                                                                 @"border-width": @"1px",
-                                                                 @"border-radius": @"3px",
-                                                                 @"box-sizing": @"border-box",
-                                                                 @"box-shadow": @"0px 0px 2px 0px rgb(59,127,202)",
-                                                                 @"transition-duration": @"0.35s, 0.35s",
-                                                                 @"transition-property": @"box-shadow, border"
-                                                             }
+    bezelFocusedCssColor = [CPColor colorWithCSSDictionary:A3FocusRingCSS(@{
+        @"background-color": A3ColorBackgroundWhite,
+        @"border-radius": @"3px"
+    })
                                          beforeDictionary:separatorCSS(@"17px", nil)
                                           afterDictionary:arrowCSS(A3ColorBorderBlue, "-8px", "25px")],
 
@@ -4251,17 +4220,10 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
                                     beforeDictionary:separatorCSS(@"15px", nil)
                                      afterDictionary:arrowCSS(A3ColorBorderBlue, "-7px", "23px")],
 
-    smallBezelFocusedCssColor = [CPColor colorWithCSSDictionary:@{
-                                                                 @"background-color": A3ColorBackgroundWhite,
-                                                                 @"border-color": A3ColorBorderBlue,
-                                                                 @"border-style": @"solid",
-                                                                 @"border-width": @"1px",
-                                                                 @"border-radius": @"3px",
-                                                                 @"box-sizing": @"border-box",
-                                                                 @"box-shadow": @"0px 0px 2px 0px rgb(59,127,202)",
-                                                                 @"transition-duration": @"0.35s, 0.35s",
-                                                                 @"transition-property": @"box-shadow, border"
-                                                             }
+    smallBezelFocusedCssColor = [CPColor colorWithCSSDictionary:A3FocusRingCSS(@{
+        @"background-color": A3ColorBackgroundWhite,
+        @"border-radius": @"3px"
+    })
                                          beforeDictionary:separatorCSS(@"15px", nil)
                                           afterDictionary:arrowCSS(A3ColorBorderBlue, "-7px", "23px")],
 
@@ -4311,17 +4273,10 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
                                     beforeDictionary:separatorCSS(@"13px", nil)
                                      afterDictionary:arrowCSS(A3ColorBorderBlue, "-7px", "20px")],
 
-    miniBezelFocusedCssColor = [CPColor colorWithCSSDictionary:@{
-                                                                 @"background-color": A3ColorBackgroundWhite,
-                                                                 @"border-color": A3ColorBorderBlue,
-                                                                 @"border-style": @"solid",
-                                                                 @"border-width": @"1px",
-                                                                 @"border-radius": @"3px",
-                                                                 @"box-sizing": @"border-box",
-                                                                 @"box-shadow": @"0px 0px 2px 0px rgb(59,127,202)",
-                                                                 @"transition-duration": @"0.35s, 0.35s",
-                                                                 @"transition-property": @"box-shadow, border"
-                                                             }
+    miniBezelFocusedCssColor = [CPColor colorWithCSSDictionary:A3FocusRingCSS(@{
+        @"background-color": A3ColorBackgroundWhite,
+        @"border-radius": @"3px"
+    })
                                          beforeDictionary:separatorCSS(@"13px", nil)
                                           afterDictionary:arrowCSS(A3ColorBorderBlue, "-7px", "20px")],
 
@@ -6684,9 +6639,8 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
 
     2026-12-16: The focus ring surrounds the whole control while it is first
     responder in the key window, in either style, as in canonical AppKit
-    (macOS 27.3, by hand probe). Its weight is that of Aristo3's other
-    focus rings (the text field's bezel): a one-point blue line with a
-    two-point glow, rounded.
+    (macOS 27.3, by hand probe). It is Aristo3's focus ring
+    (A3FocusRingCSS), rounded, with no fill.
 */
 + (CPPathControl)themedPathControl
 {
@@ -6699,15 +6653,10 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
         upDownSmallDisabled = A3MaskIconOfSize(svgUpDownChevrons, A3CPColorInactiveText, CGSizeMake(6, 9)),
         hudUpDown = A3MaskIconOfSize(svgUpDownChevrons, [CPColor whiteColor], CGSizeMake(8, 12)),
         hudUpDownSmall = A3MaskIconOfSize(svgUpDownChevrons, [CPColor whiteColor], CGSizeMake(6, 9)),
-        focusRing = [CPColor colorWithCSSDictionary:@{
-                                                      @"background-color": @"transparent",
-                                                      @"border-color": A3ColorBorderBlue,
-                                                      @"border-style": @"solid",
-                                                      @"border-width": @"1px",
-                                                      @"border-radius": @"4px",
-                                                      @"box-sizing": @"border-box",
-                                                      @"box-shadow": @"0px 0px 2px 0px rgb(59,127,202)"
-                                                     }],
+        focusRing = [CPColor colorWithCSSDictionary:A3FocusRingCSS(@{
+            @"background-color": @"transparent",
+            @"border-radius": @"4px"
+        })],
 
         themedPathControlValues =
         [
@@ -8780,30 +8729,16 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
     }],
 
     // Matches CPTextField focused style exactly
-    bezelFocusedColor =[CPColor colorWithCSSDictionary:@{
-        @"background-color": A3ColorBackgroundWhite,
-        @"border-color": @"A3ColorBorderBlue",
-        @"border-style": @"solid",
-        @"border-width": @"1px",
-        @"border-radius": @"0px",
-        @"box-sizing": @"border-box",
-        @"box-shadow": @"0px 0px 2px 0px rgb(59,127,202)", // Outer glow instead of inset
-        @"transition-duration": @"0.35s, 0.35s", // Fade in smoothly
-        @"transition-property": @"box-shadow, border"
-    }],
+    bezelFocusedColor =[CPColor colorWithCSSDictionary:A3FocusRingCSS(@{
+        @"background-color": A3ColorBackgroundWhite
+    })],
 
     // Drag-Hover Target: Slightly more pronounced blue glow, faster transition
-    bezelHighlightedColor =[CPColor colorWithCSSDictionary:@{
+    bezelHighlightedColor =[CPColor colorWithCSSDictionary:A3FocusRingCSS(@{
         @"background-color": A3ColorBackgroundWhite,
-        @"border-color": @"A3ColorBorderBlue",
-        @"border-style": @"solid",
-        @"border-width": @"1px",
-        @"border-radius": @"0px",
-        @"box-sizing": @"border-box",
-        @"box-shadow": @"0px 0px 4px 1px rgb(59,127,202)", // Thicker drop-target glow
-        @"transition-duration": @"0.1s, 0.1s", // Snappy transition for drag feedback
-        @"transition-property": @"box-shadow, border"
-    }],
+        @"box-shadow": [@"0px 0px 4px 1px ", A3ColorFocusGlow],
+        @"transition-duration": @"0.1s, 0.1s"
+    })],
 
     // --- HUD Styles ---
     hudBezelColor =[CPColor colorWithCSSDictionary:@{

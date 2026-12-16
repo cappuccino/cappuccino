@@ -124,6 +124,7 @@ A3ColorBorderLight                  = A3DefineThemeColor(@"borderLightColor", [C
 A3ColorBorderMedium                 = A3DefineThemeColor(@"borderMediumColor", [CPColor colorWithCSSString:@"rgb(213,213,213)"]);
 A3ColorBorderDark                   = A3DefineThemeColor(@"borderDarkColor", [CPColor colorWithCSSString:@"rgb(205,205,205)"]);
 A3ColorBorderBlue                   = A3DefineThemeColor(@"borderBlueColor", [CPColor colorWithCSSString:@"rgb(23,128,251)"]);
+A3ColorFocusGlow                    = A3DefineThemeColor(@"focusGlowColor", [CPColor colorWithCSSString:@"rgb(59,127,202)"]);
 A3CPColorBorderBlue                 = A3DefineThemeColor(@"borderBlueColor", [CPColor colorWithHexString:@"1780FB"]);
 A3CPColorBorderBlueInactive         = A3DefineThemeColor(@"borderBlueInactiveColor", [CPColor colorWithHexString:@"DCDCDC"]);
 A3ColorBorderBlueLight              = A3DefineThemeColor(@"borderBlueLightColor", [CPColor colorWithCSSString:@"rgb(150,200,250)"]);
