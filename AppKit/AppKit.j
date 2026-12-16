@@ -99,6 +99,7 @@
 @import "CPSegmentedControl.j"
 @import "CPShadow.j"
 @import "CPSlider.j"
+@import "CPSliderCell.j"
 @import "CPSound.j"
 @import "CPSplitView.j"
 @import "CPSplitViewController.j"

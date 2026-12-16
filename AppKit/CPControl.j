@@ -90,6 +90,18 @@ CPControlBorderShapeCapsule          = 1;
 CPControlBorderShapeRoundedRectangle = 2;
 CPControlBorderShapeCircle           = 3;
 
+/*
+    2026-12-16: How strongly a control tints itself, with the values of
+    canonical AppKit's NSTintProminence (macOS 26). Canonical AppKit declares
+    the property on NSButton and NSSlider.
+*/
+@typedef CPTintProminence
+/*! The control chooses: a slider without tick marks tints its filled track. */
+CPTintProminenceAutomatic   = 0;
+CPTintProminenceNone        = 1;
+CPTintProminencePrimary     = 2;
+CPTintProminenceSecondary   = 3;
+
 @typedef CPCellImagePosition
 CPNoImage       = 0;
 CPImageOnly     = 1;
