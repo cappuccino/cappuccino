@@ -68,6 +68,9 @@
     id <CPPathControlDelegate>  _delegate;
     CPDragOperation             _localDraggingSourceOperationMask;
     CPDragOperation             _remoteDraggingSourceOperationMask;
+
+    /* Reports the pointer's moves within the control, for the expansion */
+    CPTrackingArea              _pointerTrackingArea;
 }
 
 /*!
@@ -204,6 +207,54 @@
 */
 - (void)_cell:(CPCell)aCell didStopTrackingWithResult:(BOOL)aResult mouseIsUp:(BOOL)mouseIsUp
 {
+}
+
+// MARK: - Pointer
+
+/*
+    2026-12-16: The cell expands the shortened component under the pointer.
+    CPControl's tracking area reports the pointer entering and leaving the
+    control; one more, over the visible control, reports its moves within.
+    Apple's header says the control calls the cell from tracking areas; one
+    area that reports moves serves as one per component would, and follows a
+    change of layout without being rebuilt. Both are active in the key
+    window; canonical AppKit's choice is not documented.
+*/
+- (void)updateTrackingAreas
+{
+    if (_pointerTrackingArea)
+        [self removeTrackingArea:_pointerTrackingArea];
+
+    _pointerTrackingArea = [[CPTrackingArea alloc] initWithRect:CGRectMakeZero()
+                                                        options:CPTrackingMouseMoved | CPTrackingActiveInKeyWindow | CPTrackingInVisibleRect
+                                                          owner:self
+                                                       userInfo:nil];
+    [self addTrackingArea:_pointerTrackingArea];
+
+    [super updateTrackingAreas];
+}
+
+- (void)mouseEntered:(CPEvent)anEvent
+{
+    [super mouseEntered:anEvent];
+    [_cell mouseEntered:anEvent withFrame:[self bounds] inView:self];
+}
+
+- (void)mouseMoved:(CPEvent)anEvent
+{
+    [_cell mouseEntered:anEvent withFrame:[self bounds] inView:self];
+}
+
+/*
+    As CPControl does, a report of the pointer leaving that comes while it is
+    still within the bounds is ignored: subviews send such reports too.
+*/
+- (void)mouseExited:(CPEvent)anEvent
+{
+    [super mouseExited:anEvent];
+
+    if (!CGRectContainsPoint([self bounds], [self convertPoint:[anEvent locationInWindow] fromView:nil]))
+        [_cell mouseExited:anEvent withFrame:[self bounds] inView:self];
 }
 
 // MARK: - Keyboard

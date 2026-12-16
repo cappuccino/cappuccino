@@ -421,6 +421,18 @@ function _CPCellCSSTextAlign(anAlignment)
 }
 
 /*
+    Returns the elements that the view keeps for aCell, as an object from name to element, or
+    nil. A cell that moves its drawing as a whole, such as a path cell that animates a change
+    of layout, reaches every element through it.
+*/
+- (Object)_cellDrawingElementsForCell:(CPCell)aCell
+{
+    var elements = CPCellDrawingElements.get(self);
+
+    return (elements && elements[[aCell UID]]) || nil;
+}
+
+/*
     Returns the element named aName that the view keeps for aCell, and
     creates it if it does not exist. A new element goes in front of the
     view's own drawing and behind its subviews.

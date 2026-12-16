@@ -588,6 +588,74 @@
     [self assert:@"a/b/c" equals:[control objectValue]];
 }
 
+// MARK: - Expansion
+
+/*
+    With text measuring zero, an inset of 4 at each side and a separator of 7, the components
+    of "a/b/c/d" are 16, 16, 16 and 9 points wide, 57 in all. In 50 points, with a minimum of
+    10, the middle component b shrinks first, to 10, and then a, to 15.
+*/
+- (CPPathControl)shortenedControl
+{
+    var control = [self popUpControl];
+
+    [control setPathStyle:CPPathStyleStandard];
+    [control setValue:10.0 forThemeAttribute:@"minimum-component-width"];
+    [control setObjectValue:@"a/b/c/d"];
+
+    return control;
+}
+
+- (CPArray)widthsOf:(CPPathControl)aControl
+{
+    var cell = [aControl cell],
+        frame = CGRectMake(0.0, 0.0, 50.0, 22.0);
+
+    return [cell pathComponentCells].map(function(aComponent)
+    {
+        return CGRectGetWidth([cell rectOfPathComponentCell:aComponent withFrame:frame inView:aControl]);
+    });
+}
+
+- (CPEvent)pointerEventAt:(float)x
+{
+    return [CPEvent mouseEventWithType:CPMouseMoved location:CGPointMake(x, 10.0) modifierFlags:0 timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:0 pressure:0];
+}
+
+- (void)testAShortenedComponentExpandsUnderThePointer
+{
+    var control = [self shortenedControl];
+
+    [self assert:[15, 10, 16, 9] equals:[self widthsOf:control]];
+
+    [[control cell] mouseEntered:[self pointerEventAt:20.0] withFrame:CGRectMake(0.0, 0.0, 50.0, 22.0) inView:control];
+
+    [self assert:[10, 16, 15, 9] equals:[self widthsOf:control] message:@"b takes its full width; a and then c shrink to make room"];
+}
+
+- (void)testTheExpansionEndsWhenThePointerLeaves
+{
+    var control = [self shortenedControl],
+        cell = [control cell];
+
+    [cell mouseEntered:[self pointerEventAt:20.0] withFrame:CGRectMake(0.0, 0.0, 50.0, 22.0) inView:control];
+    [cell mouseExited:[self pointerEventAt:60.0] withFrame:CGRectMake(0.0, 0.0, 50.0, 22.0) inView:control];
+
+    [self assert:[15, 10, 16, 9] equals:[self widthsOf:control]];
+}
+
+- (void)testThePopUpStyleDoesNotExpand
+{
+    var control = [self shortenedControl],
+        cell = [control cell];
+
+    [control setPathStyle:CPPathStylePopUp];
+    [cell mouseEntered:[self pointerEventAt:5.0] withFrame:CGRectMake(0.0, 0.0, 50.0, 22.0) inView:control];
+    [control setPathStyle:CPPathStyleStandard];
+
+    [self assert:[15, 10, 16, 9] equals:[self widthsOf:control]];
+}
+
 // MARK: - Keyboard
 
 - (CPEvent)keyEvent:(CPString)aCharacter code:(int)aCode

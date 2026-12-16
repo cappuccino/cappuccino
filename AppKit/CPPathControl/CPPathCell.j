@@ -29,6 +29,7 @@
 @import "CPMenu.j"
 @import "CPMenuItem.j"
 @import "CPOpenPanel.j"
+@import "CPWorkspace.j"
 
 @class CPAttributedString
 @class CPColor
@@ -38,6 +39,9 @@
 
 /* The title of the pop-up style's item that chooses a new path */
 var CPPathCellChooseTitle = @"Choose…";
+
+/* How long a shortened component takes to expand under the pointer, or to shrink again */
+var CPPathCellExpansionDuration = @"0.15s";
 
 /*!
     @ingroup appkit
@@ -95,6 +99,11 @@ var CPPathCellChooseTitle = @"Choose…";
        whenever the menu sends it. */
     CPArray                 _popUpMenuComponentItems;
     CPView                  _popUpMenuView;
+
+    /* The component expanded under the pointer, and whether the next
+       drawing animates the change of layout */
+    CPPathComponentCell     _expandedComponentCell;
+    BOOL                    _animatesNextLayout;
 }
 
 /*!
@@ -473,7 +482,7 @@ var CPPathCellChooseTitle = @"Choose…";
     for (var i = 0; i < count; i++)
     {
         widths[i] = [self _naturalWidthOfComponentCell:cells[i] isLast:(i === count - 1) inView:aView];
-        minimums[i] = Math.min(widths[i], minimumWidth);
+        minimums[i] = cells[i] === _expandedComponentCell ? widths[i] : Math.min(widths[i], minimumWidth);
         total += widths[i];
     }
 
@@ -725,6 +734,8 @@ var CPPathCellChooseTitle = @"Choose…";
 
 - (void)_drawPathWithFrame:(CGRect)aFrame inView:(CPView)aView
 {
+    [self _setLayoutTransitionInView:aView];
+
     [self _drawBackgroundWithFrame:aFrame inView:aView];
     [self _drawFocusRingWithFrame:aFrame inView:aView];
 
@@ -1167,19 +1178,70 @@ var CPPathCellChooseTitle = @"Choose…";
 
 // MARK: - Pointer
 
+/*
+    2026-12-16: The expansion, after Apple's header: a component that the
+    path's width has shortened takes its full width while the pointer rests
+    on it, and the other components shrink, in the usual order, to make
+    room; the change of layout is animated. Only the standard style shows
+    more than one component, so only it expands. The duration is assumed,
+    and no animation runs while the system asks for reduced motion.
+*/
+
 /*!
     Expands the shortened component under the pointer. The control calls
-    this from a tracking area over each component.
+    this when the pointer enters it or moves within it.
 */
 - (void)mouseEntered:(CPEvent)anEvent withFrame:(CGRect)aFrame inView:(CPView)aView
 {
+    var point = [aView convertPoint:[anEvent locationInWindow] fromView:nil],
+        component = _pathStyle === CPPathStylePopUp ? nil : [self pathComponentCellAtPoint:point withFrame:aFrame inView:aView];
+
+    [self _setExpandedComponentCell:component inView:aView];
 }
 
 /*!
-    Ends the expansion of the component that the pointer left.
+    Ends the expansion when the pointer leaves the control.
 */
 - (void)mouseExited:(CPEvent)anEvent withFrame:(CGRect)aFrame inView:(CPView)aView
 {
+    [self _setExpandedComponentCell:nil inView:aView];
+}
+
+- (void)_setExpandedComponentCell:(CPPathComponentCell)aCell inView:(CPView)aView
+{
+    if (aCell === _expandedComponentCell)
+        return;
+
+    _expandedComponentCell = aCell;
+    _animatesNextLayout = ![[CPWorkspace sharedWorkspace] accessibilityDisplayShouldReduceMotion];
+
+    if (aView)
+        [aView setNeedsLayout:YES];
+}
+
+/*
+    Sets the transition of every element of the path in aView: a move and a
+    change of width, animated for the drawing after an expansion changes,
+    and immediate otherwise, so that a resize or a new path does not drift.
+*/
+- (void)_setLayoutTransitionInView:(CPView)aView
+{
+    var transition = _animatesNextLayout ? "left " + CPPathCellExpansionDuration + " ease-out, width " + CPPathCellExpansionDuration + " ease-out" : "",
+        cells = [self].concat(_pathComponentCells);
+
+    _animatesNextLayout = NO;
+
+    for (var i = 0, count = cells.length; i < count; i++)
+    {
+        var elements = [aView _cellDrawingElementsForCell:cells[i]];
+
+        if (!elements)
+            continue;
+
+        for (var name in elements)
+            if (elements.hasOwnProperty(name))
+                elements[name].style.transition = transition;
+    }
 }
 
 // MARK: - Actions and appearance
