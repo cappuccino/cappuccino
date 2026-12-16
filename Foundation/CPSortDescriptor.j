@@ -20,6 +20,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+@import "CPException.j"
 @import "CPObject.j"
 @import "CPObjJRuntime.j"
 @import "CPString.j"
@@ -113,13 +114,57 @@
 // Using sort descriptors
 /*!
     Compares two objects.
+
+    A subclass overrides this method to compare in a way that a key and a selector cannot express.
+    Sorting sends it to such a subclass for every comparison.
     @param lhsObject the left hand side object to compare
     @param rhsObject the right hand side object to compare
     @return the comparison result
 */
-- (CPComparisonResult)compareObject:(id)lhsObject withObject:(id)rhsObject
+- (CPComparisonResult)compareObject:(id)lhsObject toObject:(id)rhsObject
 {
     return (_ascending ? 1 : -1) * [[lhsObject valueForKeyPath:_key] performSelector:_selector withObject:[rhsObject valueForKeyPath:_key]];
+}
+
+/*
+    TODO 2026-12-15: Deprecated. -compareObject:withObject: misnames the canonical
+    -compareObject:toObject: and is kept only so that existing code keeps working.
+    It reports its deprecation and forwards to -compareObject:toObject:. Remove it
+    in the release after the first one that ships this deprecation. Subclasses
+    override -compareObject:toObject:.
+*/
+- (CPComparisonResult)compareObject:(id)lhsObject withObject:(id)rhsObject
+{
+    _CPReportLenientDeprecation([self class], _cmd, @selector(compareObject:toObject:));
+
+    return [self compareObject:lhsObject toObject:rhsObject];
+}
+
+/*!
+    @ignore
+    Returns the selector of the comparison method that the receiver's class overrides, or nil
+    when the receiver compares as CPSortDescriptor does, by its key and selector.
+
+    A subclass that overrides only the deprecated -compareObject:withObject: is still honoured:
+    its override never reaches the alias above, so the deprecation is reported here and the
+    deprecated selector is returned.
+*/
+- (SEL)_overriddenComparisonSelector
+{
+    var theClass = [self class],
+        baseClass = [CPSortDescriptor class];
+
+    if (class_getInstanceMethod(theClass, @selector(compareObject:toObject:)) !== class_getInstanceMethod(baseClass, @selector(compareObject:toObject:)))
+        return @selector(compareObject:toObject:);
+
+    if (class_getInstanceMethod(theClass, @selector(compareObject:withObject:)) !== class_getInstanceMethod(baseClass, @selector(compareObject:withObject:)))
+    {
+        _CPReportLenientDeprecation(theClass, @selector(compareObject:withObject:), @selector(compareObject:toObject:));
+
+        return @selector(compareObject:withObject:);
+    }
+
+    return nil;
 }
 
 /*!

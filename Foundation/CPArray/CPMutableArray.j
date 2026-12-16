@@ -99,19 +99,17 @@
         count = [descriptors count];
 
     if (count)
+    {
+        var comparison = comparisonForDescriptors(descriptors);
+
         index = [self indexOfObject:anObject
                       inSortedRange:nil
                             options:CPBinarySearchingInsertionIndex
                     usingComparator:function(lhs, rhs)
         {
-            var index = 0,
-                result = CPOrderedSame;
-
-            while (index < count && ((result = [[descriptors objectAtIndex:index] compareObject:lhs withObject:rhs]) === CPOrderedSame))
-                ++index;
-
-            return result;
+            return descriptorsCompare(lhs, rhs, comparison);
         }];
+    }
 
     else
         index = [self count];
@@ -335,6 +333,17 @@
 
 - (void)sortUsingDescriptors:(CPArray)descriptors
 {
+    var comparison = comparisonForDescriptors(descriptors);
+
+    // The fast path below reads the key, direction and selector of each descriptor, which is how
+    // CPSortDescriptor itself compares. When a descriptor's class overrides the comparison, every
+    // descriptor is sent its comparison method instead, as NSArray does.
+    if (comparison.isOverridden)
+    {
+        sortArrayUsingFunction(self, descriptorsCompare, comparison);
+        return;
+    }
+
     var i = [descriptors count],
         jsDescriptors = [];
 
@@ -342,6 +351,7 @@
     while (i--)
     {
         var d = [descriptors objectAtIndex:i];
+
         [jsDescriptors addObject:{ "k": [d key], "a": [d ascending], "s": [d selector]}];
     }
     sortArrayUsingJSDescriptors(self, jsDescriptors);
@@ -382,6 +392,40 @@
 var selectorCompare = function(object1, object2, selector)
 {
     return [object1 performSelector:selector withObject:object2];
+};
+
+// Returns the descriptors with the selector that compares two objects for each of them. The selector
+// is -compareObject:toObject:, unless the descriptor's class overrides only the deprecated
+// -compareObject:withObject:. isOverridden tells whether any descriptor's class overrides either.
+var comparisonForDescriptors = function(descriptors)
+{
+    var count = [descriptors count],
+        comparison = { descriptors:descriptors, selectors:[], isOverridden:NO };
+
+    for (var index = 0; index < count; index++)
+    {
+        var selector = [[descriptors objectAtIndex:index] _overriddenComparisonSelector];
+
+        if (selector)
+            comparison.isOverridden = YES;
+
+        comparison.selectors.push(selector || @selector(compareObject:toObject:));
+    }
+
+    return comparison;
+};
+
+var descriptorsCompare = function(object1, object2, comparison)
+{
+    var descriptors = comparison.descriptors,
+        selectors = comparison.selectors,
+        count = selectors.length,
+        result = CPOrderedSame;
+
+    for (var index = 0; index < count && result === CPOrderedSame; index++)
+        result = [[descriptors objectAtIndex:index] performSelector:selectors[index] withObject:object1 withObject:object2];
+
+    return result;
 };
 
 var sortArrayUsingFunction = function(array, aFunction, aContext)
