@@ -34,10 +34,19 @@
     horizontal, vertical and circular sliders; a discrete level indicator; spinning and bar
     progress indicators. The steppers drive the indicators through bindings, so the tab also
     checks value bindings between controls.
+
+    Below the three sliders, a slider with tick marks and the controls that set them: the
+    number of marks (0 removes them, and switching between none and some must keep the
+    slider working), values limited to the marks, the marks above or below the bar, and
+    continuous actions. The value field shows each action the slider sends: while dragging
+    when continuous, only on press and release when not.
 */
 
 @implementation SlidersAndIndicatorsTabViewController : KitchenSinkTabViewController
 {
+    CPSlider        _tickedSlider;
+    CPTextField     _tickCountField;
+    CPTextField     _valueField;
 }
 
 - (CPString)tabIdentifier
@@ -85,7 +94,74 @@
     [knob setToolTip:@"CPCircularSlider (Knob)."];
     [sliderContent addSubview:knob];
 
+    /* A new slider's value is 0, at the start of the bar; these start halfway */
+    [tickSlider setDoubleValue:0.5];
+    [vSlider setDoubleValue:0.5];
+    [knob setDoubleValue:0.25];
+
     currentY += 60.0;
+
+    // --- Tick marks ---
+    _tickedSlider = [[CPSlider alloc] initWithFrame:CGRectMake(innerX, currentY, controlWidth, 24.0)];
+    [_tickedSlider setMaxValue:100.0];
+    [_tickedSlider setNumberOfTickMarks:5];
+    [_tickedSlider setDoubleValue:50.0];
+    [_tickedSlider setTarget:self];
+    [_tickedSlider setAction:@selector(sliderMoved:)];
+    [_tickedSlider setAutoresizingMask:CPViewWidthSizable];
+    [sliderContent addSubview:_tickedSlider];
+    currentY += 30.0;
+
+    var marksLabel = [CPTextField labelWithTitle:@"Tick marks:"];
+    [marksLabel setFrameOrigin:CGPointMake(innerX, currentY + 4.0)];
+    [sliderContent addSubview:marksLabel];
+
+    var marksStepper = [[CPStepper alloc] initWithFrame:CGRectMake(innerX + 80.0, currentY, 19.0, fieldHeight)];
+    [marksStepper setMinValue:0.0];
+    [marksStepper setMaxValue:11.0];
+    [marksStepper setDoubleValue:5.0];
+    [marksStepper setValueWraps:NO];
+    [marksStepper setTarget:self];
+    [marksStepper setAction:@selector(changeTickMarkCount:)];
+    [sliderContent addSubview:marksStepper];
+
+    _tickCountField = [CPTextField labelWithTitle:@"5"];
+    [_tickCountField setFrame:CGRectMake(innerX + 104.0, currentY + 4.0, 30.0, 18.0)];
+    [sliderContent addSubview:_tickCountField];
+
+    var valueLabel = [CPTextField labelWithTitle:@"Value:"];
+    [valueLabel setFrameOrigin:CGPointMake(innerX + 140.0, currentY + 4.0)];
+    [sliderContent addSubview:valueLabel];
+
+    _valueField = [CPTextField labelWithTitle:@"50"];
+    [_valueField setFrame:CGRectMake(innerX + 185.0, currentY + 4.0, 60.0, 18.0)];
+    [sliderContent addSubview:_valueField];
+    currentY += fieldHeight + 5.0;
+
+    var onlyMarks = [CPCheckBox checkBoxWithTitle:@"Values on tick marks only"];
+    [onlyMarks setTarget:self];
+    [onlyMarks setAction:@selector(toggleTickMarkValuesOnly:)];
+    [onlyMarks sizeToFit];
+    [onlyMarks setFrameOrigin:CGPointMake(innerX, currentY)];
+    [sliderContent addSubview:onlyMarks];
+    currentY += 22.0;
+
+    var marksAbove = [CPCheckBox checkBoxWithTitle:@"Tick marks above the bar"];
+    [marksAbove setTarget:self];
+    [marksAbove setAction:@selector(toggleTickMarksAbove:)];
+    [marksAbove sizeToFit];
+    [marksAbove setFrameOrigin:CGPointMake(innerX, currentY)];
+    [sliderContent addSubview:marksAbove];
+    currentY += 22.0;
+
+    var continuous = [CPCheckBox checkBoxWithTitle:@"Continuous"];
+    [continuous setState:CPOnState];
+    [continuous setTarget:self];
+    [continuous setAction:@selector(toggleContinuous:)];
+    [continuous sizeToFit];
+    [continuous setFrameOrigin:CGPointMake(innerX, currentY)];
+    [sliderContent addSubview:continuous];
+    currentY += 30.0;
 
     var sliderBoxHeight = currentY + 15.0;
 
@@ -174,6 +250,44 @@
 
     [containerView setLeftColumn:sliderBox rightColumn:indicatorBox margin:margin];
     [self setView:containerView];
+}
+
+// --------------------------------------------------------------------------------
+// Tick marks
+// --------------------------------------------------------------------------------
+
+- (void)sliderMoved:(id)sender
+{
+    [_valueField setStringValue:[CPString stringWithFormat:@"%.1f", [sender doubleValue]]];
+}
+
+/*
+    0 removes the tick marks. Switching between none and some raised before the slider moved
+    onto its cell.
+*/
+- (void)changeTickMarkCount:(id)sender
+{
+    var count = [sender integerValue];
+
+    [_tickedSlider setNumberOfTickMarks:count];
+    [_tickCountField setStringValue:String(count)];
+    [self sliderMoved:_tickedSlider];
+}
+
+- (void)toggleTickMarkValuesOnly:(id)sender
+{
+    [_tickedSlider setAllowsTickMarkValuesOnly:[sender state] === CPOnState];
+    [self sliderMoved:_tickedSlider];
+}
+
+- (void)toggleTickMarksAbove:(id)sender
+{
+    [_tickedSlider setTickMarkPosition:[sender state] === CPOnState ? CPTickMarkPositionAbove : CPTickMarkPositionBelow];
+}
+
+- (void)toggleContinuous:(id)sender
+{
+    [_tickedSlider setContinuous:[sender state] === CPOnState];
 }
 
 @end
