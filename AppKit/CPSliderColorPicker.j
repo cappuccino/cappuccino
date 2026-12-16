@@ -224,6 +224,24 @@
     [_contentView addSubview:_saturationSlider];
     [_contentView addSubview:_brightnessSlider];
 
+    /*
+        2026-12-16: Each component's label takes its slider's frame top and height and centres
+        its text vertically, in place of fixed frames that put the letters, drawn at the top of
+        the frame, above the knob. CPTextField still draws centred text a few points above the
+        centre of its frame; that lies in the text field, not in this layout.
+    */
+    var labelsAndSliders = [[_redLabel, _redSlider], [_greenLabel, _greenSlider], [_blueLabel, _blueSlider],
+                            [_hueLabel, _hueSlider], [_saturationLabel, _saturationSlider], [_brightnessLabel, _brightnessSlider]];
+
+    for (var i = 0; i < labelsAndSliders.length; i++)
+    {
+        var label = labelsAndSliders[i][0],
+            slider = labelsAndSliders[i][1];
+
+        [label setVerticalAlignment:CPCenterVerticalTextAlignment];
+        [label setFrame:CGRectMake(CGRectGetMinX([label frame]), CGRectGetMinY([slider frame]), CGRectGetWidth([label frame]), CGRectGetHeight([slider frame]))];
+    }
+
     [_contentView addSubview:_hexLabel];
 }
 
