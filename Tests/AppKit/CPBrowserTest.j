@@ -44,6 +44,39 @@
 }
 
 /*
+    Selecting a branch in code shows its children in the next column, unselected, as in
+    canonical AppKit (macOS 27.3, by probe); selecting a leaf opens no column.
+*/
+- (void)testSelectingABranchShowsItsChildren
+{
+    [browser selectRow:0 inColumn:0];
+
+    [self assert:1 equals:[browser lastColumn]];
+    [self assert:".1.1" equals:[browser itemAtRow:0 inColumn:1]];
+    [self assert:-1 equals:[browser selectedRowInColumn:1]];
+}
+
+- (void)testSelectingALeafOpensNoColumn
+{
+    [browser selectRow:1 inColumn:0];
+
+    [self assert:0 equals:[browser lastColumn]];
+}
+
+- (void)testSelectingAnOpenBranchAgainClosesTheDeeperColumns
+{
+    [browser selectRow:0 inColumn:0];
+    [browser selectRow:1 inColumn:1];
+
+    [self assert:2 equals:[browser lastColumn]];
+
+    [browser selectRow:0 inColumn:0];
+
+    [self assert:1 equals:[browser lastColumn]];
+    [self assert:".1.1" equals:[browser itemAtRow:0 inColumn:1]];
+}
+
+/*
     The columns fill the visible height of the browser's scroll view. Where the theme
     gives a scroll view without a border a content inset, the visible height is the
     clip view's height, which is less than the browser's height.

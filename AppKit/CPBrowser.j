@@ -871,12 +871,25 @@ CPBrowserUserColumnResizing = 2;
 {
 }
 
+/*
+    2026-12-16: A click first changes the selection, which already opens the clicked branch's
+    column; the columns are rebuilt here only when they do not yet end at the clicked row, as
+    after a click on the row that was already selected, which changes no selection.
+*/
 - (void)_column:(unsigned)columnIndex clickedRow:(unsigned)rowIndex
 {
-    [self setLastColumn:columnIndex];
+    var expectedLastColumn = columnIndex;
 
-    if (rowIndex >= 0)
-        [self addColumn];
+    if (rowIndex >= 0 && [[_tableViews[columnIndex] selectedRowIndexes] count] === 1 && ![self isLeafItem:[self itemAtRow:rowIndex inColumn:columnIndex]])
+        expectedLastColumn = columnIndex + 1;
+
+    if ([self lastColumn] !== expectedLastColumn)
+    {
+        [self setLastColumn:columnIndex];
+
+        if (rowIndex >= 0)
+            [self addColumn];
+    }
 
     [self doClick:self];
 }
@@ -1091,6 +1104,21 @@ CPBrowserUserColumnResizing = 2;
     [self setLastColumn:column];
 
     [[self tableViewInColumn:column] selectRowIndexes:indexSet byExtendingSelection:NO];
+
+    /*
+        2026-12-16: A single selected branch shows its children in the next column, as in
+        canonical AppKit (macOS 27.3, by probe: -selectRow:inColumn: on a branch makes the next
+        column the last, unselected; on a leaf the selected column stays the last). The
+        browser removed the later columns and selected the row but opened no column, so a
+        selection made in code, such as a path control's choice, showed an empty column where
+        the branch's children belonged. -addColumn opens no column for a leaf.
+
+        The table's selection change comes back here through -tableViewSelectionDidChange:
+        while the table selects, and that inner call opens the column; the outer call opens
+        none when the column is already open, or it would open a stray column after it.
+    */
+    if ([indexSet count] === 1 && [self lastColumn] === column)
+        [self addColumn];
 
     [self _updateColumnsFocusState];
     [self scrollColumnToVisible:column];
