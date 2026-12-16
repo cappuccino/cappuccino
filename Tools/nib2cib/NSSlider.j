@@ -28,26 +28,37 @@
 
 @implementation CPSlider (CPCoding)
 
+/*
+    2026-12-16: CPSlider is a facade over a CPSliderCell, which holds the
+    range, the value and the tick marks. The converted slider gets a new
+    cell and sets it up through the slider's methods, from what NSSliderCell
+    holds. The range is set before the value, which it would otherwise
+    limit. The vertical setting is left to the slider's shape, as Interface
+    Builder sets it from the shape.
+*/
 - (id)NS_initWithCoder:(CPCoder)aCoder
 {
-    var cell = [aCoder decodeObjectForKey:@"NSCell"];
+    self = [super NS_initWithCoder:aCoder];
 
-    // We need to do these first or setObjectValue: will 0 anything we put in it.
-    _minValue = [cell minValue];
-    _maxValue = [cell maxValue];
+    if (self)
+        [self setCell:[[[[self class] cellClass] alloc] init]];
 
-    return [super NS_initWithCoder:aCoder];
+    return self;
 }
 
 - (void)NS_initWithCell:(NSCell)cell
 {
+    [self setMinValue:[cell minValue]];
+    [self setMaxValue:[cell maxValue]];
+    [self setSliderType:[cell sliderType]];
+    [self setNumberOfTickMarks:[cell numberOfTickMarks]];
+    [self setTickMarkPosition:[cell tickMarkPosition]];
+    [self setAltIncrementValue:[cell altIncrementValue]];
+
+    /* The value, continuity, font and control size, as for any control */
     [super NS_initWithCell:cell];
 
-    _altIncrementValue  = [cell altIncrementValue];
-    [self setSliderType:[cell sliderType]];
     [self setAllowsTickMarkValuesOnly:[cell allowsTickMarkValuesOnly]];
-    [self setTickMarkPosition:[cell tickMarkPosition]];
-    [self setNumberOfTickMarks:[cell numberOfTickMarks]];
     [self setEnabled:[cell isEnabled]];
 }
 
@@ -157,7 +168,7 @@
         self._minValue           = [aCoder decodeDoubleForKey:@"NSMinValue"];
         self._maxValue           = [aCoder decodeDoubleForKey:@"NSMaxValue"];
         self._altIncrementValue  = [aCoder decodeDoubleForKey:@"NSAltIncValue"];
-        self._isVertical         = [aCoder decodeBoolForKey:@"NSVertical"];
+        self._vertical           = [aCoder decodeBoolForKey:@"NSVertical"];
 
         self._sliderType               = [aCoder decodeIntForKey:@"NSSliderType"];
         self._allowsTickMarkValuesOnly = [aCoder decodeIntForKey:@"NSAllowsTickMarkValuesOnly"];
