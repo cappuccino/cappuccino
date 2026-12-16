@@ -77,6 +77,12 @@
     double                  _neutralValue;
     BOOL                    _hasNeutralValue;
     CPTintProminence        _tintProminence;
+
+    /* The frame in which the cell last drew or tracked */
+    CGRect                  _trackRect;
+
+    /* The number of tick marks last drawn, so that extra ones are hidden */
+    CPInteger               _drawnTickMarkCount;
 }
 
 /*!
@@ -127,6 +133,8 @@
     _neutralValue = 0.0;
     _hasNeutralValue = NO;
     _tintProminence = CPTintProminenceAutomatic;
+    _trackRect = CGRectMakeZero();
+    _drawnTickMarkCount = 0;
 
     [super setObjectValue:0.0];
 }
@@ -325,11 +333,52 @@
 }
 
 /*!
-    Returns the thickness of the knob along the bar.
+    Returns the thickness of the knob along the bar: the theme's knob size
+    in the control view, or 20 points, canonical AppKit's thickness at the
+    regular size, without a view.
 */
 - (float)knobThickness
 {
-    return 20.0;
+    var knobSize = [self _themeValueForAttribute:@"knob-size" inView:[self _themeView]];
+
+    if (!knobSize || knobSize.width <= 0.0 || knobSize.height <= 0.0)
+        return 20.0;
+
+    return [self isVertical] ? knobSize.height : knobSize.width;
+}
+
+// MARK: - Theme state
+
+/*
+    The cell's own settings choose the slider's theme states, in place of
+    those of the view: circular, vertical, with tick marks and the side they
+    are on, as the control set them before it moved onto its cell.
+*/
+- (ThemeState)_themeStateInView:(CPView)aView
+{
+    var state = [super _themeStateInView:aView]
+            .without(CPThemeStateVertical)
+            .without(CPThemeStateCircular)
+            .without(CPThemeStateTickedSlider)
+            .without(CPThemeStateAboveLeftTickedSlider)
+            .without(CPThemeStateBelowRightTickedSlider),
+        isCircular = _sliderType === CPSliderTypeCircular;
+
+    if (isCircular)
+        state = state.and(CPThemeStateCircular);
+
+    if ([self isVertical])
+        state = state.and(CPThemeStateVertical);
+
+    if (_numberOfTickMarks > 0)
+    {
+        state = state.and(CPThemeStateTickedSlider);
+
+        if (!isCircular)
+            state = state.and(_tickMarkPosition === CPTickMarkPositionAbove ? CPThemeStateAboveLeftTickedSlider : CPThemeStateBelowRightTickedSlider);
+    }
+
+    return state;
 }
 
 @end

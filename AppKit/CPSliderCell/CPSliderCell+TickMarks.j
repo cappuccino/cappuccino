@@ -42,6 +42,11 @@ function _CPSliderCellRaiseTickMarkRange(aCell, aSelectorName, anIndex)
     the range. The closest tick mark to a value halfway between two is the
     lower one, and a value outside the range goes to the nearer end. The
     count is kept as set, a negative one included, and counts as none.
+
+    A circular slider's tick marks go evenly round the dial, the first at
+    the smallest value; the largest value is the smallest again, so it has
+    no mark of its own, and a value goes to the closest mark round the dial.
+    Inferred from the dial, as the probe measured linear sliders only.
 */
 @implementation CPSliderCell (TickMarks)
 
@@ -110,6 +115,9 @@ function _CPSliderCellRaiseTickMarkRange(aCell, aSelectorName, anIndex)
     if (anIndex < 0 || anIndex >= count)
         _CPSliderCellRaiseTickMarkRange(self, @"tickMarkValueAtIndex:", anIndex);
 
+    if (_sliderType === CPSliderTypeCircular)
+        return _minValue + anIndex * (_maxValue - _minValue) / count;
+
     if (count === 1)
         return (_minValue + _maxValue) / 2.0;
 
@@ -125,16 +133,31 @@ function _CPSliderCellRaiseTickMarkRange(aCell, aSelectorName, anIndex)
     if (anIndex < 0 || anIndex >= _numberOfTickMarks)
         _CPSliderCellRaiseTickMarkRange(self, @"rectOfTickMarkAtIndex:", anIndex);
 
-    /* The geometry comes with the drawing */
-    return CGRectMakeZero();
+    return [self _tickMarkRects][anIndex];
 }
 
 /*!
     Returns the index of the tick mark at aPoint, in the control view, or
     CPNotFound if no tick mark is there.
 */
+/*
+    2026-12-16: Apple documents the closest tick mark to the point; the
+    probe, on a slider not yet drawn, found none near any point, which the
+    documentation does not allow, so the documentation decides.
+*/
 - (CPInteger)indexOfTickMarkAtPoint:(CGPoint)aPoint
 {
+    var count = _numberOfTickMarks;
+
+    if (count <= 0)
+        return CPNotFound;
+
+    var value = [self closestTickMarkValueToValue:[self _valueAtPoint:aPoint]];
+
+    for (var i = 0; i < count; i++)
+        if ([self tickMarkValueAtIndex:i] === value)
+            return i;
+
     return CPNotFound;
 }
 
@@ -148,6 +171,18 @@ function _CPSliderCellRaiseTickMarkRange(aCell, aSelectorName, anIndex)
 
     if (count <= 0)
         return aValue;
+
+    if (_sliderType === CPSliderTypeCircular)
+    {
+        var circularStep = (_maxValue - _minValue) / count;
+
+        if (circularStep === 0.0)
+            return _minValue;
+
+        var circularIndex = Math.ceil((aValue - _minValue) / circularStep - 0.5) % count;
+
+        return [self tickMarkValueAtIndex:circularIndex < 0 ? circularIndex + count : circularIndex];
+    }
 
     if (count === 1)
         return [self tickMarkValueAtIndex:0];

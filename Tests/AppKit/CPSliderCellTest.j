@@ -323,6 +323,166 @@
     [self assert:5.0 equals:[cell tickMarkValueAtIndex:1]];
 }
 
+// MARK: - Circular tick marks
+
+- (void)testACircularSlidersTickMarksGoEvenlyRoundTheDial
+{
+    var cell = [[CPSliderCell alloc] init];
+
+    [cell setSliderType:CPSliderTypeCircular];
+    [cell setNumberOfTickMarks:4];
+
+    [self assert:[0, 0.25, 0.5, 0.75] equals:[0, 1, 2, 3].map(function(i) { return [cell tickMarkValueAtIndex:i]; })];
+    [self assert:0.0 equals:[cell closestTickMarkValueToValue:0.9] message:@"the largest value is the smallest again"];
+}
+
+// MARK: - Geometry
+
+/*
+    A slider 100 points wide and 19 high, as the cell's control view, with a
+    bar 3 points thick, a knob 15 points square and tick marks 2 by 4: the
+    bar is centred at y 8, and the knob travels 85 points.
+*/
+- (CPSliderCell)cellInSlider
+{
+    var slider = [[CPSlider alloc] initWithFrame:CGRectMake(0.0, 0.0, 100.0, 19.0)],
+        cell = [[CPSliderCell alloc] init];
+
+    [slider setValue:3.0 forThemeAttribute:@"track-width"];
+    [slider setValue:CGSizeMake(15.0, 15.0) forThemeAttribute:@"knob-size"];
+    [slider setValue:CGSizeMake(2.0, 4.0) forThemeAttribute:@"tick-mark-size"];
+    [slider setValue:[CPColor grayColor] forThemeAttribute:@"knob-color"];
+    [slider setValue:[CPColor lightGrayColor] forThemeAttribute:@"track-color"];
+    [cell setControlView:slider];
+
+    return cell;
+}
+
+- (void)assertRect:(CGRect)anExpected equals:(CGRect)anActual message:(CPString)aMessage
+{
+    [self assert:CGStringFromRect(anExpected) equals:CGStringFromRect(anActual) message:aMessage];
+}
+
+- (void)testTheBarIsCentredAcrossTheFrame
+{
+    [self assertRect:CGRectMake(0.0, 8.0, 100.0, 3.0) equals:[[self cellInSlider] barRectFlipped:YES] message:@"bar"];
+}
+
+- (void)testTheKnobTravelsAlongTheBar
+{
+    var cell = [self cellInSlider];
+
+    [self assertRect:CGRectMake(0.0, 2.0, 15.0, 15.0) equals:[cell knobRectFlipped:YES] message:@"at the smallest value"];
+
+    [cell setDoubleValue:1.0];
+
+    [self assertRect:CGRectMake(85.0, 2.0, 15.0, 15.0) equals:[cell knobRectFlipped:YES] message:@"at the largest value"];
+}
+
+- (void)testTheKnobThicknessIsTheThemesKnobSize
+{
+    [self assert:15.0 equals:[[self cellInSlider] knobThickness]];
+}
+
+- (void)testTheBarFillsFromTheNeutralValueToTheValue
+{
+    var cell = [self cellInSlider];
+
+    [cell setDoubleValue:0.5];
+    [self assertRect:CGRectMake(0.0, 8.0, 50.0, 3.0) equals:[cell _filledBarRect] message:@"from the smallest value"];
+
+    [cell _setNeutralValue:0.75];
+    [self assertRect:CGRectMake(50.0, 8.0, 25.0, 3.0) equals:[cell _filledBarRect] message:@"from the neutral value"];
+}
+
+/*
+    With 5 tick marks below the bar, the marks stand under the knob's centre
+    at each of its 5 positions, and the bar moves up beside them.
+*/
+- (void)testTickMarksStandUnderTheKnobsCentres
+{
+    var cell = [self cellInSlider];
+
+    [cell setMaxValue:10.0];
+    [cell setNumberOfTickMarks:5];
+
+    [self assertRect:CGRectMake(7.0, 15.0, 2.0, 4.0) equals:[cell rectOfTickMarkAtIndex:0] message:@"first"];
+    [self assertRect:CGRectMake(28.0, 15.0, 2.0, 4.0) equals:[cell rectOfTickMarkAtIndex:1] message:@"second"];
+    [self assertRect:CGRectMake(0.0, 6.0, 100.0, 3.0) equals:[cell barRectFlipped:YES] message:@"bar beside the tick marks"];
+}
+
+- (void)testThePointUnderTheKnobsTravelGivesTheValue
+{
+    var cell = [self cellInSlider];
+
+    [self assert:0.5 equals:[cell _valueAtPoint:CGPointMake(50.0, 9.0)]];
+    [self assert:0.0 equals:[cell _valueAtPoint:CGPointMake(-20.0, 9.0)]];
+    [self assert:1.0 equals:[cell _valueAtPoint:CGPointMake(200.0, 9.0)]];
+}
+
+- (void)testTheTickMarkAtAPointIsTheClosest
+{
+    var cell = [self cellInSlider];
+
+    [cell setMaxValue:10.0];
+    [cell setNumberOfTickMarks:5];
+
+    [self assert:1 equals:[cell indexOfTickMarkAtPoint:CGPointMake(30.0, 9.0)]];
+}
+
+- (void)testTheCellsSettingsChooseTheThemeStates
+{
+    var cell = [self cellInSlider],
+        view = [cell controlView];
+
+    [cell setNumberOfTickMarks:3];
+    [cell setTickMarkPosition:CPTickMarkPositionAbove];
+
+    var state = [cell _themeStateInView:view];
+
+    [self assertTrue:state.hasThemeState(CPThemeStateTickedSlider)];
+    [self assertTrue:state.hasThemeState(CPThemeStateAboveLeftTickedSlider)];
+    [self assertFalse:state.hasThemeState(CPThemeStateVertical)];
+
+    [cell setVertical:YES];
+
+    [self assertTrue:[cell _themeStateInView:view].hasThemeState(CPThemeStateVertical)];
+}
+
+// MARK: - Drawing
+
+- (void)testDrawingPlacesTheKnobAndRecordsTheTrackRect
+{
+    var cell = [self cellInSlider],
+        view = [cell controlView];
+
+    [cell setDoubleValue:1.0];
+    [cell drawWithFrame:[view bounds] inView:view];
+
+    var knob = [view _cellDrawingElement:@"knob" forCell:cell];
+
+    [self assertNotNull:knob];
+    [self assert:@"85px" equals:knob.style.left];
+    [self assertRect:[view bounds] equals:[cell trackRect] message:@"track rect"];
+}
+
+- (void)testABarWithTickMarksIsNotFilledUnlessItsProminenceSaysSo
+{
+    var cell = [self cellInSlider];
+
+    [self assertTrue:[cell _fillsBar] message:@"no tick marks"];
+
+    [cell setNumberOfTickMarks:3];
+    [self assertFalse:[cell _fillsBar] message:@"tick marks, automatic"];
+
+    [cell _setTintProminence:CPTintProminencePrimary];
+    [self assertTrue:[cell _fillsBar] message:@"tick marks, primary"];
+
+    [cell _setTintProminence:CPTintProminenceNone];
+    [cell setNumberOfTickMarks:0];
+    [self assertFalse:[cell _fillsBar] message:@"no prominence"];
+}
+
 // MARK: - Coding and copying
 
 - (void)testCodingKeepsEverySetting
