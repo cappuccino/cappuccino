@@ -588,6 +588,84 @@
     [self assert:@"a/b/c" equals:[control objectValue]];
 }
 
+// MARK: - Keyboard
+
+- (CPEvent)keyEvent:(CPString)aCharacter code:(int)aCode
+{
+    return [CPEvent keyEventWithType:CPKeyDown location:CGPointMakeZero() modifierFlags:0 timestamp:0 windowNumber:0 context:nil characters:aCharacter charactersIgnoringModifiers:aCharacter isARepeat:NO keyCode:aCode];
+}
+
+- (void)testAnEnabledControlTakesFocus
+{
+    var control = [self control];
+
+    [self assertTrue:[control acceptsFirstResponder]];
+
+    [control setEnabled:NO];
+    [self assertFalse:[control acceptsFirstResponder]];
+}
+
+- (void)testSpaceInTheStandardStyleSendsTheActionWithNoClickedItem
+{
+    var control = [self popUpControl],
+        target = [_CPPathControlTestTarget new];
+
+    [control setPathStyle:CPPathStyleStandard];
+    [control setObjectValue:@"a/b/c"];
+    [control setTarget:target];
+    [control setAction:@selector(pathAction:)];
+
+    [control keyDown:[self keyEvent:@" " code:49]];
+
+    [self assert:[@"action null"] equals:[target log]];
+}
+
+- (void)testReturnInTheStandardStyleSendsNothing
+{
+    var control = [self popUpControl],
+        target = [_CPPathControlTestTarget new];
+
+    [control setPathStyle:CPPathStyleStandard];
+    [control setObjectValue:@"a/b/c"];
+    [control setTarget:target];
+    [control setAction:@selector(pathAction:)];
+
+    [control keyDown:[self keyEvent:@"\r" code:36]];
+
+    [self assert:[] equals:[target log]];
+}
+
+- (void)testSpaceInThePopUpStyleOpensTheMenu
+{
+    var control = [self popUpControl],
+        target = [_CPPathControlTestTarget new];
+
+    [control setObjectValue:@"a/b/c"];
+    [control setTarget:target];
+    [control setAction:@selector(pathAction:)];
+    [control setDelegate:target];
+
+    [control keyDown:[self keyEvent:@" " code:49]];
+
+    [self assert:[@"c", @"b", @"a"] equals:[self titlesOfMenu:[target menu]].slice(2)];
+    [self assert:[] equals:[target log]];
+}
+
+- (void)testSpaceInADisabledControlDoesNothing
+{
+    var control = [self popUpControl],
+        target = [_CPPathControlTestTarget new];
+
+    [control setPathStyle:CPPathStyleStandard];
+    [control setTarget:target];
+    [control setAction:@selector(pathAction:)];
+    [control setEnabled:NO];
+
+    [control keyDown:[self keyEvent:@" " code:49]];
+
+    [self assert:[] equals:[target log]];
+}
+
 // MARK: - Tracking
 
 /*

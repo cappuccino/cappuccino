@@ -6681,6 +6681,12 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
     title 4 points further in than the component's own inset. The chevrons
     take the label colour. The mini and large chevrons are not measured:
     mini takes the small size and large the regular one.
+
+    2026-12-16: The focus ring surrounds the whole control while it is first
+    responder in the key window, in either style, as in canonical AppKit
+    (macOS 27.3, by hand probe). Its weight is that of Aristo3's other
+    focus rings (the text field's bezel): a one-point blue line with a
+    two-point glow, rounded.
 */
 + (CPPathControl)themedPathControl
 {
@@ -6693,6 +6699,15 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
         upDownSmallDisabled = A3MaskIconOfSize(svgUpDownChevrons, A3CPColorInactiveText, CGSizeMake(6, 9)),
         hudUpDown = A3MaskIconOfSize(svgUpDownChevrons, [CPColor whiteColor], CGSizeMake(8, 12)),
         hudUpDownSmall = A3MaskIconOfSize(svgUpDownChevrons, [CPColor whiteColor], CGSizeMake(6, 9)),
+        focusRing = [CPColor colorWithCSSDictionary:@{
+                                                      @"background-color": @"transparent",
+                                                      @"border-color": A3ColorBorderBlue,
+                                                      @"border-style": @"solid",
+                                                      @"border-width": @"1px",
+                                                      @"border-radius": @"4px",
+                                                      @"box-sizing": @"border-box",
+                                                      @"box-shadow": @"0px 0px 2px 0px rgb(59,127,202)"
+                                                     }],
 
         themedPathControlValues =
         [
@@ -6729,7 +6744,9 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
          [@"pop-up-indicator-image",    upDownSmallDisabled,                        [CPThemeStateControlSizeMini, CPThemeStateDisabled]],
          [@"pop-up-indicator-image",    hudUpDown,                                  CPThemeStateHUD],
          [@"pop-up-indicator-image",    hudUpDownSmall,                             [CPThemeStateControlSizeSmall, CPThemeStateHUD]],
-         [@"pop-up-indicator-image",    hudUpDownSmall,                             [CPThemeStateControlSizeMini, CPThemeStateHUD]]
+         [@"pop-up-indicator-image",    hudUpDownSmall,                             [CPThemeStateControlSizeMini, CPThemeStateHUD]],
+
+         [@"focus-ring-color",          focusRing,                                  [CPThemeStateFirstResponder, CPThemeStateKeyWindow]]
         ];
 
     [self registerThemeValues:themedPathControlValues forView:pathControl];

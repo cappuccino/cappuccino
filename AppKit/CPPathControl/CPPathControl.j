@@ -90,7 +90,9 @@
     separator's image, and the width a shortened component keeps. For the
     pop-up style: the control's height, the width after the last component
     that ends in the pop-up indicator, the indicator's distance from the
-    right edge, its image, and how much further in the title is drawn.
+    right edge, its image, and how much further in the title is drawn. The
+    focus ring's colour, which surrounds the whole control while it is
+    first responder in the key window.
 */
 + (CPDictionary)themeAttributes
 {
@@ -105,7 +107,8 @@
             @"pop-up-indicator-width": 0.0,
             @"pop-up-indicator-margin": 0.0,
             @"pop-up-indicator-image": [CPNull null],
-            @"pop-up-title-offset": 0.0
+            @"pop-up-title-offset": 0.0,
+            @"focus-ring-color": [CPNull null]
         };
 }
 
@@ -201,6 +204,48 @@
 */
 - (void)_cell:(CPCell)aCell didStopTrackingWithResult:(BOOL)aResult mouseIsUp:(BOOL)mouseIsUp
 {
+}
+
+// MARK: - Keyboard
+
+/*
+    2026-12-16: The keyboard, after canonical AppKit (macOS 27.3, by hand
+    probe, with keyboard navigation on):
+    - The control takes focus, in either style; the focus ring surrounds the
+      whole control, not one component.
+    - In the standard style, Space sends the action with no clicked item.
+      The arrow keys do not move between components, and Return does
+      nothing.
+    - In the pop-up style, Space opens the menu, which the keyboard then
+      operates; a choice sends the action with the chosen component as the
+      clicked item. The arrow keys and Escape do nothing while the menu is
+      closed.
+    Canonical AppKit lets the control take focus only while keyboard
+    navigation is on, a system setting a browser does not expose; the
+    control takes focus whenever it is enabled, as CPSwitch does.
+*/
+
+/*!
+    Returns YES if the control is enabled and its cell does not refuse
+    first responder status.
+*/
+- (BOOL)acceptsFirstResponder
+{
+    return [self isEnabled] && [_cell acceptsFirstResponder];
+}
+
+- (void)keyDown:(CPEvent)anEvent
+{
+    if ([anEvent charactersIgnoringModifiers] !== CPSpaceFunctionKey || ![self isEnabled])
+    {
+        [super keyDown:anEvent];
+        return;
+    }
+
+    if ([_cell pathStyle] === CPPathStylePopUp)
+        [_cell _popUpMenuWithFrame:[self bounds] inView:self];
+    else
+        [self sendAction:[self action] to:[self target]];
 }
 
 /*!

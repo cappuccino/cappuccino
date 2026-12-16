@@ -726,6 +726,7 @@ var CPPathCellChooseTitle = @"Choose…";
 - (void)_drawPathWithFrame:(CGRect)aFrame inView:(CPView)aView
 {
     [self _drawBackgroundWithFrame:aFrame inView:aView];
+    [self _drawFocusRingWithFrame:aFrame inView:aView];
 
     var cells = _pathComponentCells,
         count = cells.length,
@@ -811,6 +812,37 @@ var CPPathCellChooseTitle = @"Choose…";
     }
     else
         _CPCellApplyPlainColor(element, _backgroundColor, YES); /* fills, as a bezel does */
+}
+
+/*
+    Draws the focus ring around the whole frame, in the theme's
+    "focus-ring-color", which a theme gives for the first responder in the
+    key window; hides it otherwise. Canonical AppKit rings the whole
+    control, in either style (macOS 27.3, by hand probe).
+*/
+- (void)_drawFocusRingWithFrame:(CGRect)aFrame inView:(CPView)aView
+{
+    var color = [self _themeValueForAttribute:@"focus-ring-color" inView:aView];
+
+    if (!color)
+    {
+        _CPCellHideElement([aView _cellDrawingElement:@"focus-ring" forCell:self]);
+        return;
+    }
+
+    var element = [aView _cellDrawingElement:@"focus-ring" forCell:self tagName:@"div"];
+
+    _CPCellRestoreCSSColor(element);
+    _CPCellSetElementFrame(element, aFrame);
+
+    if ([color isCSSBased])
+    {
+        element.style.background = "";
+        element.style.border = "";
+        _CPCellApplyCSSColor(element, color, aView);
+    }
+    else
+        _CPCellApplyPlainColor(element, color, NO);
 }
 
 /*
