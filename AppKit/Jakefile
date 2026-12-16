@@ -54,7 +54,7 @@ subtasks (["Themes"], ["clean", "clobber"]);
 // Autolayout Engine
 task ("Kiwi", function() {
     colorPrint("Building Autolayout engine", "magenta");
-    childProcess.execSync('npm run build-iife', { cwd:"Autolayout/kiwi"});
+    childProcess.execSync('npm install && npm run build-iife', { cwd:"Autolayout/kiwi"});
 });
 
 task ("Theme", [$BUILD_CJS_CAPPUCCINO_APPKIT], function()
