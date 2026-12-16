@@ -9,6 +9,8 @@
 
 @import <AppKit/AppKit.j>
 
+@class _CPSliderCellTestTarget
+
 @implementation CPSliderCellTest : OJTestCase
 {
 }
@@ -483,6 +485,128 @@
     [self assertFalse:[cell _fillsBar] message:@"no prominence"];
 }
 
+// MARK: - Tracking
+
+- (CPEvent)event:(CPEventType)aType at:(float)x
+{
+    return [CPEvent mouseEventWithType:aType location:CGPointMake(x, 9.0) modifierFlags:0 timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:0];
+}
+
+/*
+    Tracks a press at x in the cell's slider, the drags at each of xs, and a
+    release at the last point.
+*/
+- (void)track:(CPSliderCell)aCell from:(float)x through:(CPArray)xs
+{
+    var view = [aCell controlView];
+
+    [aCell trackMouse:[self event:CPLeftMouseDown at:x] inRect:[view bounds] ofView:view untilMouseUp:YES];
+
+    for (var i = 0; i < xs.length; i++)
+        [CPApp sendEvent:[self event:CPLeftMouseDragged at:xs[i]]];
+
+    [CPApp sendEvent:[self event:CPLeftMouseUp at:xs.length ? xs[xs.length - 1] : x]];
+}
+
+- (CPSliderCell)trackedCellWithTarget:(_CPSliderCellTestTarget)aTarget
+{
+    var cell = [self cellInSlider];
+
+    [cell setTarget:aTarget];
+    [cell setAction:@selector(sliderAction:)];
+
+    return cell;
+}
+
+- (void)testAPressOnTheBarMovesTheKnobThere
+{
+    var target = [_CPSliderCellTestTarget new],
+        cell = [self trackedCellWithTarget:target];
+
+    [self track:cell from:50.0 through:[]];
+
+    [self assert:0.5 equals:[cell doubleValue]];
+}
+
+/*
+    The knob is taken 4.5 points left of its centre, so a drag to 45.5 puts
+    its centre at 50, the middle of its travel.
+*/
+- (void)testTheKnobKeepsWhereItWasTaken
+{
+    var cell = [self trackedCellWithTarget:[_CPSliderCellTestTarget new]];
+
+    [self track:cell from:3.0 through:[20.0, 45.5]];
+
+    [self assert:0.5 equals:[cell doubleValue]];
+}
+
+- (void)testAContinuousCellSendsItsActionOnPressDragAndRelease
+{
+    var target = [_CPSliderCellTestTarget new],
+        cell = [self trackedCellWithTarget:target];
+
+    [self track:cell from:50.0 through:[60.0, 70.0]];
+
+    [self assert:4 equals:[target count] message:@"press, two drags, release"];
+}
+
+- (void)testTheValueFollowsThePointerEvenWithoutContinuity
+{
+    var target = [_CPSliderCellTestTarget new],
+        cell = [self trackedCellWithTarget:target];
+
+    [cell setContinuous:NO];
+    [self track:cell from:20.0 through:[50.0]];
+
+    [self assert:0.5 equals:[cell doubleValue]];
+    [self assert:2 equals:[target count] message:@"press and release only"];
+}
+
+- (void)testWithTickMarkValuesOnlyTheValueGoesFromTickMarkToTickMark
+{
+    var cell = [self trackedCellWithTarget:[_CPSliderCellTestTarget new]];
+
+    [cell setMaxValue:10.0];
+    [cell setNumberOfTickMarks:5];
+    [cell setAllowsTickMarkValuesOnly:YES];
+
+    [self track:cell from:50.0 through:[33.0]];
+
+    [self assert:2.5 equals:[cell doubleValue]];
+}
+
+- (void)testTheKnobIsHighlightedWhileTracked
+{
+    var cell = [self trackedCellWithTarget:[_CPSliderCellTestTarget new]],
+        view = [cell controlView];
+
+    [cell trackMouse:[self event:CPLeftMouseDown at:50.0] inRect:[view bounds] ofView:view untilMouseUp:YES];
+    [self assertTrue:[cell isHighlighted]];
+
+    [CPApp sendEvent:[self event:CPLeftMouseUp at:50.0]];
+    [self assertFalse:[cell isHighlighted]];
+}
+
+- (void)testTheTargetIsToldWhenTheSliderFinishes
+{
+    var target = [_CPSliderCellTestTarget new],
+        cell = [self trackedCellWithTarget:target];
+
+    [self track:cell from:50.0 through:[]];
+
+    [self assert:[cell controlView] same:[target finishedSender]];
+}
+
+- (void)testTrackingRecordsTheTrackRect
+{
+    var cell = [self trackedCellWithTarget:[_CPSliderCellTestTarget new]];
+
+    [self track:cell from:50.0 through:[]];
+
+    [self assertRect:CGRectMake(0.0, 0.0, 100.0, 19.0) equals:[cell trackRect] message:@"track rect"];
+}
+
 // MARK: - Coding and copying
 
 - (void)testCodingKeepsEverySetting
@@ -564,6 +688,24 @@
     [self assertNull:[cell _trackFillColor]];
     [self assert:[cell minValue] equals:[cell _neutralValue]];
     [self assert:CPTintProminenceAutomatic equals:[cell _tintProminence]];
+}
+
+@end
+
+@implementation _CPSliderCellTestTarget : CPObject
+{
+    int     _count          @accessors(readonly, property=count);
+    id      _finishedSender @accessors(readonly, property=finishedSender);
+}
+
+- (void)sliderAction:(id)aSender
+{
+    _count = (_count || 0) + 1;
+}
+
+- (void)sliderDidFinish:(id)aSender
+{
+    _finishedSender = aSender;
 }
 
 @end

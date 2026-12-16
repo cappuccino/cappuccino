@@ -32,5 +32,6 @@
 @import "CPSliderCell+TickMarks.j"
 @import "CPSliderCell+Geometry.j"
 @import "CPSliderCell+Drawing.j"
+@import "CPSliderCell+Tracking.j"
 @import "CPSliderCell+ControlSupport.j"
 @import "CPSliderCell+Coding.j"

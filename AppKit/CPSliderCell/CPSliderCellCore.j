@@ -83,6 +83,12 @@
 
     /* The number of tick marks last drawn, so that extra ones are hidden */
     CPInteger               _drawnTickMarkCount;
+
+    /* While tracking: where the pointer took the knob, from its centre, and
+       whether the knob is held at a tick mark, and where */
+    CGSize                  _dragOffset;
+    BOOL                    _stickingOnTickMark;
+    float                   _affinityPoint;
 }
 
 /*!
@@ -135,6 +141,9 @@
     _tintProminence = CPTintProminenceAutomatic;
     _trackRect = CGRectMakeZero();
     _drawnTickMarkCount = 0;
+    _dragOffset = CGSizeMakeZero();
+    _stickingOnTickMark = NO;
+    _affinityPoint = 0.0;
 
     [super setObjectValue:0.0];
 }
