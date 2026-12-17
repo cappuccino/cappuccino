@@ -36,6 +36,23 @@ var fs = require("fs"),
     DropInBaseline = nil,
     DropInCurrent = nil;
 
+/*
+    2026-12-17: Deliberate changes to the drop-in contract. The test checks
+    these values in place of the ones that the baseline recorded from main.
+    Text fields draw through their cells, as in canonical AppKit: a field's
+    background colour is the text background colour until one is set, and a
+    field has a bezel or a border, not both, so a combo box and a search
+    field, which are bezeled, are not bordered.
+*/
+var DropInTextBackgroundColor = "CPColor:rgba(255, 255, 255, 1)",
+    DropInConstructionChanges = {
+        "CPComboBox":           { "backgroundColor": DropInTextBackgroundColor, "isBordered": "false" },
+        "CPSearchField":        { "backgroundColor": DropInTextBackgroundColor, "isBordered": "false" },
+        "CPSecureTextField":    { "backgroundColor": DropInTextBackgroundColor },
+        "CPTextField":          { "backgroundColor": DropInTextBackgroundColor },
+        "CPTokenField":         { "backgroundColor": DropInTextBackgroundColor }
+    };
+
 @implementation DropInBaselineTest : OJTestCase
 
 - (void)setUp
@@ -144,9 +161,11 @@ var fs = require("fs"),
             continue;
         }
 
+        var changes = DropInConstructionChanges[className] || {};
+
         for (var key in expected)
         {
-            var expectedValue = String(expected[key]),
+            var expectedValue = String(changes.hasOwnProperty(key) ? changes[key] : expected[key]),
                 currentValue = String(current[key]);
 
             /*

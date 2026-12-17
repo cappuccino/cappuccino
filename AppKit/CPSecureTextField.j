@@ -21,6 +21,7 @@
  */
 
 @import "CPTextField.j"
+@import "CPSecureTextFieldCell.j"
 
 
 /*!
@@ -28,6 +29,15 @@
 */
 @implementation CPSecureTextField : CPTextField
 {
+}
+
+/*!
+    Returns the class of the cell that a new secure text field uses:
+    CPSecureTextFieldCell.
+*/
++ (Class)cellClass
+{
+    return [CPSecureTextFieldCell class];
 }
 
 - (BOOL)isSecure

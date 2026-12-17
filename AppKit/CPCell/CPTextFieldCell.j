@@ -34,6 +34,12 @@
 @global CPTextDidChangeNotification
 
 /*
+    The character drawn in place of each character of the text of a secure
+    field: U+2022 BULLET, as CPTextField draws it.
+*/
+var CPTextFieldCellSecureTextBullet = "\u2022";
+
+/*
     Puts the background element of a text field cell in the bezel element
     while the bezel shows, and back in the view's element, just above the
     bezel, when it does not. Without a DOM the elements have no parents.
@@ -91,6 +97,10 @@ function _CPTextFieldCellPlaceBackground(aBackground, aBezel, isInBezel)
 
     /* The control view that edits the text itself, without a field editor */
     CPView                  _textEditingControlView;
+
+    /* Settings from CPTextField; see -_setDrawsSecureText: */
+    BOOL                    _drawsSecureText;
+    BOOL                    _fontFollowsControlSize;
 }
 
 /*
@@ -302,7 +312,13 @@ function _CPTextFieldCellPlaceBackground(aBackground, aBezel, isInBezel)
 */
 - (CPString)_titleString
 {
-    return [self _showsPlaceholder] ? [self _placeholderText] : [super _titleString];
+    if ([self _showsPlaceholder])
+        return [self _placeholderText];
+
+    if (_drawsSecureText)
+        return Array(([self stringValue] || @"").length + 1).join(CPTextFieldCellSecureTextBullet);
+
+    return [super _titleString];
 }
 
 /*
@@ -332,6 +348,56 @@ function _CPTextFieldCellPlaceBackground(aBackground, aBezel, isInBezel)
         return _textColor;
 
     return [super _textColorInView:aView];
+}
+
+// MARK: - Settings from CPTextField
+
+/*
+    Sets whether the cell draws a bullet for each character of its text,
+    for -[CPTextField setSecure:].
+
+    2026-12-17: CPTextField can hide the text of any field with -setSecure:,
+    which canonical AppKit's NSTextField does not have; canonical AppKit
+    hides text with NSSecureTextField and its cell. A text field that draws
+    through its cell keeps that setting working through this one.
+*/
+- (void)_setDrawsSecureText:(BOOL)flag
+{
+    _drawsSecureText = !!flag;
+    [self _updateControlView];
+}
+
+/*
+    Sets whether the font that the cell falls back on, when neither the
+    cell nor the theme gives one, is the system font for the cell's control
+    size.
+
+    2026-12-17: Canonical AppKit documents that a cell's control size does
+    not change its font, so CPCell falls back on the system font at the
+    default size. CPControl falls back on the system font for its control
+    size, and Cappuccino's themes rely on it: Aristo3 gives a text field no
+    font outside tables, so a small field draws its text small. A text
+    field that draws through its cell keeps that.
+*/
+- (void)_setFontFollowsControlSize:(BOOL)flag
+{
+    _fontFollowsControlSize = !!flag;
+    [self _updateControlView];
+}
+
+/*!
+    Returns the font of the cell: the font set on the cell, or the theme
+    font of the view, or the system font, at the default size or at the
+    size for the cell's control size (see -_setFontFollowsControlSize:).
+*/
+- (CPFont)font
+{
+    if (!_fontFollowsControlSize || [self type] !== CPTextCellType)
+        return [super font];
+
+    return _font
+        || [self _themeValueForAttribute:@"font" inView:[self _themeView]]
+        || [CPFont systemFontForControlSize:[self controlSize]];
 }
 
 // MARK: - Theme state

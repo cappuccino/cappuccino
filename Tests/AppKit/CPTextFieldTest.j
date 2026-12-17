@@ -1,4 +1,4 @@
-@import <AppKit/CPTextField.j>
+@import <AppKit/AppKit.j>
 
 
 @implementation CPTextFieldTest : OJTestCase
@@ -155,6 +155,161 @@
     [field setThemeState:CPThemeStateTableDataView];
 
     [self assertNull:[field menuForEvent:nil]];
+}
+
+// MARK: - Cell
+
+- (CPTextField)field
+{
+    return [[CPTextField alloc] initWithFrame:CGRectMake(0.0, 0.0, 100.0, 24.0)];
+}
+
+- (void)testATextFieldHasATextFieldCell
+{
+    var field = [self field];
+
+    [self assertTrue:[[field cell] isKindOfClass:CPTextFieldCell] message:@"class"];
+    [self assert:field same:[[field cell] controlView] message:@"control view"];
+}
+
+- (void)testASecureTextFieldHasASecureTextFieldCell
+{
+    var field = [[CPSecureTextField alloc] initWithFrame:CGRectMake(0.0, 0.0, 100.0, 24.0)];
+
+    [self assertTrue:[[field cell] isKindOfClass:CPSecureTextFieldCell]];
+}
+
+- (void)testTheFieldsSettingsAreItsCells
+{
+    var field = [self field],
+        cell = [field cell];
+
+    [field setEditable:YES];
+    [field setBezelStyle:CPTextFieldRoundedBezel];
+    [field setPlaceholderString:@"Search"];
+    [field setDrawsBackground:YES];
+    [field setBackgroundColor:[CPColor yellowColor]];
+    [field setTextColor:[CPColor blueColor]];
+
+    [self assertTrue:[cell isEditable] message:@"editable"];
+    [self assert:CPTextFieldRoundedBezel equals:[cell bezelStyle] message:@"bezel style"];
+    [self assert:@"Search" equals:[cell placeholderString] message:@"placeholder"];
+    [self assertTrue:[cell drawsBackground] message:@"draws background"];
+    [self assert:[CPColor yellowColor] equals:[cell backgroundColor] message:@"background colour"];
+    [self assert:[CPColor blueColor] equals:[cell textColor] message:@"text colour"];
+}
+
+- (void)testABezelRemovesTheBorderAndTheThemeStatesFollow
+{
+    var field = [self field];
+
+    [field setBordered:YES];
+    [field setBezeled:YES];
+    [field setBezelStyle:CPTextFieldRoundedBezel];
+    [field setEditable:YES];
+
+    [self assertTrue:[field isBezeled] message:@"bezeled"];
+    [self assertFalse:[field isBordered] message:@"bordered"];
+    [self assertTrue:[field hasThemeState:CPThemeStateBezeled] message:@"bezeled state"];
+    [self assertFalse:[field hasThemeState:CPThemeStateBordered] message:@"bordered state"];
+    [self assertTrue:[field hasThemeState:CPTextFieldStateRounded] message:@"rounded state"];
+    [self assertTrue:[field hasThemeState:CPThemeStateEditable] message:@"editable state"];
+}
+
+- (void)testTheValueReachesTheCell
+{
+    var field = [self field];
+
+    [field setStringValue:@"Text"];
+    [self assert:@"Text" equals:[[field cell] stringValue] message:@"string"];
+
+    [field setIntegerValue:3];
+    [self assert:@"3" equals:[[field cell] stringValue] message:@"integer"];
+}
+
+- (void)testAValueSetOnTheCellBecomesTheFields
+{
+    var field = [self field];
+
+    [[field cell] setStringValue:@"Cell"];
+
+    [self assert:@"Cell" equals:[field stringValue]];
+}
+
+- (void)testTheFieldDrawsThroughItsCell
+{
+    var field = [self field];
+
+    [field setStringValue:@"Text"];
+    [field layoutSubviews];
+
+    [self assert:@"Text" equals:[field _cellDrawingElement:@"title" forCell:[field cell]].textContent];
+}
+
+- (void)testASecureFieldDrawsBullets
+{
+    var field = [self field];
+
+    [field setSecure:YES];
+    [field setStringValue:@"abc"];
+    [field layoutSubviews];
+
+    [self assert:@"\u2022\u2022\u2022" equals:[field _cellDrawingElement:@"title" forCell:[field cell]].textContent];
+}
+
+- (void)testAnEditingFieldTellsItsCell
+{
+    var field = [self field];
+
+    [field _setEditingState:YES];
+    [self assert:field same:[[field cell] _textEditingControlView] message:@"editing"];
+
+    [field _setEditingState:NO];
+    [self assertNull:[[field cell] _textEditingControlView] message:@"not editing"];
+}
+
+- (void)testASearchFieldKeepsItsOwnDrawing
+{
+    var field = [[CPSearchField alloc] initWithFrame:CGRectMake(0.0, 0.0, 100.0, 24.0)];
+
+    [field setStringValue:@"Text"];
+    [field layoutSubviews];
+
+    [self assertNull:[field _cellDrawingElement:@"title" forCell:[field cell]]];
+}
+
+- (void)testAFieldThatDrawsThroughItsCellDoesNotClip
+{
+    [self assertFalse:[[self field] clipsToBounds] message:@"text field"];
+    [self assertTrue:[[[CPSearchField alloc] initWithFrame:CGRectMake(0.0, 0.0, 100.0, 24.0)] clipsToBounds] message:@"search field"];
+}
+
+- (void)testASmallFieldFallsBackOnTheSmallSystemFont
+{
+    var field = [self field];
+
+    [field setControlSize:CPSmallControlSize];
+
+    [self assert:[CPFont systemFontForControlSize:CPSmallControlSize] equals:[field font]];
+}
+
+- (void)testCodingKeepsTheCellsSettingsAndValue
+{
+    var field = [self field];
+
+    [field setStringValue:@"Text"];
+    [field setPlaceholderString:@"Search"];
+    [field setBezeled:YES];
+    [field setEditable:YES];
+
+    var decoded = [CPKeyedUnarchiver unarchiveObjectWithData:[CPKeyedArchiver archivedDataWithRootObject:field]];
+
+    [self assert:decoded same:[[decoded cell] controlView] message:@"control view"];
+    [self assert:@"Text" equals:[decoded stringValue] message:@"value"];
+    [self assert:@"Search" equals:[decoded placeholderString] message:@"placeholder"];
+    [self assertTrue:[decoded isBezeled] message:@"bezeled"];
+    [self assertTrue:[decoded isEditable] message:@"editable"];
+    [self assertTrue:[decoded hasThemeState:CPThemeStateBezeled] message:@"bezeled state"];
 }
 
 @end

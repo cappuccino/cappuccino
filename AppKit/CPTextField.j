@@ -24,6 +24,7 @@
 @import "CPStringDrawing.j"
 @import "CPCompatibility.j"
 @import "CPText.j"
+@import "CPTextFieldCell.j"
 @import "CPWindow_Constants.j"
 @import "_CPImageAndTextView.j"
 
@@ -151,28 +152,23 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 @implementation CPTextField : CPControl
 {
+    CPTextFieldCell             _cell;
+    BOOL                        _isUpdatingCellValue;
+
     BOOL                        _isEditing;
 
-    BOOL                        _isEditable;
-    BOOL                        _isSelectable;
     BOOL                        _isSecure;
     BOOL                        _willBecomeFirstResponderByClick;
     BOOL                        _invokedByUserEvent;
     CPRange                     _contextMenuSelectedRange;
 
-    BOOL                        _drawsBackground;
-
-    CPColor                     _textFieldBackgroundColor;
-
-    CPString                    _placeholderString;
+    /* The text shown, and edited in the DOM input element */
     CPString                    _stringValue;
 
     id <CPTextFieldDelegate>    _delegate;
     unsigned                    _implementedDelegateMethods;
 
-    // NS-style Display Properties
-    CPTextFieldBezelStyle       _bezelStyle;
-    BOOL                        _isBordered;
+    /* Settings of the DOM input element in which the field edits */
     BOOL                        _usesSingleLineMode;
     BOOL                        _wraps;
     BOOL                        _scrolls;
@@ -277,6 +273,30 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
         };
 }
 
+/*!
+    Returns the class of the cell that a new text field uses:
+    CPTextFieldCell.
+*/
++ (Class)cellClass
+{
+    return [CPTextFieldCell class];
+}
+
+/*
+    Returns YES if the text field draws through its cell, and NO if it lays
+    out the subviews that drew it before it had a cell.
+
+    2026-12-17: CPSearchField, CPTokenField and the date picker's fields
+    lay out the "content-view" subview themselves, or add to the layout of
+    CPTextField. They keep that drawing until each moves onto a cell of its
+    own, as canonical AppKit's NSSearchFieldCell, NSTokenFieldCell and
+    NSDatePickerCell; they return NO.
+*/
++ (BOOL)_drawsWithCell
+{
+    return YES;
+}
+
 
 // MARK: -
 // MARK: Control Size
@@ -284,6 +304,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 - (void)setControlSize:(CPControlSize)aControlSize
 {
     [super setControlSize:aControlSize];
+    [_cell setControlSize:aControlSize];
 
     if ([self isBezeled])
         [self _sizeToControlSize];
@@ -405,6 +426,9 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 
     if (self)
     {
+        [self setCell:[[[[self class] cellClass] alloc] initTextCell:@""]];
+        [self _setUpCellDrawing];
+
         [self setStringValue:@""];
         [self setPlaceholderString:@""];
 
@@ -414,35 +438,190 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
     return self;
 }
 
+/*
+    Lets the focus ring of a field that draws through its cell show outside
+    its frame.
+
+    2026-12-17: Aristo3 draws the focus ring as a border with a glow that
+    lies outside the field. Before the field drew through its cell, the
+    bezel was the CSS of the field's own element, and the glow showed. The
+    cell draws the bezel in an element inside the field, which clipped the
+    glow at its bounds. Canonical AppKit draws focus rings outside the
+    view's frame, and NSView does not clip to its bounds by default since
+    macOS 14. The cell clips the text itself.
+*/
+- (void)_setUpCellDrawing
+{
+    if ([[self class] _drawsWithCell])
+        [self setClipsToBounds:NO];
+}
+
+// MARK: Cell
+
+/*!
+    Returns the cell of the text field.
+*/
+- (CPTextFieldCell)cell
+{
+    return _cell;
+}
+
+/*!
+    Sets the cell of the text field. The cell takes the field's target,
+    action, enabled state, control size and value, and the field takes the
+    cell's settings.
+
+    2026-12-17: The field gives its value to the new cell rather than take
+    the cell's: the field holds the text that its DOM input element edits,
+    and a decoded field and its decoded cell hold the same value.
+*/
+- (void)setCell:(CPTextFieldCell)aCell
+{
+    if (_cell === aCell)
+        return;
+
+    if (_cell)
+    {
+        [_cell _setTextEditingControlView:nil];
+        [self _removeCellDrawingElementsForCell:_cell];
+    }
+
+    _cell = aCell;
+
+    [_cell setControlView:self];
+    [_cell setTarget:[self target]];
+    [_cell setAction:[self action]];
+    [_cell setEnabled:[self isEnabled]];
+    [_cell setControlSize:[self controlSize]];
+    [_cell _setFontFollowsControlSize:YES];
+    [_cell _setDrawsSecureText:[self isSecure]];
+
+    if ([self hasThemeState:CPThemeStateEditing])
+        [_cell _setTextEditingControlView:self];
+
+    [self _updateCellValue];
+    [self _takeThemeStatesFromCell];
+    [self updateTrackingAreas];
+    [self setNeedsLayout];
+}
+
+/*
+    The cell tells the field that it changed. A value set on the cell
+    itself becomes the field's value, unless the field is editing, when the
+    DOM input element holds the text.
+
+    2026-12-17: The field passes its value to its cell after every change
+    (-_updateCellValue), so the cell's value differs from the field's only
+    when it was set on the cell.
+*/
+- (void)updateCell:(CPCell)aCell
+{
+    if (!_isUpdatingCellValue && ![self hasThemeState:CPThemeStateEditing] && [[self class] _drawsWithCell])
+    {
+        var cellValue = [_cell hasValidObjectValue] ? [_cell objectValue] : undefined;
+
+        if (cellValue !== [super objectValue])
+            [self _takeValueFromCell];
+    }
+
+    [self setNeedsLayout];
+    [self setNeedsDisplay:YES];
+}
+
+/*
+    Passes the field's value to its cell: the object value, or the text when
+    the formatter rejected it.
+
+    2026-12-17: Only a field that draws through its cell passes its value.
+    A subclass that does not draw through its cell can hold a value of
+    another kind, which the cell would turn into its text: CPTokenField's
+    value is an array of tokens, and the string that came back from the
+    cell would no longer be one.
+*/
+- (void)_updateCellValue
+{
+    if (!_cell || ![[self class] _drawsWithCell])
+        return;
+
+    var objectValue = [super objectValue];
+
+    _isUpdatingCellValue = YES;
+
+    try
+    {
+        if (objectValue === undefined)
+            [_cell setStringValue:_stringValue || @""];
+        else
+            [_cell setObjectValue:objectValue];
+    }
+    finally
+    {
+        _isUpdatingCellValue = NO;
+    }
+}
+
+/*
+    Takes the value of the cell as the field's value.
+*/
+- (void)_takeValueFromCell
+{
+    var objectValue = [_cell hasValidObjectValue] ? [_cell objectValue] : undefined;
+
+    [self willChangeValueForKey:@"objectValue"];
+    [super setObjectValue:objectValue];
+    _stringValue = objectValue === undefined ? [_cell stringValue] : [self stringValue];
+    [self _updatePlaceholderState];
+    [self didChangeValueForKey:@"objectValue"];
+}
+
+/*
+    Sets the theme states of the field that its theme values are keyed on
+    from the settings of its cell.
+
+    2026-12-17: The cell gives the same states when it draws. The field
+    keeps them on itself for the theme values that it reads itself: the
+    content inset that places the DOM input element, and the sizes of
+    -sizeToFit.
+*/
+- (void)_takeThemeStatesFromCell
+{
+    var states = [
+            [CPThemeStateBezeled, [_cell isBezeled]],
+            [CPThemeStateBordered, [_cell isBordered]],
+            [CPTextFieldStateRounded, [_cell bezelStyle] === CPTextFieldRoundedBezel],
+            [CPThemeStateEditable, [_cell isEditable]]
+        ];
+
+    for (var i = 0; i < states.length; i++)
+    {
+        if (states[i][1])
+            [self setThemeState:states[i][0]];
+        else
+            [self unsetThemeState:states[i][0]];
+    }
+}
+
 // MARK: Controlling Editability and Selectability
 
 /*!
     Sets whether or not the receiver text field can be edited. If NO, any
-    ongoing edit is ended.
+    ongoing edit is ended. An editable field is also selectable; a field
+    that stops being editable gets back the selectable setting it had
+    before, as its cell does.
 */
 - (void)setEditable:(BOOL)shouldBeEditable
 {
-    if (_isEditable === shouldBeEditable)
+    shouldBeEditable = !!shouldBeEditable;
+
+    if ([self isEditable] === shouldBeEditable)
         return;
 
-    _isEditable = shouldBeEditable;
-
-    if (shouldBeEditable)
-        _isSelectable = YES;
-
-    if (_isEditable)
-        [self setThemeState:CPThemeStateEditable];
-    else
-        [self unsetThemeState:CPThemeStateEditable];
+    [_cell setEditable:shouldBeEditable];
+    [self _takeThemeStatesFromCell];
 
     // We only allow first responder status if the field is enabled, and editable or selectable.
     if (!(shouldBeEditable && ![self isSelectable]) && [[self window] firstResponder] === self)
         [[self window] makeFirstResponder:nil];
-
-    if (shouldBeEditable)
-        [self setThemeState:CPThemeStateEditable];
-    else
-        [self unsetThemeState:CPThemeStateEditable];
 
     [self updateTrackingAreas];
 }
@@ -452,7 +631,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 - (BOOL)isEditable
 {
-    return _isEditable;
+    return [_cell isEditable];
 }
 
 /*!
@@ -462,6 +641,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 - (void)setEnabled:(BOOL)shouldBeEnabled
 {
     [super setEnabled:shouldBeEnabled];
+    [_cell setEnabled:shouldBeEnabled];
 
     // We only allow first responder status if the field is enabled.
     if (!shouldBeEnabled && [[self window] firstResponder] === self)
@@ -471,12 +651,14 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 }
 
 /*!
-    Sets whether the field's text is selectable by the user.
+    Sets whether the field's text is selectable by the user. A field that
+    is not selectable is not editable either.
     @param aFlag \c YES makes the text selectable
 */
 - (void)setSelectable:(BOOL)aFlag
 {
-    _isSelectable = aFlag;
+    [_cell setSelectable:aFlag];
+    [self _takeThemeStatesFromCell];
 
     [self updateTrackingAreas];
 }
@@ -486,7 +668,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 - (BOOL)isSelectable
 {
-    return _isSelectable;
+    return [_cell isSelectable];
 }
 
 /*!
@@ -496,6 +678,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 - (void)setSecure:(BOOL)aFlag
 {
     _isSecure = aFlag;
+    [_cell _setDrawsSecureText:[self isSecure]];
 }
 
 /*!
@@ -506,17 +689,30 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
     return _isSecure;
 }
 
+// MARK: Target and action
+
+- (void)setTarget:(id)aTarget
+{
+    [super setTarget:aTarget];
+    [_cell setTarget:aTarget];
+}
+
+- (void)setAction:(SEL)anAction
+{
+    [super setAction:anAction];
+    [_cell setAction:anAction];
+}
+
 // Setting the Bezel Style
 /*!
-    Sets whether the textfield will have a bezeled border.
+    Sets whether the textfield will have a bezeled border. A field has a
+    bezel or a border, not both: a bezel removes the border.
     @param shouldBeBezeled \c YES means the textfield will draw a bezeled border
 */
 - (void)setBezeled:(BOOL)shouldBeBezeled
 {
-    if (shouldBeBezeled)
-        [self setThemeState:CPThemeStateBezeled];
-    else
-        [self unsetThemeState:CPThemeStateBezeled];
+    [_cell setBezeled:shouldBeBezeled];
+    [self _takeThemeStatesFromCell];
 }
 
 /*!
@@ -524,7 +720,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 - (BOOL)isBezeled
 {
-    return [self hasThemeState:CPThemeStateBezeled];
+    return [_cell isBezeled];
 }
 
 /*!
@@ -533,12 +729,8 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 - (void)setBezelStyle:(CPTextFieldBezelStyle)aBezelStyle
 {
-    var shouldBeRounded = aBezelStyle === CPTextFieldRoundedBezel;
-
-    if (shouldBeRounded)
-        [self setThemeState:CPTextFieldStateRounded];
-    else
-        [self unsetThemeState:CPTextFieldStateRounded];
+    [_cell setBezelStyle:aBezelStyle];
+    [self _takeThemeStatesFromCell];
 }
 
 /*!
@@ -546,22 +738,18 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 - (CPTextFieldBezelStyle)bezelStyle
 {
-    if ([self hasThemeState:CPTextFieldStateRounded])
-        return CPTextFieldRoundedBezel;
-
-    return CPTextFieldSquareBezel;
+    return [_cell bezelStyle];
 }
 
 /*!
-    Sets whether the textfield will have a border drawn.
+    Sets whether the textfield will have a border drawn. A field has a
+    bezel or a border, not both: a border removes the bezel.
     @param shouldBeBordered \c YES makes the textfield draw a border
 */
 - (void)setBordered:(BOOL)shouldBeBordered
 {
-    if (shouldBeBordered)
-        [self setThemeState:CPThemeStateBordered];
-    else
-        [self unsetThemeState:CPThemeStateBordered];
+    [_cell setBordered:shouldBeBordered];
+    [self _takeThemeStatesFromCell];
 }
 
 /*!
@@ -569,7 +757,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 - (BOOL)isBordered
 {
-    return [self hasThemeState:CPThemeStateBordered];
+    return [_cell isBordered];
 }
 
 /*!
@@ -578,13 +766,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 - (void)setDrawsBackground:(BOOL)shouldDrawBackground
 {
-    if (_drawsBackground == shouldDrawBackground)
-        return;
-
-    _drawsBackground = shouldDrawBackground;
-
-    [self setNeedsLayout];
-    [self setNeedsDisplay:YES];
+    [_cell setDrawsBackground:shouldDrawBackground];
 }
 
 /*!
@@ -592,22 +774,18 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 - (BOOL)drawsBackground
 {
-    return _drawsBackground;
+    return [_cell drawsBackground];
 }
 
 /*!
-    Sets the background color, which is shown for non-bezeled text fields with drawsBackground set to YES
+    Sets the background color, which the field draws when -drawsBackground
+    is YES. The default is the text background colour, as in canonical
+    AppKit.
     @param aColor The background color
 */
 - (void)setBackgroundColor:(CPColor)aColor
 {
-    if (_backgroundColor == aColor)
-        return;
-
-    _textFieldBackgroundColor = aColor;
-
-    [self setNeedsLayout];
-    [self setNeedsDisplay:YES];
+    [_cell setBackgroundColor:aColor];
 }
 
 /*!
@@ -615,13 +793,14 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 - (CPColor)backgroundColor
 {
-    return _textFieldBackgroundColor;
+    return [_cell backgroundColor];
 }
 
 /*! @ignore */
 - (void)_setUsesSingleLineMode:(BOOL)aFlag
 {
     _usesSingleLineMode = aFlag;
+    [_cell setUsesSingleLineMode:aFlag];
 }
 
 /*! @ignore */
@@ -667,6 +846,20 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
     It's also possible for a text field to be non-editable but selectable in which case it can also become the first responder -
     this is what allows text to be copied from it.
 */
+/*
+    Sets or clears the editing theme state, and tells the cell whether the
+    field edits its text in the DOM input element.
+*/
+- (void)_setEditingState:(BOOL)isEditing
+{
+    if (isEditing)
+        [self setThemeState:CPThemeStateEditing];
+    else
+        [self unsetThemeState:CPThemeStateEditing];
+
+    [_cell _setTextEditingControlView:isEditing ? self : nil];
+}
+
 - (BOOL)_becomeFirstKeyResponder
 {
     // If the text field is still not completely on screen, refuse to become
@@ -679,7 +872,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
     if (![self isEditable])
         return NO;
 
-    [self setThemeState:CPThemeStateEditing];
+    [self _setEditingState:YES];
 
     [self _updatePlaceholderState];
 
@@ -717,7 +910,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
                 }
                 catch (e2)
                 {
-                    [self unsetThemeState:CPThemeStateEditing];
+                    [self _setEditingState:NO];
                     [self _updatePlaceholderState];
                     [self setNeedsLayout];
                     return NO;
@@ -726,7 +919,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 
             if (previousOwner && previousOwner !== self)
             {
-                [previousOwner unsetThemeState:CPThemeStateEditing];
+                [previousOwner _setEditingState:NO];
                 [previousOwner setNeedsLayout];
             }
         }
@@ -977,7 +1170,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 
 - (void)_resignFirstKeyResponder
 {
-    [self unsetThemeState:CPThemeStateEditing];
+    [self _setEditingState:NO];
 
     // Cache the formatted string
     _stringValue = [self stringValue];
@@ -1495,14 +1688,28 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
     [super textDidChange:note];
 }
 
+/*
+    Takes the text of the DOM input element as the field's value, while the
+    field edits in it.
+
+    2026-12-17: The field takes the input's text only while it owns the
+    input and edits in it, and only when the text differs from its own.
+    Problem: a field drawn through its cell would take in the text of
+    whichever field was editing, and an editing field would lay itself
+    out again on every drawing. Cause: the cell asks its control view to
+    validate editing before each read of its value, which drawing does,
+    and the method took the text of the input element that all fields
+    share, whatever field owned it, and set the value even when it was
+    unchanged, which lays the field out again.
+*/
 - (void)validateEditing
 {
-    if (!CPDOMAvailable)
+    if (!CPDOMAvailable || CPTextFieldInputOwner !== self || ![self hasThemeState:CPThemeStateEditing])
         return;
 
     var element = [self _inputElement];
-    
-    if (element)
+
+    if (element && element.value !== _stringValue)
         [self _setStringValue:element.value isNewValue:YES errorDescription:nil];
 }
 
@@ -1582,6 +1789,8 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
         [self didChangeValueForKey:@"objectValue"];
     }
 
+    [self _updateCellValue];
+
     return result;
 }
 
@@ -1623,6 +1832,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
         [self _inputElement].value = _stringValue;
 
     [self _updatePlaceholderState];
+    [self _updateCellValue];
 }
 
 - (void)_updatePlaceholderState
@@ -1639,17 +1849,10 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 - (void)setPlaceholderString:(CPString)aStringValue
 {
-    if (_placeholderString === aStringValue)
+    if ([self placeholderString] === aStringValue)
         return;
 
-    _placeholderString = aStringValue;
-
-    // Only update things if we need to show the placeholder
-    if ([self hasThemeState:CPTextFieldStatePlaceholder])
-    {
-        [self setNeedsLayout];
-        [self setNeedsDisplay:YES];
-    }
+    [_cell setPlaceholderString:aStringValue];
 }
 
 /*!
@@ -1657,7 +1860,24 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 - (CPString)placeholderString
 {
-    return _placeholderString;
+    return [_cell placeholderString];
+}
+
+/*!
+    Sets an attributed placeholder for the receiver, which replaces the
+    plain one. The field shows its characters in the placeholder colour.
+*/
+- (void)setPlaceholderAttributedString:(CPAttributedString)anAttributedString
+{
+    [_cell setPlaceholderAttributedString:anAttributedString];
+}
+
+/*!
+    Returns the receiver's attributed placeholder.
+*/
+- (CPAttributedString)placeholderAttributedString
+{
+    return [_cell placeholderAttributedString];
 }
 
 /*!
@@ -2155,7 +2375,33 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
     return [super createEphemeralSubviewNamed:aName];
 }
 
+/*
+    Draws the field through its cell, or, for a subclass that does not draw
+    with a cell, lays out the subviews that drew it before.
+
+    2026-12-17: The cell draws the bezel, the background and the text that
+    the "bezel-view", "background-view" and "content-view" subviews drew.
+    While the field edits in its DOM input element, the cell shows its text
+    only as the placeholder of an empty field (see -_setEditingState:).
+*/
 - (void)layoutSubviews
+{
+    if (![[self class] _drawsWithCell])
+    {
+        [self _layoutEphemeralSubviews];
+        return;
+    }
+
+    [_cell drawWithFrame:[self bounds] inView:self];
+
+    if (_isEditing)
+        [self _setCSSStyleForInputElement];
+}
+
+/*
+    Lays out the subviews that draw the field without a cell.
+*/
+- (void)_layoutEphemeralSubviews
 {
     var bezelColor = [self currentValueForThemeAttribute:@"bezel-color"];
     
@@ -2174,7 +2420,7 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
                                                     positioned:CPWindowBelow
                                relativeToEphemeralSubviewNamed:@"content-view"];
 
-        [backgroundView setBackgroundColor:(_drawsBackground ? _textFieldBackgroundColor : [CPColor clearColor])];
+        [backgroundView setBackgroundColor:([self drawsBackground] ? [self backgroundColor] : [CPColor clearColor])];
     }
     else
     {
@@ -2229,6 +2475,8 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 */
 - (void)setFont:(CPFont)aFont
 {
+    [_cell setFont:aFont];
+
     if ([self currentValueForThemeAttribute:@"font"] === aFont)
         return;
 
@@ -2255,6 +2503,61 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
     [self setValue:aFont forThemeAttribute:@"font" inState:CPThemeState(CPThemeStateTableDataView, CPThemeStateSelectedDataView, CPThemeStateFirstResponder, CPThemeStateKeyWindow)];
 
     [self _layoutSubviewsInEffectiveAppearance];
+}
+
+/*!
+    Returns the font of the receiver: the font of its cell.
+*/
+- (CPFont)font
+{
+    return _cell ? [_cell font] : [super font];
+}
+
+/*!
+    Sets the alignment of the text, in the cell and, for a subclass that
+    does not draw with a cell, as a theme value.
+*/
+- (void)setAlignment:(CPTextAlignment)anAlignment
+{
+    [super setAlignment:anAlignment];
+    [_cell setAlignment:anAlignment];
+}
+
+/*!
+    Returns the alignment of the text: the alignment of the cell.
+*/
+- (CPTextAlignment)alignment
+{
+    return _cell ? [_cell alignment] : [super alignment];
+}
+
+/*!
+    Sets the line break mode of the text, in the cell and, for a subclass
+    that does not draw with a cell, as a theme value.
+*/
+- (void)setLineBreakMode:(CPLineBreakMode)aMode
+{
+    [super setLineBreakMode:aMode];
+    [_cell setLineBreakMode:aMode];
+}
+
+/*!
+    Returns the line break mode of the text: the mode of the cell.
+*/
+- (CPLineBreakMode)lineBreakMode
+{
+    return _cell ? [_cell lineBreakMode] : [super lineBreakMode];
+}
+
+/*!
+    Sets the formatter of the field and of its cell, and passes the value to
+    the cell again.
+*/
+- (void)setFormatter:(CPFormatter)aFormatter
+{
+    [super setFormatter:aFormatter];
+    [_cell setFormatter:aFormatter];
+    [self _updateCellValue];
 }
 
 - (void)takeValueFromKeyPath:(CPString)aKeyPath ofObjects:(CPArray)objects
@@ -2306,7 +2609,17 @@ CPTextFieldStatePlaceholder = CPThemeState("placeholder");
 
     [self setValue:placeholderColor forThemeAttribute:@"text-color" inState:CPTextFieldStatePlaceholder];
 
+    [_cell setTextColor:aColor];
+
     [self _layoutSubviewsInEffectiveAppearance];
+}
+
+/*!
+    Returns the text colour of the receiver: the text colour of its cell.
+*/
+- (CPColor)textColor
+{
+    return _cell ? [_cell textColor] : [super textColor];
 }
 
 - (void)viewDidHide
@@ -2416,26 +2729,22 @@ var secureStringForString = function(aString)
 };
 
 
-var CPTextFieldIsEditableKey            = "CPTextFieldIsEditableKey",
-    CPTextFieldIsSelectableKey          = "CPTextFieldIsSelectableKey",
-    CPTextFieldIsBorderedKey            = "CPTextFieldIsBorderedKey",
-    CPTextFieldIsBezeledKey             = "CPTextFieldIsBezeledKey",
-    CPTextFieldBezelStyleKey            = "CPTextFieldBezelStyleKey",
-    CPTextFieldDrawsBackgroundKey       = "CPTextFieldDrawsBackgroundKey",
-    CPTextFieldLineBreakModeKey         = "CPTextFieldLineBreakModeKey",
-    CPTextFieldAlignmentKey             = "CPTextFieldAlignmentKey",
-    CPTextFieldBackgroundColorKey       = "CPTextFieldBackgroundColorKey",
-    CPTextFieldPlaceholderStringKey     = "CPTextFieldPlaceholderStringKey",
-    CPTextFieldUsesSingleLineMode       = "CPTextFieldUsesSingleLineMode",
-    CPTextFieldWraps                    = "CPTextFieldWraps",
-    CPTextFieldScrolls                  = "CPTextFieldScrolls",
-    CPTextFieldDelegateKey              = "CPTextFieldDelegateKey";
+var CPTextFieldCellKey                  = @"CPTextFieldCellKey",
+    CPTextFieldUsesSingleLineMode       = @"CPTextFieldUsesSingleLineMode",
+    CPTextFieldWraps                    = @"CPTextFieldWraps",
+    CPTextFieldScrolls                  = @"CPTextFieldScrolls",
+    CPTextFieldDelegateKey              = @"CPTextFieldDelegateKey";
 
 
 @implementation CPTextField (CPCoding)
 
 /*!
     Initializes the textfield with data from a coder.
+
+    2026-12-17: The cell holds the field's value and settings. A cib
+    compiled before text fields had cells has none: nib2cib compiles cibs
+    when an application builds, so the build gives it one.
+
     @param aCoder the coder from which to read the textfield data
     @return the initialized textfield
 */
@@ -2445,16 +2754,8 @@ var CPTextFieldIsEditableKey            = "CPTextFieldIsEditableKey",
 
     if (self)
     {
-        [self setEditable:[aCoder decodeBoolForKey:CPTextFieldIsEditableKey]];
-        [self setSelectable:[aCoder decodeBoolForKey:CPTextFieldIsSelectableKey]];
-
-        [self setDrawsBackground:[aCoder decodeBoolForKey:CPTextFieldDrawsBackgroundKey]];
-        [self setBackgroundColor:[aCoder decodeObjectForKey:CPTextFieldBackgroundColorKey]];
-
-        [self setLineBreakMode:[aCoder decodeIntForKey:CPTextFieldLineBreakModeKey]];
-        [self setAlignment:[aCoder decodeIntForKey:CPTextFieldAlignmentKey]];
-
-        [self setPlaceholderString:[aCoder decodeObjectForKey:CPTextFieldPlaceholderStringKey]];
+        [self setCell:[aCoder decodeObjectForKey:CPTextFieldCellKey] || [[[[self class] cellClass] alloc] initTextCell:@""]];
+        [self _setUpCellDrawing];
 
         [self _setUsesSingleLineMode:[aCoder decodeBoolForKey:CPTextFieldUsesSingleLineMode]];
         [self _setWraps:[aCoder decodeBoolForKey:CPTextFieldWraps]];
@@ -2475,17 +2776,7 @@ var CPTextFieldIsEditableKey            = "CPTextFieldIsEditableKey",
 {
     [super encodeWithCoder:aCoder];
 
-    [aCoder encodeBool:_isEditable forKey:CPTextFieldIsEditableKey];
-    [aCoder encodeBool:_isSelectable forKey:CPTextFieldIsSelectableKey];
-
-    [aCoder encodeBool:_drawsBackground forKey:CPTextFieldDrawsBackgroundKey];
-
-    [aCoder encodeObject:_textFieldBackgroundColor forKey:CPTextFieldBackgroundColorKey];
-
-    [aCoder encodeInt:[self lineBreakMode] forKey:CPTextFieldLineBreakModeKey];
-    [aCoder encodeInt:[self alignment] forKey:CPTextFieldAlignmentKey];
-
-    [aCoder encodeObject:_placeholderString forKey:CPTextFieldPlaceholderStringKey];
+    [aCoder encodeObject:_cell forKey:CPTextFieldCellKey];
 
     [aCoder encodeBool:_usesSingleLineMode forKey:CPTextFieldUsesSingleLineMode];
     [aCoder encodeBool:_wraps forKey:CPTextFieldWraps];
@@ -2630,7 +2921,7 @@ var CPTextFieldIsEditableKey            = "CPTextFieldIsEditableKey",
         overlapped the cursor areas of the subclass's own controls. The area now takes the
         content rect, which places the text and the editing input.
     */
-    if ([self isEnabled] && (_isEditable || _isSelectable))
+    if ([self isEnabled] && ([self isEditable] || [self isSelectable]))
     {
         _textFieldTrackingArea = [[CPTrackingArea alloc] initWithRect:[self contentRectForBounds:[self bounds]]
                                                               options:CPTrackingCursorUpdate | CPTrackingActiveInKeyWindow

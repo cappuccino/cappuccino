@@ -25,6 +25,16 @@
 
 @implementation _CPDatePickerDayViewTextField : CPTextField
 
+/*
+    2026-12-17: _CPDatePickerDayViewTextField keeps the drawing it had
+    before text fields drew through their cells, until it moves onto a
+    cell of its own.
+*/
++ (BOOL)_drawsWithCell
+{
+    return NO;
+}
+
 + (CPString)defaultThemeClass
 {
     return @"datePickerDayViewTextField";

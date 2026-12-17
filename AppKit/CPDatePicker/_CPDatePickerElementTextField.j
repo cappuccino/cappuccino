@@ -56,6 +56,16 @@ CPAMPMDateType = 6;
     CPTimer _timerEdition;
 }
 
+/*
+    2026-12-17: _CPDatePickerElementTextField keeps the drawing it had
+    before text fields drew through their cells, until it moves onto a
+    cell of its own.
+*/
++ (BOOL)_drawsWithCell
+{
+    return NO;
+}
+
 + (CPString)defaultThemeClass
 {
     return @"datePickerElementTextField";
@@ -590,6 +600,16 @@ CPAMPMDateType = 6;
 // MARK: -
 
 @implementation _CPDatePickerElementSeparator : CPTextField
+
+/*
+    2026-12-17: _CPDatePickerElementSeparator keeps the drawing it had
+    before text fields drew through their cells, until it moves onto a
+    cell of its own.
+*/
++ (BOOL)_drawsWithCell
+{
+    return NO;
+}
 
 + (CPString)defaultThemeClass
 {

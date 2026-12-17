@@ -68,6 +68,16 @@ var CPAutosavedRecentsChangedNotification = @"CPAutosavedRecentsChangedNotificat
     BOOL        _centersPlaceholder;
 }
 
+/*
+    2026-12-17: CPSearchField keeps the drawing it had before text
+    fields drew through their cells, until it moves onto a cell of its
+    own.
+*/
++ (BOOL)_drawsWithCell
+{
+    return NO;
+}
+
 + (CPString)defaultThemeClass
 {
     return @"searchfield"
@@ -117,9 +127,14 @@ var CPAutosavedRecentsChangedNotification = @"CPAutosavedRecentsChangedNotificat
 {
     _recentSearches = [CPArray array];
 
+    /*
+        2026-12-17: A search field is bezeled with a rounded bezel, as
+        canonical AppKit's NSSearchField is, and has no plain border. A text
+        field has a bezel or a border, not both, so a border set after the
+        bezel would remove it, and the field's bezeled theme values with it.
+    */
     [self setBezeled:YES];
     [self setBezelStyle:CPTextFieldRoundedBezel];
-    [self setBordered:YES];
     [self setEditable:YES];
     [self setContinuous:YES];
 

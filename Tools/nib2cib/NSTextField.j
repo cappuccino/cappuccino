@@ -32,9 +32,18 @@
 
 @implementation CPTextField (NSCoding)
 
+/*
+    2026-12-17: A text field holds its settings in its cell, so the field
+    gets its cell before -NS_initWithCell: sets them through it.
+*/
 - (id)NS_initWithCoder:(CPCoder)aCoder
 {
-    return [super NS_initWithCoder:aCoder];
+    self = [super NS_initWithCoder:aCoder];
+
+    if (self)
+        [self setCell:[[[[self class] cellClass] alloc] initTextCell:@""]];
+
+    return self;
 }
 
 - (void)NS_initWithCell:(NSCell)cell

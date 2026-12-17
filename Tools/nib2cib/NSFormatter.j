@@ -60,4 +60,18 @@
     return nil;
 }
 
+/*
+    2026-12-17: The stand-in reads a string as itself. Problem: converting a
+    text field with a custom formatter failed. Cause: a text field gives its
+    formatter to its cell, and the cell reads its current text with the new
+    formatter, which raised in CPFormatter's abstract method. The formatter
+    that the application uses at run time is unaffected.
+*/
+- (BOOL)getObjectValue:(idRef)anObject forString:(CPString)aString errorDescription:(CPStringRef)anError
+{
+    @deref(anObject) = aString;
+
+    return YES;
+}
+
 @end

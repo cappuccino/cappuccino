@@ -109,6 +109,15 @@ CPTokenFieldDeleteButtonType     = 1;
     unsigned                    _implementedTokenFieldDelegateMethods;
 }
 
+/*
+    2026-12-17: CPTokenField keeps the drawing it had before text fields
+    drew through their cells, until it moves onto a cell of its own.
+*/
++ (BOOL)_drawsWithCell
+{
+    return NO;
+}
+
 + (CPCharacterSet)defaultTokenizingCharacterSet
 {
     return [CPCharacterSet characterSetWithCharactersInString:@","];
@@ -1470,6 +1479,16 @@ CPTokenFieldDeleteButtonType     = 1;
     CPTokenField                        _tokenField;
     id                                  _representedObject;
     int                                 _buttonType;
+}
+
+/*
+    2026-12-17: _CPTokenFieldToken keeps the drawing it had before text
+    fields drew through their cells, until it moves onto a cell of its
+    own.
+*/
++ (BOOL)_drawsWithCell
+{
+    return NO;
 }
 
 + (CPString)defaultThemeClass
