@@ -34,8 +34,8 @@
 
 /*
     The Text Fields tab shows the text field family: editable text fields with and without a
-    placeholder, a search field, a token field and a combo box (CPSearchField, CPTokenField and
-    CPComboBox are text fields). Every field is editable, so the tab checks typing, selection,
+    placeholder, a secure text field, a search field, a token field and a combo box
+    (CPSecureTextField, CPSearchField, CPTokenField and CPComboBox are text fields). Every field is editable, so the tab checks typing, selection,
     tokenizing and completion.
 
     Below the fields, a rich text editor fills the rest of the tab. It is a CPTextView in a
@@ -131,6 +131,15 @@ var TextFieldsPageWidth = 720.0;
     [textField setToolTip:@"A standard editable text field."];
     [textField setAutoresizingMask:CPViewWidthSizable];
     [textContent addSubview:textField];
+    currentY += gapY;
+
+    var secureField = [[CPSecureTextField alloc] initWithFrame:CGRectMake(innerX, currentY, controlWidth, fieldHeight)];
+    [secureField setEditable:YES];
+    [secureField setBezeled:YES];
+    [secureField setPlaceholderString:@"Password"];
+    [secureField setToolTip:@"A secure text field: it shows a bullet for each character."];
+    [secureField setAutoresizingMask:CPViewWidthSizable];
+    [textContent addSubview:secureField];
     currentY += gapY;
 
     var textBoxHeight = currentY + 15.0;
