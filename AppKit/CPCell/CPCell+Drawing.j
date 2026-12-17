@@ -679,6 +679,56 @@ function _CPCellCSSTextAlign(anAlignment)
 }
 
 /*
+    Returns the height of one line of the title: the line height of the
+    font, or 0 where there is no DOM to measure it.
+*/
+- (float)_titleLineHeight
+{
+    var font = [self font];
+
+    return (font && [font defaultLineHeightForFont]) || 0.0;
+}
+
+/*
+    Returns the height of aString wrapped at aWidth in the font of the
+    cell, or 0 where there is no DOM to measure it.
+*/
+- (float)_titleHeightOfString:(CPString)aString forWidth:(float)aWidth
+{
+    return [CPPlatformString sizeOfString:aString withFont:[self font] forWidth:aWidth].height || 0.0;
+}
+
+/*
+    Returns the frame of the title's text in aFrame, placed by the view's
+    "vertical-alignment" in the theme state of the cell.
+
+    2026-12-17: Canonical AppKit's NSCell draws its text at the top of the
+    title rectangle; Cappuccino's themes centre the text of most controls
+    with "vertical-alignment", which CPControl declares. At the top, the
+    text keeps the whole rectangle, as before. Centred or at the bottom,
+    the text gets its own height: one line, or the height of the wrapped
+    text, and is placed in the middle or at the bottom of the rectangle.
+    Text taller than the rectangle starts at its top and clips at its
+    bottom. Where the line height is unknown the text stays at the top.
+*/
+- (CGRect)_titleTextFrameInRect:(CGRect)aFrame inView:(CPView)aView string:(CPString)aString lineHeight:(float)aLineHeight wraps:(BOOL)shouldWrap
+{
+    var alignment = [self _themeValueForAttribute:@"vertical-alignment" inView:aView] || CPTopVerticalTextAlignment;
+
+    if (alignment === CPTopVerticalTextAlignment || aLineHeight <= 0.0)
+        return CGRectMakeCopy(aFrame);
+
+    var height = CGRectGetHeight(aFrame),
+        textHeight = shouldWrap ? ([self _titleHeightOfString:aString forWidth:CGRectGetWidth(aFrame)] || aLineHeight) : aLineHeight;
+
+    textHeight = Math.min(textHeight, height);
+
+    var offset = alignment === CPCenterVerticalTextAlignment ? (height - textHeight) / 2.0 : height - textHeight;
+
+    return CGRectMake(CGRectGetMinX(aFrame), CGRectGetMinY(aFrame) + offset, CGRectGetWidth(aFrame), textHeight);
+}
+
+/*
     Draws the title string of a text cell in aFrame.
 */
 - (void)_drawTitleWithFrame:(CGRect)aFrame inView:(CPView)aView
@@ -686,14 +736,15 @@ function _CPCellCSSTextAlign(anAlignment)
     var element = [aView _cellDrawingElement:@"title" forCell:self tagName:@"div"],
         style = element.style;
 
-    _CPCellSetElementFrame(element, aFrame);
-
     var font = [self font],
         mode = [self lineBreakMode],
         isSingleLine = [self usesSingleLineMode],
+        wraps = !isSingleLine && (mode === CPLineBreakByWordWrapping || mode === CPLineBreakByCharWrapping),
         string = [self _titleString],
-        lineHeight = [font defaultLineHeightForFont] || 0.0,
+        lineHeight = [self _titleLineHeight],
         lineCount = lineHeight > 0.0 ? Math.max(1, Math.floor(CGRectGetHeight(aFrame) / lineHeight)) : 0;
+
+    _CPCellSetElementFrame(element, [self _titleTextFrameInRect:aFrame inView:aView string:string lineHeight:lineHeight wraps:wraps]);
 
     /*
         2026-12-08: The truncated text is kept with its inputs, so that a
@@ -722,6 +773,17 @@ function _CPCellCSSTextAlign(anAlignment)
     element.textContent = string;
 
     style.font = [font cssString];
+
+    /*
+        2026-12-17: The line box is as tall as the measured line height by
+        which the text frame was placed. The CSS font shorthand sets the
+        line height to "normal", which the browser computes from the font's
+        metrics with fractions, while the measured line height is a whole
+        number of pixels; without this, the line box and the frame placed
+        around it would differ by the fraction. The browser centres the
+        glyphs in their line box, so they are centred in the text frame.
+    */
+    style.lineHeight = lineHeight > 0.0 ? lineHeight + "px" : "";
     style.color = [[self _textColorInView:aView] cssString];
     style.textAlign = _CPCellCSSTextAlign([self alignment]);
     style.direction = [self baseWritingDirection] === CPWritingDirectionRightToLeft ? "rtl" : ([self baseWritingDirection] === CPWritingDirectionLeftToRight ? "ltr" : "");

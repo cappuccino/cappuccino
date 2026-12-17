@@ -11,6 +11,7 @@
 
 @class _CPCellDrawingTestView
 @class _CPCellDrawingTestAppearanceCell
+@class _CPCellDrawingTestLineCell
 
 @implementation CPCellDrawingTest : OJTestCase
 {
@@ -717,6 +718,90 @@
     [self assertNull:[cell controlView]];
 }
 
+// MARK: - Vertical alignment
+
+- (void)testWithoutAVerticalAlignmentTheTitleKeepsItsRectangle
+{
+    var cell = [[_CPCellDrawingTestLineCell alloc] initTextCell:@"Title"];
+
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 100.0, 40.0) inView:view];
+
+    var style = [view _cellDrawingElement:@"title" forCell:cell].style;
+
+    [self assert:@"0px" equals:style.top];
+    [self assert:@"40px" equals:style.height];
+    [self assert:@"15px" equals:style.lineHeight];
+}
+
+- (void)testACentredTitleIsOneLineHighInTheMiddle
+{
+    var cell = [[_CPCellDrawingTestLineCell alloc] initTextCell:@"Title"];
+
+    [cell setLineBreakMode:CPLineBreakByClipping];
+    [view setValue:CPCenterVerticalTextAlignment forThemeAttribute:@"vertical-alignment"];
+    [cell drawWithFrame:CGRectMake(0.0, 10.0, 100.0, 41.0) inView:view];
+
+    var style = [view _cellDrawingElement:@"title" forCell:cell].style;
+
+    [self assert:@"23px" equals:style.top];
+    [self assert:@"15px" equals:style.height];
+    [self assert:@"15px" equals:style.lineHeight];
+}
+
+- (void)testABottomTitleIsOneLineHighAtTheBottom
+{
+    var cell = [[_CPCellDrawingTestLineCell alloc] initTextCell:@"Title"];
+
+    [cell setLineBreakMode:CPLineBreakByClipping];
+    [view setValue:CPBottomVerticalTextAlignment forThemeAttribute:@"vertical-alignment"];
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 100.0, 40.0) inView:view];
+
+    var style = [view _cellDrawingElement:@"title" forCell:cell].style;
+
+    [self assert:@"25px" equals:style.top];
+    [self assert:@"15px" equals:style.height];
+}
+
+- (void)testACentredWrappingTitleTakesTheHeightOfItsLines
+{
+    var cell = [[_CPCellDrawingTestLineCell alloc] initTextCell:@"Title"];
+
+    [cell setLineBreakMode:CPLineBreakByWordWrapping];
+    [view setValue:CPCenterVerticalTextAlignment forThemeAttribute:@"vertical-alignment"];
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 100.0, 40.0) inView:view];
+
+    var style = [view _cellDrawingElement:@"title" forCell:cell].style;
+
+    [self assert:@"5px" equals:style.top];
+    [self assert:@"30px" equals:style.height];
+}
+
+- (void)testATitleTallerThanItsRectangleStartsAtTheTop
+{
+    var cell = [[_CPCellDrawingTestLineCell alloc] initTextCell:@"Title"];
+
+    [cell setLineBreakMode:CPLineBreakByClipping];
+    [view setValue:CPCenterVerticalTextAlignment forThemeAttribute:@"vertical-alignment"];
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 100.0, 10.0) inView:view];
+
+    var style = [view _cellDrawingElement:@"title" forCell:cell].style;
+
+    [self assert:@"0px" equals:style.top];
+    [self assert:@"10px" equals:style.height];
+}
+
+- (void)testTheVerticalAlignmentComesFromTheStateOfTheCell
+{
+    var cell = [[_CPCellDrawingTestLineCell alloc] initTextCell:@"Title"];
+
+    [view setValue:CPCenterVerticalTextAlignment forThemeAttribute:@"vertical-alignment"];
+    [view setValue:CPTopVerticalTextAlignment forThemeAttribute:@"vertical-alignment" inState:CPThemeStateDisabled];
+    [cell setEnabled:NO];
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 100.0, 40.0) inView:view];
+
+    [self assert:@"0px" equals:[view _cellDrawingElement:@"title" forCell:cell].style.top];
+}
+
 // MARK: - Geometry
 
 - (void)testTheDrawingRectangleIsInsetByTheBorderOrBezel
@@ -848,7 +933,8 @@
         @"line-break-mode": [CPNull null],
         @"bezel-color": [CPNull null],
         @"border-color": [CPNull null],
-        @"content-inset": [CPNull null]
+        @"content-inset": [CPNull null],
+        @"vertical-alignment": [CPNull null]
     };
 }
 
@@ -889,6 +975,26 @@
     _drawingAppearanceName = [[CPAppearance currentDrawingAppearance] name];
 
     [super _drawTitleWithFrame:aFrame inView:aView];
+}
+
+@end
+
+/*
+    A text cell whose lines are 15 points high and whose wrapped text is two
+    lines high, because the test environment has no DOM to measure text.
+*/
+@implementation _CPCellDrawingTestLineCell : CPCell
+{
+}
+
+- (float)_titleLineHeight
+{
+    return 15.0;
+}
+
+- (float)_titleHeightOfString:(CPString)aString forWidth:(float)aWidth
+{
+    return 30.0;
 }
 
 @end
