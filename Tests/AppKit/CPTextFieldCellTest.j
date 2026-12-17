@@ -297,6 +297,66 @@
     [self assert:[[CPColor blueColor] cssString] equals:title.style.color message:@"value"];
 }
 
+// MARK: - Editing by the control view
+
+- (void)testAControlViewThatEditsTheTextHidesTheTitle
+{
+    var cell = [[CPTextFieldCell alloc] initTextCell:@"Text"];
+
+    [self assert:@"" equals:[self titleOf:cell drawnIn:view].style.display message:@"before editing"];
+
+    [cell _setTextEditingControlView:view];
+
+    [self assert:@"none" equals:[self titleOf:cell drawnIn:view].style.display message:@"while editing"];
+
+    [cell _setTextEditingControlView:nil];
+
+    [self assert:@"" equals:[self titleOf:cell drawnIn:view].style.display message:@"after editing"];
+}
+
+- (void)testAnEmptyCellEditedByItsControlViewShowsItsPlaceholderUntilAValueArrives
+{
+    var cell = [[CPTextFieldCell alloc] initTextCell:@""];
+
+    [cell setPlaceholderString:@"Search"];
+    [cell _setTextEditingControlView:view];
+
+    var title = [self titleOf:cell drawnIn:view];
+
+    [self assert:@"" equals:title.style.display message:@"empty"];
+    [self assert:@"Search" equals:title.textContent];
+
+    [cell setStringValue:@"a"];
+
+    [self assert:@"none" equals:[self titleOf:cell drawnIn:view].style.display message:@"with a value"];
+}
+
+- (void)testOtherViewsStillShowTheTitle
+{
+    var cell = [[CPTextFieldCell alloc] initTextCell:@"Text"],
+        otherView = [[CPView alloc] initWithFrame:CGRectMake(0.0, 0.0, 200.0, 40.0)];
+
+    [cell _setTextEditingControlView:view];
+
+    [self assert:@"" equals:[self titleOf:cell drawnIn:otherView].style.display];
+}
+
+- (void)testSettingTheEditingViewLaysItOutAgain
+{
+    var cell = [[CPTextFieldCell alloc] initTextCell:@"Text"],
+        editingView = [[_CPTextFieldCellTestView alloc] initWithFrame:CGRectMake(0.0, 0.0, 200.0, 40.0)];
+
+    [editingView resetLayoutRequests];
+    [cell _setTextEditingControlView:editingView];
+
+    [self assert:1 equals:[editingView layoutRequests] message:@"set"];
+
+    [editingView resetLayoutRequests];
+    [cell _setTextEditingControlView:nil];
+
+    [self assert:1 equals:[editingView layoutRequests] message:@"cleared"];
+}
+
 // MARK: - Bezel and background
 
 - (void)testTheThemesBezelColourIsDrawnWhetherOrNotTheCellIsBezeled

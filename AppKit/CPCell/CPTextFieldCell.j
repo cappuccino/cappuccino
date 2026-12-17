@@ -88,6 +88,9 @@ function _CPTextFieldCellPlaceBackground(aBackground, aBezel, isInBezel)
 
     /* Whether the placeholder showed at the field editor's last change */
     BOOL                    _showedPlaceholderWhileEditing;
+
+    /* The control view that edits the text itself, without a field editor */
+    CPView                  _textEditingControlView;
 }
 
 /*
@@ -278,7 +281,7 @@ function _CPTextFieldCellPlaceBackground(aBackground, aBezel, isInBezel)
     if (!placeholder || placeholder.length === 0)
         return NO;
 
-    if ([self _isEditingTextInView:aView])
+    if ([super _isEditingTextInView:aView])
         return ![_fieldEditor string];
 
     return ![self stringValue];
@@ -406,6 +409,55 @@ function _CPTextFieldCellPlaceBackground(aBackground, aBezel, isInBezel)
 }
 
 // MARK: - Editing
+
+/*
+    Sets the control view that edits the cell's text itself, without a
+    field editor, or nil when it stops.
+
+    2026-12-17: CPTextField edits its text in a DOM input element of its
+    own, which it keeps while it draws through its cell; the field editor
+    comes when editing moves onto the cell. While the input element is over
+    the text, the cell treats that view as the view in which it edits: it
+    hides its title there, and shows it only as the placeholder while the
+    value is empty. Other views that draw the cell still show its title.
+    The view is recorded, not taken from -controlView, because drawing in
+    any view makes that view the control view. The control view updates
+    the cell's value as the user types, and each change lays it out again,
+    so the placeholder follows the value without a field editor's
+    notifications.
+*/
+- (void)_setTextEditingControlView:(CPView)aView
+{
+    if (_textEditingControlView === aView)
+        return;
+
+    var previousView = _textEditingControlView;
+
+    _textEditingControlView = aView;
+
+    [previousView setNeedsLayout];
+    [aView setNeedsLayout];
+}
+
+/*
+    Returns the control view that edits the cell's text itself, or nil.
+*/
+- (CPView)_textEditingControlView
+{
+    return _textEditingControlView;
+}
+
+/*
+    Returns YES while a field editor edits the cell's text in aView, or
+    while aView edits the text itself.
+*/
+- (BOOL)_isEditingTextInView:(CPView)aView
+{
+    if ([super _isEditingTextInView:aView])
+        return YES;
+
+    return !!aView && aView === _textEditingControlView;
+}
 
 /*
     Starts editing as CPCell does, and follows the field editor's changes
