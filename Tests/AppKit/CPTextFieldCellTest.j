@@ -3,10 +3,10 @@
  * AppKit Tests
  *
  * Tests of CPTextFieldCell: its defaults, which follow canonical AppKit's
- * NSTextFieldCell (macOS 27.3), its placeholder, colours, theme state,
- * drawing, field editor set-up, copying and coding. The test environment
- * has no DOM: the drawing elements are plain objects with the same style
- * properties.
+ * NSTextFieldCell (macOS 27.3), its placeholder, also while editing, its
+ * colours, theme state, drawing, field editor set-up, copying and
+ * coding. The test environment has no DOM: the drawing elements are plain
+ * objects with the same style properties.
  */
 
 @import <AppKit/AppKit.j>
@@ -314,6 +314,121 @@
     [self assertFalse:[editor drawsBackground]];
 }
 
+// MARK: - Placeholder while editing
+
+/*
+    Starts editing aCell in a new themed view with a new editor, and returns
+    the view; the editor is the view's only subview.
+*/
+- (_CPTextFieldCellTestView)edit:(CPTextFieldCell)aCell
+{
+    var editingView = [[_CPTextFieldCellTestView alloc] initWithFrame:CGRectMake(0.0, 0.0, 200.0, 40.0)],
+        editor = [[_CPTextFieldCellTestEditor alloc] initWithFrame:CGRectMakeZero()];
+
+    [aCell setEditable:YES];
+    [aCell editWithFrame:CGRectMake(0.0, 0.0, 100.0, 20.0) inView:editingView editor:editor delegate:nil event:nil];
+    [editingView resetLayoutRequests];
+
+    return editingView;
+}
+
+- (JSObject)titleOf:(CPTextFieldCell)aCell drawnIn:(CPView)aView
+{
+    [aCell drawWithFrame:CGRectMake(0.0, 0.0, 100.0, 20.0) inView:aView];
+
+    return [aView _cellDrawingElement:@"title" forCell:aCell];
+}
+
+- (void)testAnEmptyCellKeepsItsPlaceholderAsEditingBegins
+{
+    var cell = [[CPTextFieldCell alloc] initTextCell:@""];
+
+    [cell setPlaceholderString:@"Search"];
+
+    var editingView = [self edit:cell],
+        title = [self titleOf:cell drawnIn:editingView];
+
+    [self assert:@"" equals:title.style.display];
+    [self assert:@"Search" equals:title.textContent];
+}
+
+- (void)testTheFirstCharacterTypedHidesThePlaceholder
+{
+    var cell = [[CPTextFieldCell alloc] initTextCell:@""];
+
+    [cell setPlaceholderString:@"Search"];
+
+    var editingView = [self edit:cell];
+
+    [self assert:@"" equals:[self titleOf:cell drawnIn:editingView].style.display message:@"before typing"];
+
+    [editingView resetLayoutRequests];
+    [[editingView subviews][0] typeString:@"a"];
+
+    [self assert:1 equals:[editingView layoutRequests] message:@"layout requests"];
+    [self assert:@"none" equals:[self titleOf:cell drawnIn:editingView].style.display message:@"after typing"];
+}
+
+- (void)testDeletingEveryCharacterShowsThePlaceholderAgain
+{
+    var cell = [[CPTextFieldCell alloc] initTextCell:@"Found"];
+
+    [cell setPlaceholderString:@"Search"];
+
+    var editingView = [self edit:cell];
+
+    /* A title hidden on its first drawing in a view has no element. */
+    [self assertNull:[self titleOf:cell drawnIn:editingView] message:@"with text"];
+
+    [[editingView subviews][0] replaceString:@""];
+
+    var title = [self titleOf:cell drawnIn:editingView];
+
+    [self assert:@"" equals:title.style.display message:@"emptied"];
+    [self assert:@"Search" equals:title.textContent];
+}
+
+- (void)testAChangeThatKeepsThePlaceholderHiddenDoesNotLayOutAgain
+{
+    var cell = [[CPTextFieldCell alloc] initTextCell:@""];
+
+    [cell setPlaceholderString:@"Search"];
+
+    var editingView = [self edit:cell],
+        editor = [editingView subviews][0];
+
+    [editor typeString:@"a"];
+    [editingView resetLayoutRequests];
+    [editor typeString:@"b"];
+
+    [self assert:0 equals:[editingView layoutRequests]];
+}
+
+- (void)testACellWithoutAPlaceholderHidesItsTitleWhileEditing
+{
+    var cell = [[CPTextFieldCell alloc] initTextCell:@""],
+        editingView = [self edit:cell];
+
+    /* A title hidden on its first drawing in a view has no element. */
+    [self assertNull:[self titleOf:cell drawnIn:editingView]];
+}
+
+- (void)testEndingEditingStopsFollowingTheEditor
+{
+    var cell = [[CPTextFieldCell alloc] initTextCell:@""];
+
+    [cell setPlaceholderString:@"Search"];
+
+    var editingView = [self edit:cell],
+        editor = [editingView subviews][0];
+
+    [cell endEditing:editor];
+    [editingView resetLayoutRequests];
+    [editor typeString:@"a"];
+
+    [self assert:0 equals:[editingView layoutRequests]];
+}
+
 // MARK: - Copying and coding
 
 - (void)testACopyKeepsTheSettings
@@ -360,9 +475,41 @@
 */
 @implementation _CPTextFieldCellTestEditor : CPText
 {
-    CPColor _editorTextColor        @accessors(property=textColor);
-    CPColor _editorBackgroundColor  @accessors(property=backgroundColor);
-    BOOL    _editorDrawsBackground  @accessors(property=drawsBackground);
+    CPColor     _editorTextColor        @accessors(property=textColor);
+    CPColor     _editorBackgroundColor  @accessors(property=backgroundColor);
+    BOOL        _editorDrawsBackground  @accessors(property=drawsBackground);
+    CPString    _editorString;
+}
+
+- (CPString)string
+{
+    return _editorString || @"";
+}
+
+- (void)replaceCharactersInRange:(CPRange)aRange withString:(CPString)aString
+{
+    var string = [self string];
+
+    _editorString = string.substring(0, aRange.location) + aString + string.substring(CPMaxRange(aRange));
+}
+
+/*
+    Adds aString at the end of the text, and posts the change, as a field
+    editor does when the user types.
+*/
+- (void)typeString:(CPString)aString
+{
+    [self replaceCharactersInRange:CPMakeRange([[self string] length], 0) withString:aString];
+    [[CPNotificationCenter defaultCenter] postNotificationName:CPTextDidChangeNotification object:self];
+}
+
+/*
+    Replaces the whole text with aString, and posts the change.
+*/
+- (void)replaceString:(CPString)aString
+{
+    [self setString:aString];
+    [[CPNotificationCenter defaultCenter] postNotificationName:CPTextDidChangeNotification object:self];
 }
 
 /* CPText is abstract; the cell sends these to every field editor. */
@@ -382,10 +529,28 @@
 
 /*
     A view with a text colour among its theme attributes, as a text field
-    has.
+    has, which counts the requests to lay it out again.
 */
 @implementation _CPTextFieldCellTestView : CPView
 {
+    int _layoutRequests;
+}
+
+- (void)resetLayoutRequests
+{
+    _layoutRequests = 0;
+}
+
+- (int)layoutRequests
+{
+    return _layoutRequests || 0;
+}
+
+- (void)setNeedsLayout
+{
+    _layoutRequests = (_layoutRequests || 0) + 1;
+
+    [super setNeedsLayout];
 }
 
 + (CPString)defaultThemeClass

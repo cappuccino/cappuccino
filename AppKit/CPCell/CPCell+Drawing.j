@@ -616,8 +616,13 @@ function _CPCellCSSTextShadow(aColor, anOffset)
                 draws it over the title rectangle. The cell hides its own title
                 in that view, where it would show through an editor without a
                 background. Other views that draw the cell still show it.
+
+                2026-12-17: A cell can draw its title under the editor when
+                the title is not the text being edited (see
+                -_drawsTitleWhileEditing), as a text field cell does with
+                its placeholder.
             */
-            if (type === CPTextCellType && ![cell _isEditingTextInView:aView])
+            if (type === CPTextCellType && (![cell _isEditingTextInView:aView] || [cell _drawsTitleWhileEditing]))
                 [cell _drawTitleWithFrame:[cell titleRectForBounds:aFrame] inView:aView];
             else
                 _CPCellHideElement([aView _cellDrawingElement:@"title" forCell:cell]);
@@ -682,6 +687,15 @@ function _CPCellCSSTextShadow(aColor, anOffset)
     }
     else
         _CPCellApplyPlainColor(element, color, isBezeled);
+}
+
+/*
+    Returns YES if the cell draws its title while a field editor edits its
+    text in the view. CPCell returns NO: the editor draws the text.
+*/
+- (BOOL)_drawsTitleWhileEditing
+{
+    return NO;
 }
 
 /*

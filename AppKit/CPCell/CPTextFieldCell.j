@@ -20,6 +20,8 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+@import <Foundation/CPNotificationCenter.j>
+
 @import "CPActionCell.j"
 @import "CPColor.j"
 
@@ -29,6 +31,7 @@
 @global CPTextFieldRoundedBezel
 @global CPTextFieldStateRounded
 @global CPTextFieldStatePlaceholder
+@global CPTextDidChangeNotification
 
 /*!
     @ingroup appkit
@@ -63,6 +66,9 @@
     CPAttributedString      _placeholderAttributedString;
     CPArray                 _allowedInputSourceLocales;
     BOOL                    _wantsNotificationForMarkedText;
+
+    /* Whether the placeholder showed at the field editor's last change */
+    BOOL                    _showedPlaceholderWhileEditing;
 }
 
 /*
@@ -233,9 +239,39 @@
 */
 - (BOOL)_showsPlaceholder
 {
+    return [self _showsPlaceholderInView:[self _themeView]];
+}
+
+/*
+    Returns YES while the cell shows its placeholder in aView.
+
+    2026-12-17: Canonical AppKit keeps the placeholder in an empty field
+    while it is edited, until the first character is typed. While a field
+    editor edits the cell in aView, the text that counts is the editor's:
+    the cell's value changes only when editing ends, so the placeholder
+    shows as editing of an empty cell begins, and shows again when every
+    character is deleted.
+*/
+- (BOOL)_showsPlaceholderInView:(CPView)aView
+{
     var placeholder = [self _placeholderText];
 
-    return !!placeholder && placeholder.length > 0 && ![self stringValue];
+    if (!placeholder || placeholder.length === 0)
+        return NO;
+
+    if ([self _isEditingTextInView:aView])
+        return ![_fieldEditor string];
+
+    return ![self stringValue];
+}
+
+/*
+    The cell draws its placeholder under the field editor, which draws no
+    background of its own (see -setUpFieldEditorAttributes:).
+*/
+- (BOOL)_drawsTitleWhileEditing
+{
+    return [self _showsPlaceholder];
 }
 
 /*
@@ -351,6 +387,62 @@
 }
 
 // MARK: - Editing
+
+/*
+    Starts editing as CPCell does, and follows the field editor's changes
+    while it edits.
+
+    2026-12-17: The cell draws its placeholder under the editor while the
+    editor's text is empty, so it must be drawn again when the first
+    character is typed and when the last one is deleted. The editor posts
+    CPTextDidChangeNotification for each change; the cell lays its view
+    out again only when the placeholder appears or disappears.
+*/
+- (BOOL)_beginEditingWithFrame:(CGRect)aRect inView:(CPView)aView editor:(CPText)textObject delegate:(id)aDelegate
+{
+    if (![super _beginEditingWithFrame:aRect inView:aView editor:textObject delegate:aDelegate])
+        return NO;
+
+    var center = [CPNotificationCenter defaultCenter];
+
+    /* A session with the same editor is taken over; it is observed once. */
+    [center removeObserver:self name:CPTextDidChangeNotification object:textObject];
+    [center addObserver:self selector:@selector(_fieldEditorTextDidChange:) name:CPTextDidChangeNotification object:textObject];
+
+    _showedPlaceholderWhileEditing = [self _showsPlaceholderInView:aView];
+
+    return YES;
+}
+
+/*
+    Stops following the field editor's changes, and ends editing as CPCell
+    does.
+*/
+- (void)endEditing:(CPText)textObject
+{
+    var editor = textObject || _fieldEditor;
+
+    if (editor)
+        [[CPNotificationCenter defaultCenter] removeObserver:self name:CPTextDidChangeNotification object:editor];
+
+    [super endEditing:textObject];
+}
+
+/*
+    Lays out the editing view again when the field editor's change shows or
+    hides the placeholder.
+*/
+- (void)_fieldEditorTextDidChange:(CPNotification)aNotification
+{
+    var showsPlaceholder = [self _showsPlaceholderInView:_editingView];
+
+    if (showsPlaceholder === _showedPlaceholderWhileEditing)
+        return;
+
+    _showedPlaceholderWhileEditing = showsPlaceholder;
+
+    [_editingView setNeedsLayout];
+}
 
 /*!
     Sets up the field editor from the cell, as CPCell does, then gives it
