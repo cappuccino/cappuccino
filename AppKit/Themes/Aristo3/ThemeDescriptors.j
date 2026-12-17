@@ -157,6 +157,70 @@ function A3MaskIconOfSize(aMaskImage, aColor, aSize)
 }
 
 /*
+    Returns the mask image (a CSS url) of a slider knob that points toward its tick marks:
+    "down" or "up" on a horizontal slider, "left" or "right" on a vertical one.
+
+    The knob is a rounded body ending in a sharp point, so that the point shows which tick
+    mark the value sits on. One outline is drawn, pointing down in a box of 15 by 18, and
+    turned for the other directions, so that the four stay alike. The image stretches to the
+    knob's size, and its tip lies at the middle of the knob's edge, on the value.
+*/
+function A3SliderPointerKnobMask(aDirection)
+{
+    var isVertical = aDirection === "left" || aDirection === "right",
+        width = isVertical ? 18 : 15,
+        height = isVertical ? 15 : 18,
+        transform = {
+                        "down": "",
+                        "up": "translate(15 18) rotate(180)",
+                        "left": "translate(18 0) rotate(90)",
+                        "right": "translate(0 15) rotate(-90)"
+                    }[aDirection],
+        svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 " + width + " " + height + "' preserveAspectRatio='none'>" +
+              "<path transform='" + transform + "' d='M2.5 0H12.5A2.5 2.5 0 0 1 15 2.5V10.5L7.5 18L0 10.5V2.5A2.5 2.5 0 0 1 2.5 0Z' fill='#000'/>" +
+              "</svg>";
+
+    return "url(\"data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg) + "\")";
+}
+
+/*
+    Returns the colour of a slider knob that points toward its tick marks in aDirection (as
+    A3SliderPointerKnobMask takes it): aFillColor inside a one-point outline in aBorderColor,
+    as the round knob draws them. The knob paints the outline colour through the mask, and its
+    ::before layer, one point in from each edge, paints the fill through the same mask.
+*/
+function A3SliderPointerKnobColor(aDirection, aFillColor, aBorderColor)
+{
+    var mask = A3SliderPointerKnobMask(aDirection);
+
+    return [CPColor colorWithCSSDictionary:@{
+                                             "background-color": aBorderColor,
+                                             "-webkit-mask-image": mask,
+                                             "mask-image": mask,
+                                             "-webkit-mask-size": "100% 100%",
+                                             "mask-size": "100% 100%",
+                                             "-webkit-mask-repeat": "no-repeat",
+                                             "mask-repeat": "no-repeat"
+                                            }
+                          beforeDictionary:@{
+                                             "content": "''",
+                                             "position": "absolute",
+                                             "top": "1px",
+                                             "left": "1px",
+                                             "right": "1px",
+                                             "bottom": "1px",
+                                             "background-color": aFillColor,
+                                             "-webkit-mask-image": mask,
+                                             "mask-image": mask,
+                                             "-webkit-mask-size": "100% 100%",
+                                             "mask-size": "100% 100%",
+                                             "-webkit-mask-repeat": "no-repeat",
+                                             "mask-repeat": "no-repeat"
+                                            }
+                           afterDictionary:nil];
+}
+
+/*
     Returns Aristo3's focus ring as a CSS dictionary for a focused bezel: a one-point line in
     the border blue, a two-point glow in the focus glow colour, and the fade with which both
     appear. someProperties adds to the ring what a control needs or replaces what it changes:
@@ -6770,18 +6834,21 @@ function A3FocusRingCSS(someProperties)
                                                             @"border": @"1px solid rgba(0, 0, 0, 0.3)"
                                                           }],
 
-    // Ticked sliders (Down pointing)
-    knobDownCssColor = [CPColor colorWithCSSDictionary:@{
-                                                         "-webkit-mask-image": svgArrowDown,
-                                                         "mask-image": svgArrowDown,
-                                                         "background-color": A3ColorSliderKnob,
-                                                         "-webkit-mask-size": "contain",
-                                                         "mask-size": "contain",
-                                                         "-webkit-mask-repeat": "no-repeat",
-                                                         "mask-repeat": "no-repeat",
-                                                         "-webkit-mask-position": "center",
-                                                         "mask-position": "center"
-                                                         }],
+    /*
+        2026-12-16: A slider with tick marks has a knob that points toward them, below or
+        above the bar, and the marks have a size, so that they draw. The knob pointed only
+        down, through a small arrow image that drew as a speck in the knob; with the marks
+        above, the slider fell back to the round knob, stretched; and with no tick-mark size,
+        the marks had no area.
+    */
+    tickedKnobBelow = A3SliderPointerKnobColor("down", A3ColorSliderKnob, A3ColorActiveBorder),
+    tickedKnobAbove = A3SliderPointerKnobColor("up", A3ColorSliderKnob, A3ColorActiveBorder),
+    hudTickedKnobBelow = A3SliderPointerKnobColor("down", @"#FFFFFF", @"#000000"),
+    hudTickedKnobAbove = A3SliderPointerKnobColor("up", @"#FFFFFF", @"#000000"),
+    hudDisabledTickedKnobBelow = A3SliderPointerKnobColor("down", @"#808080", @"#444444"),
+    hudDisabledTickedKnobAbove = A3SliderPointerKnobColor("up", @"#808080", @"#444444"),
+
+    hudTickMarkColor = [CPColor colorWithCSSString:@"rgba(255, 255, 255, 0.85)"],
 
     themedHorizontalSliderValues =
     [
@@ -6798,11 +6865,33 @@ function A3FocusRingCSS(someProperties)
      [@"direct-nib2cib-adjustment",     YES],
      [@"ib-size",                       17],
 
-     // Ticked slider
-     [@"knob-size",                     CGSizeMake(15, 19),                     CPThemeStateTickedSlider],
-     [@"knob-color",                    knobDownCssColor,                       [CPThemeStateTickedSlider, CPThemeStateBelowRightTickedSlider]],
-     
-     [@"tick-mark-color",               A3CPColorActiveBorder],
+     /*
+        Ticked slider, in a frame 24 points high: the marks, 2 points wide and 5 long, lie
+        along one edge, 3 points from the bar's area; the knob, 18 points long, is moved one
+        point toward the marks, so that its point ends one point short of them and the bar
+        crosses its body. The knob is 16 points wide, an even width like the marks', so that
+        both centres fall on whole points and the point sits exactly on a mark.
+        The values name the side of the marks, so that a circular slider with tick marks keeps
+        its own.
+     */
+     [@"knob-size",                     CGSizeMake(16, 18),                     [CPThemeStateTickedSlider, CPThemeStateBelowRightTickedSlider]],
+     [@"knob-size",                     CGSizeMake(16, 18),                     [CPThemeStateTickedSlider, CPThemeStateAboveLeftTickedSlider]],
+     [@"knob-offset",                   1.0,                                    [CPThemeStateTickedSlider, CPThemeStateBelowRightTickedSlider]],
+     [@"knob-offset",                   -1.0,                                   [CPThemeStateTickedSlider, CPThemeStateAboveLeftTickedSlider]],
+     [@"knob-color",                    tickedKnobBelow,                        [CPThemeStateTickedSlider, CPThemeStateBelowRightTickedSlider]],
+     [@"knob-color",                    tickedKnobAbove,                        [CPThemeStateTickedSlider, CPThemeStateAboveLeftTickedSlider]],
+     [@"tick-mark-size",                CGSizeMake(2, 5),                       [CPThemeStateTickedSlider, CPThemeStateBelowRightTickedSlider]],
+     [@"tick-mark-size",                CGSizeMake(2, 5),                       [CPThemeStateTickedSlider, CPThemeStateAboveLeftTickedSlider]],
+     [@"tick-mark-margin",              3.0,                                    [CPThemeStateTickedSlider, CPThemeStateBelowRightTickedSlider]],
+     [@"tick-mark-margin",              3.0,                                    [CPThemeStateTickedSlider, CPThemeStateAboveLeftTickedSlider]],
+
+     [@"tick-mark-color",               A3ColorSliderTickMark],
+     [@"tick-mark-color",               hudTickMarkColor,                       CPThemeStateHUD],
+
+     [@"knob-color",                    hudTickedKnobBelow,                     [CPThemeStateHUD, CPThemeStateTickedSlider, CPThemeStateBelowRightTickedSlider]],
+     [@"knob-color",                    hudTickedKnobAbove,                     [CPThemeStateHUD, CPThemeStateTickedSlider, CPThemeStateAboveLeftTickedSlider]],
+     [@"knob-color",                    hudDisabledTickedKnobBelow,             [CPThemeStateHUD, CPThemeStateDisabled, CPThemeStateTickedSlider, CPThemeStateBelowRightTickedSlider]],
+     [@"knob-color",                    hudDisabledTickedKnobAbove,             [CPThemeStateHUD, CPThemeStateDisabled, CPThemeStateTickedSlider, CPThemeStateAboveLeftTickedSlider]],
 
      // --- HUD SPECIFIC FIXES ---
      
@@ -6864,6 +6953,18 @@ function A3FocusRingCSS(someProperties)
                                                         @"border-radius": @"50%"
                                                     }],
 
+    /*
+        2026-12-16: A vertical slider with tick marks has a knob that points toward them, to
+        the left or the right of the bar, and marks that lie across the bar, as the horizontal
+        slider's do.
+    */
+    tickedKnobTrailing = A3SliderPointerKnobColor("right", A3ColorSliderKnob, A3ColorActiveBorder),
+    tickedKnobLeading = A3SliderPointerKnobColor("left", A3ColorSliderKnob, A3ColorActiveBorder),
+    hudTickedKnobTrailing = A3SliderPointerKnobColor("right", @"#FFFFFF", @"#000000"),
+    hudTickedKnobLeading = A3SliderPointerKnobColor("left", @"#FFFFFF", @"#000000"),
+    hudDisabledTickedKnobTrailing = A3SliderPointerKnobColor("right", @"#808080", @"#444444"),
+    hudDisabledTickedKnobLeading = A3SliderPointerKnobColor("left", @"#808080", @"#444444"),
+
     themedVerticalSliderValues =
     [
      [@"track-width", 3],
@@ -6875,7 +6976,22 @@ function A3FocusRingCSS(someProperties)
 
      [@"nib2cib-adjustment-frame",      CGRectMake(2.0, -3.0, -4.0, -6.0),      CPThemeStateVertical],
      [@"direct-nib2cib-adjustment",     YES,                                    CPThemeStateVertical],
-     [@"ib-size",                       15,                                     CPThemeStateVertical]
+     [@"ib-size",                       15,                                     CPThemeStateVertical],
+
+     // Ticked vertical slider, in a frame 24 points wide, as the horizontal one turned.
+     [@"knob-size",         CGSizeMake(18, 16),             [CPThemeStateVertical, CPThemeStateTickedSlider, CPThemeStateBelowRightTickedSlider]],
+     [@"knob-size",         CGSizeMake(18, 16),             [CPThemeStateVertical, CPThemeStateTickedSlider, CPThemeStateAboveLeftTickedSlider]],
+     [@"knob-offset",       1.0,                            [CPThemeStateVertical, CPThemeStateTickedSlider, CPThemeStateBelowRightTickedSlider]],
+     [@"knob-offset",       -1.0,                           [CPThemeStateVertical, CPThemeStateTickedSlider, CPThemeStateAboveLeftTickedSlider]],
+     [@"knob-color",        tickedKnobTrailing,             [CPThemeStateVertical, CPThemeStateTickedSlider, CPThemeStateBelowRightTickedSlider]],
+     [@"knob-color",        tickedKnobLeading,              [CPThemeStateVertical, CPThemeStateTickedSlider, CPThemeStateAboveLeftTickedSlider]],
+     [@"tick-mark-size",    CGSizeMake(5, 2),               [CPThemeStateVertical, CPThemeStateTickedSlider, CPThemeStateBelowRightTickedSlider]],
+     [@"tick-mark-size",    CGSizeMake(5, 2),               [CPThemeStateVertical, CPThemeStateTickedSlider, CPThemeStateAboveLeftTickedSlider]],
+
+     [@"knob-color",        hudTickedKnobTrailing,          [CPThemeStateHUD, CPThemeStateVertical, CPThemeStateTickedSlider, CPThemeStateBelowRightTickedSlider]],
+     [@"knob-color",        hudTickedKnobLeading,           [CPThemeStateHUD, CPThemeStateVertical, CPThemeStateTickedSlider, CPThemeStateAboveLeftTickedSlider]],
+     [@"knob-color",        hudDisabledTickedKnobTrailing,  [CPThemeStateHUD, CPThemeStateDisabled, CPThemeStateVertical, CPThemeStateTickedSlider, CPThemeStateBelowRightTickedSlider]],
+     [@"knob-color",        hudDisabledTickedKnobLeading,   [CPThemeStateHUD, CPThemeStateDisabled, CPThemeStateVertical, CPThemeStateTickedSlider, CPThemeStateAboveLeftTickedSlider]]
      ];
 
     [self registerThemeValues:themedVerticalSliderValues forView:slider];

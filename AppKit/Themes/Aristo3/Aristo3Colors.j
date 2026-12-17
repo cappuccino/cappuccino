@@ -227,6 +227,12 @@ A3ColorCircularSliderKnob           = A3DefineThemeColor(@"circularSliderKnobCol
 A3ColorSliderDisabledKnob           = A3DefineThemeColor(@"sliderDisabledKnobColor", [CPColor colorWithCSSString:@"rgb(251,251,251)"]);
 A3ColorSliderDisabledTrack          = A3DefineThemeColor(@"sliderDisabledTrackColor", [CPColor colorWithCSSString:@"rgb(140,140,140)"]);
 
+/*
+    2026-12-16: The tick marks have their own colour, darker than the track. They took the
+    border colour, a fifth of black, which a mark one point wide all but hides.
+*/
+A3ColorSliderTickMark               = A3DefineThemeColor(@"sliderTickMarkColor", [CPColor colorWithCSSString:@"rgba(0,0,0,0.85)"]);
+
 // Steppers
 
 A3ColorStepperArrow                 = A3DefineThemeColor(@"stepperArrowColor", [CPColor colorWithCSSString:@"rgba(0,0,0,0.65)"]);

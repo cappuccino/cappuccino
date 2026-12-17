@@ -146,6 +146,7 @@ A3DefineDarkThemeColor(@"sliderKnobColor", [CPColor colorWithCSSString:@"rgb(200
 A3DefineDarkThemeColor(@"circularSliderKnobColor", [CPColor colorWithCSSString:@"rgba(255,255,255,0.80)"]);
 A3DefineDarkThemeColor(@"sliderDisabledKnobColor", [CPColor colorWithCSSString:@"rgb(60,60,60)"]);
 A3DefineDarkThemeColor(@"sliderDisabledTrackColor", [CPColor colorWithCSSString:@"rgb(40,40,40)"]);
+A3DefineDarkThemeColor(@"sliderTickMarkColor", [CPColor colorWithCSSString:@"rgba(255,255,255,0.85)"]);
 
 // Steppers
 
