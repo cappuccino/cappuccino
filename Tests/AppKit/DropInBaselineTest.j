@@ -149,6 +149,19 @@ var fs = require("fs"),
             var expectedValue = String(expected[key]),
                 currentValue = String(current[key]);
 
+            /*
+                2026-12-17: A BOOL is compared by its truth. Problem: a getter
+                that reported NO where the baseline recorded nil was reported
+                as a difference. Cause: the comparison took the recorded words
+                as they were, while an unset BOOL is nil and means NO, as the
+                snapshot of a view's tree records it.
+            */
+            if (DropInIsBooleanGetter(key))
+            {
+                expectedValue = String(expectedValue === "true");
+                currentValue = String(currentValue === "true");
+            }
+
             if (expectedValue !== currentValue)
                 differences.push(className + " " + key + ": " + expectedValue + " is now " + currentValue);
         }

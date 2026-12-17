@@ -144,6 +144,15 @@ function DropInSafeJSONStringify(aValue)
 }
 
 /*
+ Returns YES if aGetter reports a BOOL. An unset BOOL is nil and means NO, so
+ the values that such a getter reports are compared by their truth.
+ */
+function DropInIsBooleanGetter(aGetter)
+{
+    return DropInBooleanGetters.indexOf(aGetter) !== -1;
+}
+
+/*
  Reduces a value to a string that does not depend on object identity, so that
  two runs of the same framework produce the same snapshot.
  */
