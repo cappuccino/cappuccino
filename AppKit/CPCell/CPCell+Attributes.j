@@ -211,12 +211,20 @@
 
 /*!
     Sets whether the cell draws a plain border. A cell has a plain border
-    or a bezel, not both: this removes the bezel.
+    or a bezel, not both: a border removes the bezel.
+*/
+/*
+    2026-12-17: Only a border that is turned on removes the bezel, as in
+    canonical AppKit's NSCell. Problem: turning the border off also turned
+    the bezel off, so a cell set up as bezeled, then told it has no border,
+    lost its bezel. Cause: the bezel was cleared whatever the new value.
 */
 - (void)setBordered:(BOOL)shouldBeBordered
 {
     _isBordered = !!shouldBeBordered;
-    _isBezeled = NO;
+
+    if (_isBordered)
+        _isBezeled = NO;
 }
 
 /*!
@@ -229,12 +237,21 @@
 
 /*!
     Sets whether the cell draws a bezel. A cell has a plain border or a
-    bezel, not both: this removes the plain border.
+    bezel, not both: a bezel removes the plain border.
+*/
+/*
+    2026-12-17: Only a bezel that is turned on removes the border, as in
+    canonical AppKit's NSCell. Problem: turning the bezel off also turned
+    the border off, so a cell set up as bordered, then told it has no
+    bezel, as nib2cib does for a bordered field, lost its border. Cause:
+    the border was cleared whatever the new value.
 */
 - (void)setBezeled:(BOOL)shouldBeBezeled
 {
     _isBezeled = !!shouldBeBezeled;
-    _isBordered = NO;
+
+    if (_isBezeled)
+        _isBordered = NO;
 }
 
 /*!

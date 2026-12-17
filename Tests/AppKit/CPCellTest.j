@@ -708,9 +708,22 @@
     [self assertTrue:[cell isBezeled]];
     [self assertFalse:[cell isBordered]];
 
+    /* Turning the border off leaves the bezel, as in canonical AppKit. */
     [cell setBordered:NO];
 
     [self assertFalse:[cell isBordered]];
+    [self assertTrue:[cell isBezeled]];
+}
+
+- (void)testTurningTheBezelOffLeavesTheBorder
+{
+    var cell = [[CPCell alloc] init];
+
+    /* The order in which nib2cib sets up a bordered field. */
+    [cell setBordered:YES];
+    [cell setBezeled:NO];
+
+    [self assertTrue:[cell isBordered]];
     [self assertFalse:[cell isBezeled]];
 }
 
