@@ -446,7 +446,6 @@ var /* FILE = require("file"), */
         line = file.readLine(),
         matches = line.match(ArgsRe) || []; */
 
-    file.close();
     CPLog.debug("Reading stored options: " + path);
 
     if (matches)
