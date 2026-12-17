@@ -33,6 +33,25 @@
 @global CPTextFieldStatePlaceholder
 @global CPTextDidChangeNotification
 
+/*
+    Puts the background element of a text field cell in the bezel element
+    while the bezel shows, and back in the view's element, just above the
+    bezel, when it does not. Without a DOM the elements have no parents.
+*/
+function _CPTextFieldCellPlaceBackground(aBackground, aBezel, isInBezel)
+{
+    if (!CPDOMAvailable || !aBackground || !aBezel)
+        return;
+
+    if (isInBezel)
+    {
+        if (aBackground.parentNode !== aBezel)
+            aBezel.appendChild(aBackground);
+    }
+    else if (aBackground.parentNode === aBezel && aBezel.parentNode)
+        aBezel.parentNode.insertBefore(aBackground, aBezel.nextSibling);
+}
+
 /*!
     @ingroup appkit
     @class CPTextFieldCell
@@ -466,41 +485,103 @@
     return textObject;
 }
 
+// MARK: - Geometry
+
+/*!
+    Returns the rectangle in which the cell draws its text. With a
+    "content-inset" in the view's theme, it is the frame inset by that
+    alone, as CPTextField places its text; otherwise as CPCell gives it.
+
+    2026-12-17: CPCell adds a spacing of its own between a border or bezel
+    and the text, inside the theme's inset. A text field theme's
+    "content-inset" is the whole distance from the frame to the text, so
+    the spacing would place the text further in than CPTextField does.
+*/
+- (CGRect)titleRectForBounds:(CGRect)aRect
+{
+    if ([self _themeValueForAttribute:@"content-inset" inView:[self _themeView]])
+        return [self drawingRectForBounds:aRect];
+
+    return [super titleRectForBounds:aRect];
+}
+
 // MARK: - Drawing
 
 /*
-    Draws the background, when the cell draws one, and then the border or
-    bezel. The background fills the frame, or the area inside the bezel or
-    border.
+    Draws the bezel, and then the background when the cell draws one.
 
-    2026-12-10: The background element is asked for before the border's, so
-    that on a first drawing it is created first and lies beneath the border
-    and the text.
+    2026-12-17: The bezel and the background are laid out as CPTextField
+    lays them out:
+    - A text field theme gives "bezel-color" for every kind of field: for
+      plain fields too (a transparent edge, and the focus ring while
+      editing) and for bordered ones, in their states. When the view's
+      theme gives a bezel colour in the cell's state, the cell draws it
+      whether or not it is bezeled. A CSS colour covers the frame; a plain
+      or image colour lies at the theme's "bezel-inset". Without a theme
+      bezel colour, CPCell's bezel and border apply.
+    - The background lies at the theme's "background-inset", or inside the
+      bezel or border, and above the bezel's own fill. CPTextField's
+      background view is a subview of the field, whose element carries
+      the bezel, so CSS places it inside the bezel's border. While the
+      bezel shows, the background element is a child of the bezel element
+      for the same reason, and its frame is relative to the bezel's.
 */
 - (void)_drawBorderWithFrame:(CGRect)aFrame inView:(CPView)aView
 {
-    var element = [aView _cellDrawingElement:@"background" forCell:self tagName:@"div"];
+    var bezelColor = [self _themeValueForAttribute:@"bezel-color" inView:aView],
+        bezelFrame = nil;
 
-    if (_drawsBackground && _backgroundColor)
+    if (bezelColor)
     {
-        var frame = ([self isBezeled] || [self isBordered]) ? [self drawingRectForBounds:aFrame] : aFrame;
+        var bezel = [aView _cellDrawingElement:@"border" forCell:self tagName:@"div"],
+            bezelInset = [self _themeValueForAttribute:@"bezel-inset" inView:aView],
+            isCSSBased = [bezelColor isCSSBased];
 
-        _CPCellRestoreCSSColor(element);
-        _CPCellSetElementFrame(element, frame);
+        bezelFrame = (!isCSSBased && bezelInset) ? CGRectInsetByInset(aFrame, bezelInset) : CGRectMakeCopy(aFrame);
 
-        if ([_backgroundColor isCSSBased])
+        _CPCellRestoreCSSColor(bezel);
+        _CPCellSetElementFrame(bezel, bezelFrame);
+
+        if (isCSSBased)
         {
-            element.style.background = "";
-            element.style.border = "";
-            _CPCellApplyCSSColor(element, _backgroundColor, aView);
+            bezel.style.background = "";
+            bezel.style.border = "";
+            _CPCellApplyCSSColor(bezel, bezelColor, aView);
         }
         else
-            _CPCellApplyPlainColor(element, _backgroundColor, YES); /* fills, as a bezel does */
+            _CPCellApplyPlainColor(bezel, bezelColor, YES);
     }
     else
-        _CPCellHideElement(element);
+        [super _drawBorderWithFrame:aFrame inView:aView];
 
-    [super _drawBorderWithFrame:aFrame inView:aView];
+    var background = [aView _cellDrawingElement:@"background" forCell:self tagName:@"div"];
+
+    _CPTextFieldCellPlaceBackground(background, [aView _cellDrawingElement:@"border" forCell:self], !!bezelFrame);
+
+    if (!_drawsBackground || !_backgroundColor)
+    {
+        _CPCellHideElement(background);
+        return;
+    }
+
+    var backgroundInset = [self _themeValueForAttribute:@"background-inset" inView:aView],
+        frame = backgroundInset ? CGRectInsetByInset(aFrame, backgroundInset)
+                                : (([self isBezeled] || [self isBordered]) ? [self drawingRectForBounds:aFrame] : CGRectMakeCopy(aFrame));
+
+    if (bezelFrame)
+        frame = CGRectOffset(frame, -CGRectGetMinX(bezelFrame), -CGRectGetMinY(bezelFrame));
+
+    _CPCellRestoreCSSColor(background);
+    _CPCellSetElementFrame(background, frame);
+
+    if ([_backgroundColor isCSSBased])
+    {
+        background.style.background = "";
+        background.style.border = "";
+        _CPCellApplyCSSColor(background, _backgroundColor, aView);
+    }
+    else
+        _CPCellApplyPlainColor(background, _backgroundColor, YES); /* fills, as a bezel does */
 }
 
 @end

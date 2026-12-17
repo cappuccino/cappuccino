@@ -297,6 +297,109 @@
     [self assert:[[CPColor blueColor] cssString] equals:title.style.color message:@"value"];
 }
 
+// MARK: - Bezel and background
+
+- (void)testTheThemesBezelColourIsDrawnWhetherOrNotTheCellIsBezeled
+{
+    var themedView = [[_CPTextFieldCellTestView alloc] initWithFrame:CGRectMake(0.0, 0.0, 200.0, 40.0)],
+        cell = [[CPTextFieldCell alloc] initTextCell:@"Text"];
+
+    [themedView setValue:[CPColor redColor] forThemeAttribute:@"bezel-color"];
+    [cell drawWithFrame:CGRectMake(10.0, 5.0, 100.0, 20.0) inView:themedView];
+
+    var bezel = [themedView _cellDrawingElement:@"border" forCell:cell];
+
+    [self assert:@"" equals:bezel.style.display];
+    [self assert:[[CPColor redColor] cssString] equals:bezel.style.background];
+}
+
+- (void)testTheBezelColourComesFromTheStateOfTheCell
+{
+    var themedView = [[_CPTextFieldCellTestView alloc] initWithFrame:CGRectMake(0.0, 0.0, 200.0, 40.0)],
+        cell = [[CPTextFieldCell alloc] initTextCell:@"Text"],
+        frame = CGRectMake(10.0, 5.0, 100.0, 20.0);
+
+    [themedView setValue:[CPColor redColor] forThemeAttribute:@"bezel-color"];
+    [themedView setValue:[CPColor blueColor] forThemeAttribute:@"bezel-color" inState:CPThemeStateBordered];
+
+    [cell setBordered:YES];
+    [cell drawWithFrame:frame inView:themedView];
+
+    [self assert:[[CPColor blueColor] cssString] equals:[themedView _cellDrawingElement:@"border" forCell:cell].style.background];
+}
+
+- (void)testAPlainBezelLiesAtTheBezelInset
+{
+    var themedView = [[_CPTextFieldCellTestView alloc] initWithFrame:CGRectMake(0.0, 0.0, 200.0, 40.0)],
+        cell = [[CPTextFieldCell alloc] initTextCell:@"Text"];
+
+    [themedView setValue:[CPColor redColor] forThemeAttribute:@"bezel-color"];
+    [themedView setValue:CGInsetMake(2.0, 4.0, 4.0, 5.0) forThemeAttribute:@"bezel-inset"];
+    [cell drawWithFrame:CGRectMake(10.0, 5.0, 100.0, 20.0) inView:themedView];
+
+    var style = [themedView _cellDrawingElement:@"border" forCell:cell].style;
+
+    [self assert:@"15px" equals:style.left];
+    [self assert:@"7px" equals:style.top];
+    [self assert:@"91px" equals:style.width];
+    [self assert:@"14px" equals:style.height];
+}
+
+- (void)testACSSBezelCoversTheFrame
+{
+    var themedView = [[_CPTextFieldCellTestView alloc] initWithFrame:CGRectMake(0.0, 0.0, 200.0, 40.0)],
+        cell = [[CPTextFieldCell alloc] initTextCell:@"Text"];
+
+    [themedView setValue:[CPColor colorWithCSSDictionary:@{ @"background-color": @"white" }] forThemeAttribute:@"bezel-color"];
+    [themedView setValue:CGInsetMake(2.0, 4.0, 4.0, 5.0) forThemeAttribute:@"bezel-inset"];
+    [cell drawWithFrame:CGRectMake(10.0, 5.0, 100.0, 20.0) inView:themedView];
+
+    var style = [themedView _cellDrawingElement:@"border" forCell:cell].style;
+
+    [self assert:@"10px" equals:style.left];
+    [self assert:@"5px" equals:style.top];
+    [self assert:@"100px" equals:style.width];
+    [self assert:@"20px" equals:style.height];
+}
+
+- (void)testTheBackgroundLiesInTheBezelAtTheBackgroundInset
+{
+    var themedView = [[_CPTextFieldCellTestView alloc] initWithFrame:CGRectMake(0.0, 0.0, 200.0, 40.0)],
+        cell = [[CPTextFieldCell alloc] initTextCell:@"Text"];
+
+    [themedView setValue:[CPColor colorWithCSSDictionary:@{ @"background-color": @"white" }] forThemeAttribute:@"bezel-color"];
+    [themedView setValue:CGInsetMake(1.0, 3.0, 3.0, 1.0) forThemeAttribute:@"background-inset"];
+
+    [cell setBezeled:YES];
+    [cell setBackgroundColor:[CPColor yellowColor]];
+    [cell setDrawsBackground:YES];
+    [cell drawWithFrame:CGRectMake(10.0, 5.0, 100.0, 20.0) inView:themedView];
+
+    var style = [themedView _cellDrawingElement:@"background" forCell:cell].style;
+
+    /* The frame is relative to the bezel, which covers the cell's frame. */
+    [self assert:@"" equals:style.display];
+    [self assert:@"1px" equals:style.left];
+    [self assert:@"1px" equals:style.top];
+    [self assert:@"96px" equals:style.width];
+    [self assert:@"16px" equals:style.height];
+    [self assert:[[CPColor yellowColor] cssString] equals:style.background];
+}
+
+- (void)testTheThemesContentInsetIsTheWholeTitleInset
+{
+    var themedView = [[_CPTextFieldCellTestView alloc] initWithFrame:CGRectMake(0.0, 0.0, 200.0, 40.0)],
+        cell = [[CPTextFieldCell alloc] initTextCell:@"Text"];
+
+    [themedView setValue:CGInsetMake(1.0, 3.0, 3.0, 5.0) forThemeAttribute:@"content-inset"];
+    [cell setBezeled:YES];
+    [cell setControlView:themedView];
+
+    var titleRect = [cell titleRectForBounds:CGRectMake(0.0, 0.0, 100.0, 22.0)];
+
+    [self assertTrue:CGRectEqualToRect(CGRectMake(5.0, 1.0, 92.0, 18.0), titleRect) message:@"title rect " + CPStringFromRect(titleRect)];
+}
+
 // MARK: - Field editor
 
 - (void)testTheFieldEditorGetsTheTextColourAndNoBackground
@@ -528,8 +631,8 @@
 @end
 
 /*
-    A view with a text colour among its theme attributes, as a text field
-    has, which counts the requests to lay it out again.
+    A view with the theme attributes of a text field that the cell reads,
+    which counts the requests to lay it out again.
 */
 @implementation _CPTextFieldCellTestView : CPView
 {
@@ -561,7 +664,11 @@
 + (CPDictionary)themeAttributes
 {
     return @{
-        @"text-color": [CPNull null]
+        @"text-color": [CPNull null],
+        @"bezel-color": [CPNull null],
+        @"bezel-inset": [CPNull null],
+        @"background-inset": [CPNull null],
+        @"content-inset": [CPNull null]
     };
 }
 
