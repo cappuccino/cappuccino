@@ -26,6 +26,9 @@
 @class CPAttributedString
 
 @global CPTextFieldSquareBezel
+@global CPTextFieldRoundedBezel
+@global CPTextFieldStateRounded
+@global CPTextFieldStatePlaceholder
 
 /*!
     @ingroup appkit
@@ -247,22 +250,72 @@
 /*
     The colour of the text in aView.
 
-    2026-12-10: The placeholder is drawn in placeholderTextColor. Otherwise
-    the cell's own text colour applies while the cell is enabled, unless it
-    is the default control text colour, in which case the theme's
-    "text-color" and CPCell's documented defaults apply as for any cell. A
-    disabled cell draws its text in the disabled colour, as Apple documents
-    for NSCell.
+    2026-12-10: Outside the placeholder, the cell's own text colour applies
+    while the cell is enabled, unless it is the default control text
+    colour, in which case the theme's "text-color" and CPCell's documented
+    defaults apply as for any cell. A disabled cell draws its text in the
+    disabled colour, as Apple documents for NSCell.
+
+    2026-12-17: The placeholder is drawn in the theme's "text-color" in the
+    placeholder state, and in placeholderTextColor when the view's theme
+    gives no colour. Problem: the cell drew every placeholder in
+    placeholderTextColor, so a text field drawn by its cell would lose the
+    placeholder colour that each theme gives it, as Aristo3 does for HUD
+    panels. Cause: the cell did not ask the theme. The theme state of a
+    cell that shows its placeholder holds the placeholder state (see
+    -_themeStateInView:).
 */
 - (CPColor)_textColorInView:(CPView)aView
 {
     if ([self _showsPlaceholder])
-        return [CPColor placeholderTextColor];
+        return [self _themeValueForAttribute:@"text-color" inView:aView] || [CPColor placeholderTextColor];
 
     if (_textColor && _textColor !== [CPColor controlTextColor] && [self isEnabled])
         return _textColor;
 
     return [super _textColorInView:aView];
+}
+
+// MARK: - Theme state
+
+/*
+    Returns the theme state of the cell in aView: the state that CPCell
+    gives, with the cell's own bezel, border, bezel style, editability and
+    placeholder in place of the view's.
+
+    2026-12-17: The theme values of a text field are keyed on the bezeled,
+    bordered, rounded, editable and placeholder states, which CPTextField
+    sets on itself. The cell holds the same settings, so it gives the
+    states from them, as CPCell does for enabled and highlighted. The
+    rounded state follows the bezel style alone, as it does in CPTextField;
+    the themes key the rounded values on the bezeled state as well. The
+    editing state stays the view's while the view edits the text itself.
+*/
+- (ThemeState)_themeStateInView:(CPView)aView
+{
+    var state = [super _themeStateInView:aView]
+            .without(CPThemeStateBezeled)
+            .without(CPThemeStateBordered)
+            .without(CPTextFieldStateRounded)
+            .without(CPThemeStateEditable)
+            .without(CPTextFieldStatePlaceholder);
+
+    if ([self isBezeled])
+        state = state.and(CPThemeStateBezeled);
+
+    if ([self isBordered])
+        state = state.and(CPThemeStateBordered);
+
+    if (_bezelStyle === CPTextFieldRoundedBezel)
+        state = state.and(CPTextFieldStateRounded);
+
+    if ([self isEditable])
+        state = state.and(CPThemeStateEditable);
+
+    if ([self _showsPlaceholder])
+        state = state.and(CPTextFieldStatePlaceholder);
+
+    return state;
 }
 
 // MARK: - Input

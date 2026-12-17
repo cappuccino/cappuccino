@@ -3,14 +3,16 @@
  * AppKit Tests
  *
  * Tests of CPTextFieldCell: its defaults, which follow canonical AppKit's
- * NSTextFieldCell (macOS 27.3), its placeholder, colours, drawing, field
- * editor set-up, copying and coding. The test environment has no DOM: the
- * drawing elements are plain objects with the same style properties.
+ * NSTextFieldCell (macOS 27.3), its placeholder, colours, theme state,
+ * drawing, field editor set-up, copying and coding. The test environment
+ * has no DOM: the drawing elements are plain objects with the same style
+ * properties.
  */
 
 @import <AppKit/AppKit.j>
 
 @class _CPTextFieldCellTestEditor
+@class _CPTextFieldCellTestView
 
 @implementation CPTextFieldCellTest : OJTestCase
 {
@@ -212,6 +214,89 @@
     [self assert:[[CPColor redColor] cssString] equals:background.style.background];
 }
 
+// MARK: - Theme state
+
+- (void)testTheCellsSettingsReplaceTheViewsTextFieldStates
+{
+    var themedView = [[_CPTextFieldCellTestView alloc] initWithFrame:CGRectMake(0.0, 0.0, 200.0, 40.0)],
+        cell = [[CPTextFieldCell alloc] initTextCell:@"Text"];
+
+    [themedView setThemeState:CPThemeStateBezeled];
+    [themedView setThemeState:CPThemeStateBordered];
+    [themedView setThemeState:CPTextFieldStateRounded];
+    [themedView setThemeState:CPThemeStateEditable];
+    [themedView setThemeState:CPTextFieldStatePlaceholder];
+
+    var state = [cell _themeStateInView:themedView];
+
+    [self assertFalse:state.hasThemeState(CPThemeStateBezeled) message:@"bezeled"];
+    [self assertFalse:state.hasThemeState(CPThemeStateBordered) message:@"bordered"];
+    [self assertFalse:state.hasThemeState(CPTextFieldStateRounded) message:@"rounded"];
+    [self assertFalse:state.hasThemeState(CPThemeStateEditable) message:@"editable"];
+    [self assertFalse:state.hasThemeState(CPTextFieldStatePlaceholder) message:@"placeholder"];
+
+    [cell setBezeled:YES];
+    [cell setBezelStyle:CPTextFieldRoundedBezel];
+    [cell setEditable:YES];
+    [cell setPlaceholderString:@"Placeholder"];
+    [cell setStringValue:@""];
+
+    state = [cell _themeStateInView:themedView];
+
+    [self assertTrue:state.hasThemeState(CPThemeStateBezeled) message:@"bezeled"];
+    [self assertFalse:state.hasThemeState(CPThemeStateBordered) message:@"bordered"];
+    [self assertTrue:state.hasThemeState(CPTextFieldStateRounded) message:@"rounded"];
+    [self assertTrue:state.hasThemeState(CPThemeStateEditable) message:@"editable"];
+    [self assertTrue:state.hasThemeState(CPTextFieldStatePlaceholder) message:@"placeholder"];
+
+    /* A cell has a border or a bezel, not both. */
+    [cell setBordered:YES];
+
+    state = [cell _themeStateInView:themedView];
+
+    [self assertTrue:state.hasThemeState(CPThemeStateBordered) message:@"bordered after the border"];
+    [self assertFalse:state.hasThemeState(CPThemeStateBezeled) message:@"bezeled after the border"];
+}
+
+- (void)testTheViewsOtherStatesStay
+{
+    var themedView = [[_CPTextFieldCellTestView alloc] initWithFrame:CGRectMake(0.0, 0.0, 200.0, 40.0)],
+        cell = [[CPTextFieldCell alloc] initTextCell:@"Text"];
+
+    [themedView setThemeState:CPThemeStateTableDataView];
+    [themedView setThemeState:CPThemeStateEditing];
+
+    var state = [cell _themeStateInView:themedView];
+
+    [self assertTrue:state.hasThemeState(CPThemeStateTableDataView) message:@"table data view"];
+    [self assertTrue:state.hasThemeState(CPThemeStateEditing) message:@"editing"];
+}
+
+- (void)testThePlaceholderTakesTheThemesPlaceholderColour
+{
+    var themedView = [[_CPTextFieldCellTestView alloc] initWithFrame:CGRectMake(0.0, 0.0, 200.0, 40.0)],
+        cell = [[CPTextFieldCell alloc] initTextCell:@""],
+        frame = CGRectMake(0.0, 0.0, 100.0, 20.0);
+
+    [themedView setValue:[CPColor blueColor] forThemeAttribute:@"text-color"];
+    [themedView setValue:[CPColor redColor] forThemeAttribute:@"text-color" inState:CPTextFieldStatePlaceholder];
+
+    /* The view's own placeholder state must not colour the value. */
+    [themedView setThemeState:CPTextFieldStatePlaceholder];
+
+    [cell setPlaceholderString:@"Search"];
+    [cell drawWithFrame:frame inView:themedView];
+
+    var title = [themedView _cellDrawingElement:@"title" forCell:cell];
+
+    [self assert:[[CPColor redColor] cssString] equals:title.style.color message:@"placeholder"];
+
+    [cell setStringValue:@"Found"];
+    [cell drawWithFrame:frame inView:themedView];
+
+    [self assert:[[CPColor blueColor] cssString] equals:title.style.color message:@"value"];
+}
+
 // MARK: - Field editor
 
 - (void)testTheFieldEditorGetsTheTextColourAndNoBackground
@@ -291,6 +376,28 @@
 
 - (void)setSelectable:(BOOL)flag
 {
+}
+
+@end
+
+/*
+    A view with a text colour among its theme attributes, as a text field
+    has.
+*/
+@implementation _CPTextFieldCellTestView : CPView
+{
+}
+
++ (CPString)defaultThemeClass
+{
+    return @"text-field-cell-test-view";
+}
+
++ (CPDictionary)themeAttributes
+{
+    return @{
+        @"text-color": [CPNull null]
+    };
 }
 
 @end
