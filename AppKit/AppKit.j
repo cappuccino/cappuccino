@@ -95,6 +95,7 @@
 @import "CPScrollView.j"
 @import "CPSearchField.j"
 @import "CPSecureTextField.j"
+@import "CPSecureTextFieldCell.j"
 @import "CPSegmentedCell.j"
 @import "CPSegmentedControl.j"
 @import "CPShadow.j"
