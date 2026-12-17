@@ -35,18 +35,47 @@
     progress indicators. The steppers drive the indicators through bindings, so the tab also
     checks value bindings between controls.
 
-    Below the three sliders, a slider with tick marks and the controls that set them: the
-    number of marks (0 removes them, and switching between none and some must keep the
-    slider working), values limited to the marks, the marks above or below the bar, and
-    continuous actions. The value field shows each action the slider sends: while dragging
-    when continuous, only on press and release when not.
+    Below the three sliders, a horizontal and a vertical slider with tick marks, over the
+    range 0 to 100, and the controls that set them both: the number of intervals between
+    marks (0 removes the marks, and switching between none and some must keep the sliders
+    working), values
+    limited to the marks, the marks inside or outside the pair the two sliders form, and
+    continuous actions. Both sliders are bound to one value, so moving either
+    moves the other. The value field shows each action a slider sends: while dragging when
+    continuous, only on press and release when not.
+
+    As in canonical AppKit, the first mark is at the minimum and the last at the maximum, so
+    the marks stand (maximum - minimum) / (marks - 1) apart: 11 marks stand 10 apart, and 10
+    marks stand 11.111 apart, putting the fourth at 33.333. The stepper therefore sets
+    intervals, and the sliders take one more mark: 10 intervals give 11 marks, 10 apart.
+    The ends of the range, the number of marks, the spacing and the value to three places
+    are shown, so that every setting can be checked by eye.
 */
 
 @implementation SlidersAndIndicatorsTabViewController : KitchenSinkTabViewController
 {
+    CPSlider        _plainVerticalSlider;
     CPSlider        _tickedSlider;
+    CPSlider        _verticalTickedSlider;
+    CPTextField     _intervalCountField;
     CPTextField     _tickCountField;
+    CPTextField     _intervalField;
     CPTextField     _valueField;
+    double          _tickedValue;
+}
+
+/*
+    The value the two sliders with tick marks share: both are bound to it, so moving one
+    moves the other, and the value field shows the one value they hold.
+*/
+- (double)tickedValue
+{
+    return _tickedValue;
+}
+
+- (void)setTickedValue:(double)aValue
+{
+    _tickedValue = aValue;
 }
 
 - (CPString)tabIdentifier
@@ -79,35 +108,50 @@
     var sliderContent = [sliderBox contentView],
         currentY = startY + 5.0;
 
-    var tickSlider = [[CPSlider alloc] initWithFrame:CGRectMake(innerX, currentY, controlWidth - 40.0, 24.0)];
+    /*
+        The plain sliders and the sliders with tick marks are laid out alike, as a pair of
+        scroll bars: the horizontal slider starts each pair's row and ends short of a column at
+        the right, and the vertical slider runs down that column from the same row. Both
+        vertical sliders share the column, and a gap separates the two pairs.
+    */
+    var verticalColumnWidth = 64.0,
+        verticalX = innerX + controlWidth - 24.0,
+        pairGap = 12.0;
+
+    var tickSlider = [[CPSlider alloc] initWithFrame:CGRectMake(innerX, currentY, controlWidth - verticalColumnWidth, 24.0)];
     [tickSlider setToolTip:@"A horizontal slider."];
     [tickSlider setAutoresizingMask:CPViewWidthSizable];
     [sliderContent addSubview:tickSlider];
-
-    var vSlider = [[CPSlider alloc] initWithFrame:CGRectMake(innerX + controlWidth - 30.0, currentY - 5.0, 24.0, 60.0)];
-    [vSlider setToolTip:@"A vertical slider."];
-    [vSlider setAutoresizingMask:CPViewMinXMargin];
-    [sliderContent addSubview:vSlider];
 
     var knob = [[CPSlider alloc] initWithFrame:CGRectMake(innerX, currentY + 25.0, 32.0, 32.0)];
     [knob setSliderType:CPCircularSlider];
     [knob setToolTip:@"CPCircularSlider (Knob)."];
     [sliderContent addSubview:knob];
 
+    _plainVerticalSlider = [[CPSlider alloc] initWithFrame:CGRectMake(verticalX, currentY, 24.0, CGRectGetMaxY([knob frame]) - currentY)];
+    [_plainVerticalSlider setToolTip:@"A vertical slider."];
+    [_plainVerticalSlider setAutoresizingMask:CPViewMinXMargin];
+    [sliderContent addSubview:_plainVerticalSlider];
+
     /* A new slider's value is 0, at the start of the bar; these start halfway */
     [tickSlider setDoubleValue:0.5];
-    [vSlider setDoubleValue:0.5];
+    [_plainVerticalSlider setDoubleValue:0.5];
     [knob setDoubleValue:0.25];
 
-    currentY += 60.0;
+    currentY = CGRectGetMaxY([_plainVerticalSlider frame]) + pairGap;
 
     // --- Tick marks ---
-    _tickedSlider = [[CPSlider alloc] initWithFrame:CGRectMake(innerX, currentY, controlWidth, 24.0)];
+
+    var tickedTopY = currentY;
+
+    _tickedSlider = [[CPSlider alloc] initWithFrame:CGRectMake(innerX, currentY, controlWidth - verticalColumnWidth, 24.0)];
     [_tickedSlider setMaxValue:100.0];
-    [_tickedSlider setNumberOfTickMarks:5];
-    [_tickedSlider setDoubleValue:50.0];
+    [_tickedSlider setNumberOfTickMarks:11];
+    [self setTickedValue:50.0];
+    [_tickedSlider bind:CPValueBinding toObject:self withKeyPath:@"tickedValue" options:nil];
     [_tickedSlider setTarget:self];
     [_tickedSlider setAction:@selector(sliderMoved:)];
+    [_tickedSlider setToolTip:@"A horizontal slider with tick marks, from 0 to 100."];
     [_tickedSlider setAutoresizingMask:CPViewWidthSizable];
     [sliderContent addSubview:_tickedSlider];
 
@@ -118,41 +162,84 @@
     var rowGap = 12.0,
         checkBoxPitch = 24.0;
 
-    currentY += CGRectGetHeight([_tickedSlider frame]) + rowGap;
+    currentY += CGRectGetHeight([_tickedSlider frame]) + 2.0;
 
-    var marksLabel = [CPTextField labelWithTitle:@"Tick marks:"];
-    [marksLabel setFrameOrigin:CGPointMake(innerX, 0.0)];
-    [sliderContent addSubview:marksLabel];
+    /* The ends of the range, beneath the ends of the slider, so that a mark's value can be read */
+    var minimumLabel = [CPTextField labelWithTitle:@"0"],
+        maximumLabel = [CPTextField labelWithTitle:@"100"];
 
-    var marksStepper = [[CPStepper alloc] initWithFrame:CGRectMake(CGRectGetMaxX([marksLabel frame]) + 6.0, currentY, 19.0, fieldHeight)];
-    [marksStepper setMinValue:0.0];
-    [marksStepper setMaxValue:11.0];
-    [marksStepper setDoubleValue:5.0];
-    [marksStepper setValueWraps:NO];
-    [marksStepper setTarget:self];
-    [marksStepper setAction:@selector(changeTickMarkCount:)];
-    [sliderContent addSubview:marksStepper];
+    [minimumLabel setFrameOrigin:CGPointMake(innerX, currentY)];
+    [sliderContent addSubview:minimumLabel];
 
-    _tickCountField = [CPTextField labelWithTitle:@"11"];
-    [_tickCountField setFrameOrigin:CGPointMake(CGRectGetMaxX([marksStepper frame]) + 6.0, 0.0)];
-    [_tickCountField setStringValue:@"5"];
-    [sliderContent addSubview:_tickCountField];
+    [maximumLabel setFrameOrigin:CGPointMake(CGRectGetMaxX([_tickedSlider frame]) - CGRectGetWidth([maximumLabel frame]), currentY)];
+    [maximumLabel setAutoresizingMask:CPViewMinXMargin];
+    [sliderContent addSubview:maximumLabel];
 
-    var valueLabel = [CPTextField labelWithTitle:@"Value:"];
-    [valueLabel setFrameOrigin:CGPointMake(CGRectGetMaxX([_tickCountField frame]) + 20.0, 0.0)];
-    [sliderContent addSubview:valueLabel];
+    currentY += CGRectGetHeight([minimumLabel frame]) + rowGap;
 
-    _valueField = [CPTextField labelWithTitle:@"100.00"];
-    [_valueField setFrameOrigin:CGPointMake(CGRectGetMaxX([valueLabel frame]) + 6.0, 0.0)];
-    [_valueField setStringValue:@"50"];
-    [sliderContent addSubview:_valueField];
+    /*
+        The stepper sets the number of intervals the scale is divided into, the figure a
+        person reasons in; the sliders take one more tick mark than intervals, since the first
+        mark is at the minimum and the last at the maximum. The rows below show the number of
+        marks given to the sliders, the spacing between marks and the value. Each row stands
+        on its own, with its figure in line with the stepper, as the stepper's row leaves no
+        room for them beside the vertical slider.
+    */
+    var intervalsLabel = [CPTextField labelWithTitle:@"Intervals:"],
+        marksLabel = [CPTextField labelWithTitle:@"Tick marks:"],
+        spacingLabel = [CPTextField labelWithTitle:@"Spacing:"],
+        valueLabel = [CPTextField labelWithTitle:@"Value:"],
+        figureX = innerX + 6.0 + MAX(CGRectGetWidth([intervalsLabel frame]), CGRectGetWidth([marksLabel frame]), CGRectGetWidth([spacingLabel frame]), CGRectGetWidth([valueLabel frame]));
 
-    [marksLabel, _tickCountField, valueLabel, _valueField].forEach(function(aLabel)
+    [intervalsLabel setFrameOrigin:CGPointMake(innerX, 0.0)];
+    [sliderContent addSubview:intervalsLabel];
+
+    var intervalsStepper = [[CPStepper alloc] initWithFrame:CGRectMake(figureX, currentY, 19.0, fieldHeight)];
+    [intervalsStepper setMinValue:0.0];
+    [intervalsStepper setMaxValue:10.0];
+    [intervalsStepper setDoubleValue:10.0];
+    [intervalsStepper setValueWraps:NO];
+    [intervalsStepper setTarget:self];
+    [intervalsStepper setAction:@selector(changeIntervalCount:)];
+    [sliderContent addSubview:intervalsStepper];
+
+    _intervalCountField = [CPTextField labelWithTitle:@"10"];
+    [_intervalCountField setFrameOrigin:CGPointMake(CGRectGetMaxX([intervalsStepper frame]) + 6.0, 0.0)];
+    [sliderContent addSubview:_intervalCountField];
+
+    [intervalsLabel, _intervalCountField].forEach(function(aLabel)
     {
-        [aLabel setFrameOrigin:CGPointMake(CGRectGetMinX([aLabel frame]), ROUND(CGRectGetMidY([marksStepper frame]) - CGRectGetHeight([aLabel frame]) / 2.0))];
+        [aLabel setFrameOrigin:CGPointMake(CGRectGetMinX([aLabel frame]), ROUND(CGRectGetMidY([intervalsStepper frame]) - CGRectGetHeight([aLabel frame]) / 2.0))];
     });
 
-    currentY += fieldHeight + rowGap;
+    currentY += fieldHeight + 4.0;
+
+    [marksLabel setFrameOrigin:CGPointMake(innerX, currentY)];
+    [sliderContent addSubview:marksLabel];
+
+    _tickCountField = [CPTextField labelWithTitle:@"11"];
+    [_tickCountField setFrameOrigin:CGPointMake(figureX, currentY)];
+    [sliderContent addSubview:_tickCountField];
+
+    currentY += CGRectGetHeight([marksLabel frame]) + 4.0;
+
+    [spacingLabel setFrameOrigin:CGPointMake(innerX, currentY)];
+    [sliderContent addSubview:spacingLabel];
+
+    _intervalField = [CPTextField labelWithTitle:@"100.000"];
+    [_intervalField setFrameOrigin:CGPointMake(figureX, currentY)];
+    [sliderContent addSubview:_intervalField];
+
+    currentY += CGRectGetHeight([spacingLabel frame]) + 4.0;
+
+    [valueLabel setFrameOrigin:CGPointMake(innerX, currentY)];
+    [sliderContent addSubview:valueLabel];
+
+    _valueField = [CPTextField labelWithTitle:@"100.000"];
+    [_valueField setFrameOrigin:CGPointMake(figureX, currentY)];
+    [sliderContent addSubview:_valueField];
+
+    currentY += CGRectGetHeight([valueLabel frame]) + rowGap;
 
     var onlyMarks = [CPCheckBox checkBoxWithTitle:@"Values on tick marks only"];
     [onlyMarks setTarget:self];
@@ -162,12 +249,12 @@
     [sliderContent addSubview:onlyMarks];
     currentY += checkBoxPitch;
 
-    var marksAbove = [CPCheckBox checkBoxWithTitle:@"Tick marks above the bar"];
-    [marksAbove setTarget:self];
-    [marksAbove setAction:@selector(toggleTickMarksAbove:)];
-    [marksAbove sizeToFit];
-    [marksAbove setFrameOrigin:CGPointMake(innerX, currentY)];
-    [sliderContent addSubview:marksAbove];
+    var marksOutside = [CPCheckBox checkBoxWithTitle:@"Tick marks outside"];
+    [marksOutside setTarget:self];
+    [marksOutside setAction:@selector(toggleTickMarksOutside:)];
+    [marksOutside sizeToFit];
+    [marksOutside setFrameOrigin:CGPointMake(innerX, currentY)];
+    [sliderContent addSubview:marksOutside];
     currentY += checkBoxPitch;
 
     var continuous = [CPCheckBox checkBoxWithTitle:@"Continuous"];
@@ -177,6 +264,42 @@
     [continuous sizeToFit];
     [continuous setFrameOrigin:CGPointMake(innerX, currentY)];
     [sliderContent addSubview:continuous];
+
+    /*
+        The vertical slider with tick marks runs from the horizontal slider's row to the last
+        check box, so that its marks are as far apart as a person can use, with the ends of its
+        range beside it: the minimum at the bottom, as in canonical AppKit.
+    */
+    var verticalBottom = CGRectGetMaxY([continuous frame]),
+        verticalTopLabel = [CPTextField labelWithTitle:@"100"],
+        verticalBottomLabel = [CPTextField labelWithTitle:@"0"];
+
+    _verticalTickedSlider = [[CPSlider alloc] initWithFrame:CGRectMake(verticalX, tickedTopY, 24.0, verticalBottom - tickedTopY)];
+    [_verticalTickedSlider setVertical:YES];
+    [_verticalTickedSlider setMaxValue:100.0];
+    [_verticalTickedSlider setNumberOfTickMarks:11];
+    [_verticalTickedSlider setTickMarkPosition:CPTickMarkPositionLeading];
+    [_verticalTickedSlider bind:CPValueBinding toObject:self withKeyPath:@"tickedValue" options:nil];
+    [_verticalTickedSlider setTarget:self];
+    [_verticalTickedSlider setAction:@selector(sliderMoved:)];
+    [_verticalTickedSlider setToolTip:@"A vertical slider with tick marks, from 0 to 100."];
+    [_verticalTickedSlider setAutoresizingMask:CPViewMinXMargin];
+    [sliderContent addSubview:_verticalTickedSlider];
+
+    /* Each end label is centred on the end of the bar, half a knob in from the slider's end */
+    var knobHalf = 8.0;
+
+    [verticalTopLabel setFrameOrigin:CGPointMake(verticalX - 4.0 - CGRectGetWidth([verticalTopLabel frame]), ROUND(tickedTopY + knobHalf - CGRectGetHeight([verticalTopLabel frame]) / 2.0))];
+    [verticalTopLabel setAutoresizingMask:CPViewMinXMargin];
+    [sliderContent addSubview:verticalTopLabel];
+
+    [verticalBottomLabel setFrameOrigin:CGPointMake(verticalX - 4.0 - CGRectGetWidth([verticalBottomLabel frame]), ROUND(verticalBottom - knobHalf - CGRectGetHeight([verticalBottomLabel frame]) / 2.0))];
+    [verticalBottomLabel setAutoresizingMask:CPViewMinXMargin];
+    [sliderContent addSubview:verticalBottomLabel];
+
+    [self alignVerticalBars];
+    [self showTickMarkFigures];
+
     currentY += CGRectGetHeight([continuous frame]) + rowGap;
 
     var sliderBoxHeight = currentY + 15.0;
@@ -274,36 +397,85 @@
 
 - (void)sliderMoved:(id)sender
 {
-    [_valueField setStringValue:[CPString stringWithFormat:@"%.1f", [sender doubleValue]]];
+    [_valueField setStringValue:[CPString stringWithFormat:@"%.3f", [sender doubleValue]]];
 }
 
 /*
-    0 removes the tick marks. Switching between none and some raised before the slider moved
-    onto its cell.
+    Shows the number of intervals, the number of marks, the spacing between marks, and the
+    value. With no marks there is no spacing, and it is left blank.
 */
-- (void)changeTickMarkCount:(id)sender
+- (void)showTickMarkFigures
 {
-    var count = [sender integerValue];
+    var count = [_tickedSlider numberOfTickMarks],
+        range = [_tickedSlider maxValue] - [_tickedSlider minValue];
+
+    [_intervalCountField setStringValue:String(MAX(count - 1, 0))];
+    [_tickCountField setStringValue:String(count)];
+    [_intervalField setStringValue:count < 2 ? @"" : [CPString stringWithFormat:@"%.3f", range / (count - 1)]];
+    [self sliderMoved:_tickedSlider];
+}
+
+/*
+    A vertical slider with tick marks moves its bar aside to make room for the marks, so the
+    same frame would put its bar off the line of the plain vertical slider's bar. The slider
+    with tick marks is moved sideways until the two bars line up, whenever its marks come,
+    go or change sides.
+*/
+- (void)alignVerticalBars
+{
+    var plainBar = [[_plainVerticalSlider cell] barRectFlipped:YES],
+        tickedBar = [[_verticalTickedSlider cell] barRectFlipped:YES],
+        plainFrame = [_plainVerticalSlider frame];
+
+    [_verticalTickedSlider setFrameOrigin:CGPointMake(CGRectGetMinX(plainFrame) + CGRectGetMidX(plainBar) - CGRectGetMidX(tickedBar), CGRectGetMinY([_verticalTickedSlider frame]))];
+}
+
+/*
+    The sliders take one more mark than intervals; 0 intervals removes the tick marks.
+    Switching between none and some raised before the slider moved onto its cell.
+*/
+- (void)changeIntervalCount:(id)sender
+{
+    var intervals = [sender integerValue],
+        count = intervals > 0 ? intervals + 1 : 0;
 
     [_tickedSlider setNumberOfTickMarks:count];
-    [_tickCountField setStringValue:String(count)];
-    [self sliderMoved:_tickedSlider];
+    [_verticalTickedSlider setNumberOfTickMarks:count];
+    [self alignVerticalBars];
+    [self showTickMarkFigures];
 }
 
 - (void)toggleTickMarkValuesOnly:(id)sender
 {
-    [_tickedSlider setAllowsTickMarkValuesOnly:[sender state] === CPOnState];
+    var valuesOnly = [sender state] === CPOnState;
+
+    [_tickedSlider setAllowsTickMarkValuesOnly:valuesOnly];
+    [_verticalTickedSlider setAllowsTickMarkValuesOnly:valuesOnly];
     [self sliderMoved:_tickedSlider];
 }
 
-- (void)toggleTickMarksAbove:(id)sender
+/*
+    The two sliders with tick marks stand as a pair of scroll bars, the horizontal one along
+    the top and the vertical one down the right, so both sets of marks go to the same side
+    of the pair. Inside, the marks are below the horizontal bar and to the left of the
+    vertical one, its leading side; outside, above the horizontal bar and to the right of
+    the vertical one, its trailing side.
+*/
+- (void)toggleTickMarksOutside:(id)sender
 {
-    [_tickedSlider setTickMarkPosition:[sender state] === CPOnState ? CPTickMarkPositionAbove : CPTickMarkPositionBelow];
+    var outside = [sender state] === CPOnState;
+
+    [_tickedSlider setTickMarkPosition:outside ? CPTickMarkPositionAbove : CPTickMarkPositionBelow];
+    [_verticalTickedSlider setTickMarkPosition:outside ? CPTickMarkPositionTrailing : CPTickMarkPositionLeading];
+    [self alignVerticalBars];
 }
 
 - (void)toggleContinuous:(id)sender
 {
-    [_tickedSlider setContinuous:[sender state] === CPOnState];
+    var continuous = [sender state] === CPOnState;
+
+    [_tickedSlider setContinuous:continuous];
+    [_verticalTickedSlider setContinuous:continuous];
 }
 
 @end
