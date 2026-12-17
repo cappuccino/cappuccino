@@ -407,6 +407,25 @@ function _CPCellCSSTextAlign(anAlignment)
     }
 }
 
+/*
+    Returns the CSS text shadow for aColor moved by anOffset, or none
+    without a colour.
+
+    2026-12-17: Cappuccino's themes give a text shadow as a colour and an
+    offset, which CPControl declares; the views before cells drew it as a
+    sharp copy of the text, moved by the offset. A CSS text shadow without
+    blur draws the same copy beneath the text.
+*/
+function _CPCellCSSTextShadow(aColor, anOffset)
+{
+    if (!aColor)
+        return "";
+
+    var offset = anOffset || CGSizeMakeZero();
+
+    return offset.width + "px " + offset.height + "px 0px " + [aColor cssString];
+}
+
 @implementation CPView (CPCellDrawing)
 
 /*
@@ -785,6 +804,8 @@ function _CPCellCSSTextAlign(anAlignment)
     */
     style.lineHeight = lineHeight > 0.0 ? lineHeight + "px" : "";
     style.color = [[self _textColorInView:aView] cssString];
+    style.textShadow = _CPCellCSSTextShadow([self _themeValueForAttribute:@"text-shadow-color" inView:aView],
+                                            [self _themeValueForAttribute:@"text-shadow-offset" inView:aView]);
     style.textAlign = _CPCellCSSTextAlign([self alignment]);
     style.direction = [self baseWritingDirection] === CPWritingDirectionRightToLeft ? "rtl" : ([self baseWritingDirection] === CPWritingDirectionLeftToRight ? "ltr" : "");
 

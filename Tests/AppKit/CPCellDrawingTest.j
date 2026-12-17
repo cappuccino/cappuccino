@@ -802,6 +802,47 @@
     [self assert:@"0px" equals:[view _cellDrawingElement:@"title" forCell:cell].style.top];
 }
 
+// MARK: - Text shadow
+
+- (void)testWithoutAThemeShadowTheTitleHasNone
+{
+    var cell = [[CPCell alloc] initTextCell:@"Title"];
+
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 100.0, 20.0) inView:view];
+
+    [self assert:@"" equals:[view _cellDrawingElement:@"title" forCell:cell].style.textShadow];
+}
+
+- (void)testTheThemeShadowIsDrawnUnblurredAtItsOffset
+{
+    var cell = [[CPCell alloc] initTextCell:@"Title"];
+
+    [view setValue:[CPColor whiteColor] forThemeAttribute:@"text-shadow-color"];
+    [view setValue:CGSizeMake(0.0, 1.0) forThemeAttribute:@"text-shadow-offset"];
+    [cell drawWithFrame:CGRectMake(0.0, 0.0, 100.0, 20.0) inView:view];
+
+    [self assert:@"0px 1px 0px " + [[CPColor whiteColor] cssString] equals:[view _cellDrawingElement:@"title" forCell:cell].style.textShadow];
+}
+
+- (void)testTheShadowComesFromTheStateOfTheCell
+{
+    var cell = [[CPCell alloc] initTextCell:@"Title"],
+        frame = CGRectMake(0.0, 0.0, 100.0, 20.0);
+
+    [view setValue:[CPColor blackColor] forThemeAttribute:@"text-shadow-color" inState:CPThemeStateHighlighted];
+    [view setValue:CGSizeMake(1.0, 2.0) forThemeAttribute:@"text-shadow-offset" inState:CPThemeStateHighlighted];
+    [cell drawWithFrame:frame inView:view];
+
+    var style = [view _cellDrawingElement:@"title" forCell:cell].style;
+
+    [self assert:@"" equals:style.textShadow message:@"normal"];
+
+    [cell setHighlighted:YES];
+    [cell drawWithFrame:frame inView:view];
+
+    [self assert:@"1px 2px 0px " + [[CPColor blackColor] cssString] equals:style.textShadow message:@"highlighted"];
+}
+
 // MARK: - Geometry
 
 - (void)testTheDrawingRectangleIsInsetByTheBorderOrBezel
@@ -934,7 +975,9 @@
         @"bezel-color": [CPNull null],
         @"border-color": [CPNull null],
         @"content-inset": [CPNull null],
-        @"vertical-alignment": [CPNull null]
+        @"vertical-alignment": [CPNull null],
+        @"text-shadow-color": [CPNull null],
+        @"text-shadow-offset": [CPNull null]
     };
 }
 
