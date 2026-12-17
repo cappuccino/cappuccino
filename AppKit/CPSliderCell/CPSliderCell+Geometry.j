@@ -168,6 +168,11 @@
         return knob;
     }
 
+    /*
+        2026-12-16: A knob whose value is on a tick mark is centred on the mark's centre. It
+        was placed from the mark's leading edge plus half a point, which centres it only on a
+        mark one point wide, so a wider mark sat off the knob's point.
+    */
     var tickIndex = (_allowsTickMarkValuesOnly && _numberOfTickMarks > 0) ? [self _indexOfTickMarkValue:value] : CPNotFound;
 
     if ([self isVertical])
@@ -175,14 +180,14 @@
         knob.origin.x = CGRectGetMidX(bar) - knobSize.width / 2.0 + knobOffset;
 
         if (tickIndex !== CPNotFound)
-            knob.origin.y = CGRectGetMinY([self _tickMarkRects][tickIndex]) - (knobSize.height - 1.0) / 2.0;
+            knob.origin.y = CGRectGetMidY([self _tickMarkRects][tickIndex]) - knobSize.height / 2.0;
         else
             knob.origin.y = CGRectGetMinY(frame) + ROUND((1.0 - fraction) * (CGRectGetHeight(bar) - knobSize.height));
     }
     else
     {
         if (tickIndex !== CPNotFound)
-            knob.origin.x = CGRectGetMinX([self _tickMarkRects][tickIndex]) - (knobSize.width - 1.0) / 2.0;
+            knob.origin.x = CGRectGetMidX([self _tickMarkRects][tickIndex]) - knobSize.width / 2.0;
         else
             knob.origin.x = CGRectGetMinX(frame) + ROUND(fraction * (CGRectGetWidth(bar) - knobSize.width));
 

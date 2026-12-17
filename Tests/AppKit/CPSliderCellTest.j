@@ -381,6 +381,17 @@
     [self assertRect:CGRectMake(85.0, 2.0, 15.0, 15.0) equals:[cell knobRectFlipped:YES] message:@"at the largest value"];
 }
 
+- (void)testAKnobOnATickMarkIsCentredOnTheMark
+{
+    var cell = [self cellInSlider];
+
+    [cell setNumberOfTickMarks:5];
+    [cell setAllowsTickMarkValuesOnly:YES];
+    [cell setDoubleValue:0.5];
+
+    [self assert:CGRectGetMidX([cell rectOfTickMarkAtIndex:2]) equals:CGRectGetMidX([cell knobRectFlipped:YES]) message:@"the knob's centre on a mark two points wide"];
+}
+
 - (void)testTheKnobThicknessIsTheThemesKnobSize
 {
     [self assert:15.0 equals:[[self cellInSlider] knobThickness]];
