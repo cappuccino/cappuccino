@@ -110,13 +110,21 @@
     [_tickedSlider setAction:@selector(sliderMoved:)];
     [_tickedSlider setAutoresizingMask:CPViewWidthSizable];
     [sliderContent addSubview:_tickedSlider];
-    currentY += 30.0;
+
+    /*
+        The rows below the slider stand 12 points apart, and the texts of the stepper's row are
+        centred on the stepper, so that no row crowds the slider or its neighbours.
+    */
+    var rowGap = 12.0,
+        checkBoxPitch = 24.0;
+
+    currentY += CGRectGetHeight([_tickedSlider frame]) + rowGap;
 
     var marksLabel = [CPTextField labelWithTitle:@"Tick marks:"];
-    [marksLabel setFrameOrigin:CGPointMake(innerX, currentY + 4.0)];
+    [marksLabel setFrameOrigin:CGPointMake(innerX, 0.0)];
     [sliderContent addSubview:marksLabel];
 
-    var marksStepper = [[CPStepper alloc] initWithFrame:CGRectMake(innerX + 80.0, currentY, 19.0, fieldHeight)];
+    var marksStepper = [[CPStepper alloc] initWithFrame:CGRectMake(CGRectGetMaxX([marksLabel frame]) + 6.0, currentY, 19.0, fieldHeight)];
     [marksStepper setMinValue:0.0];
     [marksStepper setMaxValue:11.0];
     [marksStepper setDoubleValue:5.0];
@@ -125,18 +133,26 @@
     [marksStepper setAction:@selector(changeTickMarkCount:)];
     [sliderContent addSubview:marksStepper];
 
-    _tickCountField = [CPTextField labelWithTitle:@"5"];
-    [_tickCountField setFrame:CGRectMake(innerX + 104.0, currentY + 4.0, 30.0, 18.0)];
+    _tickCountField = [CPTextField labelWithTitle:@"11"];
+    [_tickCountField setFrameOrigin:CGPointMake(CGRectGetMaxX([marksStepper frame]) + 6.0, 0.0)];
+    [_tickCountField setStringValue:@"5"];
     [sliderContent addSubview:_tickCountField];
 
     var valueLabel = [CPTextField labelWithTitle:@"Value:"];
-    [valueLabel setFrameOrigin:CGPointMake(innerX + 140.0, currentY + 4.0)];
+    [valueLabel setFrameOrigin:CGPointMake(CGRectGetMaxX([_tickCountField frame]) + 20.0, 0.0)];
     [sliderContent addSubview:valueLabel];
 
-    _valueField = [CPTextField labelWithTitle:@"50"];
-    [_valueField setFrame:CGRectMake(innerX + 185.0, currentY + 4.0, 60.0, 18.0)];
+    _valueField = [CPTextField labelWithTitle:@"100.00"];
+    [_valueField setFrameOrigin:CGPointMake(CGRectGetMaxX([valueLabel frame]) + 6.0, 0.0)];
+    [_valueField setStringValue:@"50"];
     [sliderContent addSubview:_valueField];
-    currentY += fieldHeight + 5.0;
+
+    [marksLabel, _tickCountField, valueLabel, _valueField].forEach(function(aLabel)
+    {
+        [aLabel setFrameOrigin:CGPointMake(CGRectGetMinX([aLabel frame]), ROUND(CGRectGetMidY([marksStepper frame]) - CGRectGetHeight([aLabel frame]) / 2.0))];
+    });
+
+    currentY += fieldHeight + rowGap;
 
     var onlyMarks = [CPCheckBox checkBoxWithTitle:@"Values on tick marks only"];
     [onlyMarks setTarget:self];
@@ -144,7 +160,7 @@
     [onlyMarks sizeToFit];
     [onlyMarks setFrameOrigin:CGPointMake(innerX, currentY)];
     [sliderContent addSubview:onlyMarks];
-    currentY += 22.0;
+    currentY += checkBoxPitch;
 
     var marksAbove = [CPCheckBox checkBoxWithTitle:@"Tick marks above the bar"];
     [marksAbove setTarget:self];
@@ -152,7 +168,7 @@
     [marksAbove sizeToFit];
     [marksAbove setFrameOrigin:CGPointMake(innerX, currentY)];
     [sliderContent addSubview:marksAbove];
-    currentY += 22.0;
+    currentY += checkBoxPitch;
 
     var continuous = [CPCheckBox checkBoxWithTitle:@"Continuous"];
     [continuous setState:CPOnState];
@@ -161,7 +177,7 @@
     [continuous sizeToFit];
     [continuous setFrameOrigin:CGPointMake(innerX, currentY)];
     [sliderContent addSubview:continuous];
-    currentY += 30.0;
+    currentY += CGRectGetHeight([continuous frame]) + rowGap;
 
     var sliderBoxHeight = currentY + 15.0;
 
