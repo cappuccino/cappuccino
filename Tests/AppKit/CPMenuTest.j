@@ -242,6 +242,51 @@
 }
 
 /*
+    A menu taller than the visible area scrolls down until its last item is reached: scrolling
+    moves the menu above the visible area's top, which must not undo each step. The test reads
+    the built Aristo3 theme for the menu's metrics, so it needs the themes built first.
+*/
+- (void)testALongMenuScrollsDownToItsEnd
+{
+    var aristo3 = BuiltThemeNamed(@"Aristo3"),
+        previousTheme = [CPTheme defaultTheme];
+
+    [self assertNotNull:aristo3 message:@"The built blends hold no Aristo3 theme. Build the themes first."];
+
+    [CPTheme setDefaultTheme:aristo3];
+
+    try
+    {
+        var longMenu = [[CPMenu alloc] initWithTitle:@"Zones"];
+
+        for (var i = 0; i < 60; i++)
+            [longMenu addItemWithTitle:@"Item " + i action:nil keyEquivalent:@""];
+
+        /*
+            The menu view's height is set outright: it comes from measuring the items' text,
+            which the tests, having no DOM, cannot do.
+        */
+        var menuWindow = [_CPMenuWindow menuWindowWithMenu:longMenu font:[CPFont systemFontOfSize:12.0]];
+
+        [[menuWindow _menuView] setFrameSize:CGSizeMake(150.0, 1200.0)];
+        [menuWindow setConstraintRect:CGRectMake(0.0, 0.0, 400.0, 200.0)];
+        [menuWindow setFrame:CGRectMake(10.0, 10.0, 160.0, 1220.0)];
+
+        [self assertTrue:[menuWindow canScrollDown] message:@"the menu starts with more below"];
+
+        for (var step = 0; step < 1000 && [menuWindow canScrollDown]; step++)
+            [menuWindow scrollDown];
+
+        [self assertFalse:[menuWindow canScrollDown] message:@"scrolling reaches the menu's end"];
+        [self assertTrue:[menuWindow canScrollUp] message:@"at the end, the menu has more above"];
+    }
+    finally
+    {
+        [CPTheme setDefaultTheme:previousTheme];
+    }
+}
+
+/*
     A menu window takes the background of the style it is given. Every style took the pop-up
     background. The test reads the built Aristo3 theme, so it needs the themes built first, as
     `npx jake build` does.

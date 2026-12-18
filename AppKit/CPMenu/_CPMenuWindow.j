@@ -50,6 +50,9 @@ _CPMenuWindowAttachedMenuBackgroundStyle    = 2;
 
     CGRect              _unconstrainedFrame;
     CGRect              _constraintRect;
+
+    /* YES while the menu scrolls, when its frame may start above the visible area */
+    BOOL                _isScrolling;
 }
 
 + (id)menuWindowWithMenu:(CPMenu)aMenu font:(CPFont)aFont
@@ -286,9 +289,17 @@ _CPMenuWindowAttachedMenuBackgroundStyle    = 2;
             _unconstrainedFrame.origin.y -= CGRectGetMaxY(_unconstrainedFrame) - CGRectGetMaxY(_constraintRect);
     }
 
-    // Ensure no menu starts above the visible screen area, preventing it from incorrectly 
-    // starting scrolled with a top arrow.
-    if (CGRectGetMinY(_unconstrainedFrame) < CGRectGetMinY(_constraintRect))
+    /*
+        Ensure no menu starts above the visible screen area, preventing it from incorrectly
+        starting scrolled with a top arrow.
+
+        2026-12-18: This holds when a menu is placed, not while it scrolls. Problem: a long
+        menu, such as the Dates tab's time zone pop-up, scrolled a little and then stopped,
+        leaving its last items out of reach. Cause: scrolling down moves the unconstrained
+        frame up, above the visible area, and this clamp put it back at the top on every step
+        once the menu's top reached it.
+    */
+    if (!_isScrolling && CGRectGetMinY(_unconstrainedFrame) < CGRectGetMinY(_constraintRect))
         _unconstrainedFrame.origin.y = CGRectGetMinY(_constraintRect);
 
     var constrainedFrame = CGRectIntersection(_unconstrainedFrame, _constraintRect),
@@ -413,7 +424,10 @@ _CPMenuWindowAttachedMenuBackgroundStyle    = 2;
         return;
 
     _unconstrainedFrame.origin.y -= theDelta;
+
+    _isScrolling = YES;
     [self setFrame:_unconstrainedFrame];
+    _isScrolling = NO;
 }
 
 - (void)scrollUp
