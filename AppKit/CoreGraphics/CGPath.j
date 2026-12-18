@@ -626,5 +626,159 @@ function CGPathContainsPoint(aPath, aTransform, point, eoFill)
 }
 
 /*!
+    Returns the path as SVG path data, the string an SVG path element takes as its d
+    attribute.
+
+    2026-12-18: An extension with no counterpart in canonical CoreGraphics. Cappuccino draws
+    a path as inline SVG where CSS cannot draw a shape, such as a border whose inner and outer
+    edges share a corner radius, so that the shape is a vector that CSS colours, variables
+    and the appearance reach, which a canvas does not. The data is built from the path's
+    elements alone and needs no DOM, so it can be tested as a string.
+
+    The coordinates are those of the path, in a flipped view's space: y grows downwards, as
+    in SVG. An arc's direction follows CGContextAddArc on the canvas: clockwise means
+    clockwise on the screen, which is SVG's positive sweep. A whole circle is drawn as two
+    half arcs, because a single SVG arc whose ends meet draws nothing. An arc to a point
+    becomes a line to its first tangent point and an arc to its second, as the canvas draws
+    it. Numbers are rounded to thousandths of a point, which no screen shows.
+*/
+function CGPathCopySVGPathData(aPath)
+{
+    var data = [],
+        current = nil,
+        subpathStart = nil;
+
+    function number(aValue)
+    {
+        return String(ROUND(aValue * 1000.0) / 1000.0);
+    }
+
+    function point(x, y)
+    {
+        return number(x) + " " + number(y);
+    }
+
+    function moveOrLineTo(x, y)
+    {
+        if (current)
+        {
+            if (number(current.x) !== number(x) || number(current.y) !== number(y))
+                data.push("L" + point(x, y));
+        }
+        else
+        {
+            data.push("M" + point(x, y));
+            subpathStart = CGPointMake(x, y);
+        }
+
+        current = CGPointMake(x, y);
+    }
+
+    function arcTo(radius, isLarge, isClockwise, x, y)
+    {
+        data.push("A" + number(radius) + " " + number(radius) + " 0 " + (isLarge ? 1 : 0) + " " + (isClockwise ? 1 : 0) + " " + point(x, y));
+        current = CGPointMake(x, y);
+    }
+
+    for (var i = 0, count = aPath.count; i < count; ++i)
+    {
+        var element = aPath.elements[i];
+
+        switch (element.type)
+        {
+            case kCGPathElementMoveToPoint:
+                data.push("M" + point(element.x, element.y));
+                current = subpathStart = CGPointMake(element.x, element.y);
+                break;
+
+            case kCGPathElementAddLineToPoint:
+                if (!current)
+                    moveOrLineTo(element.x, element.y);
+                else
+                {
+                    data.push("L" + point(element.x, element.y));
+                    current = CGPointMake(element.x, element.y);
+                }
+                break;
+
+            case kCGPathElementAddQuadCurveToPoint:
+                data.push("Q" + point(element.cpx, element.cpy) + " " + point(element.x, element.y));
+                current = CGPointMake(element.x, element.y);
+                break;
+
+            case kCGPathElementAddCurveToPoint:
+                data.push("C" + point(element.cp1x, element.cp1y) + " " + point(element.cp2x, element.cp2y) + " " + point(element.x, element.y));
+                current = CGPointMake(element.x, element.y);
+                break;
+
+            case kCGPathElementCloseSubpath:
+                data.push("Z");
+                current = subpathStart ? CGPointCreateCopy(subpathStart) : nil;
+                break;
+
+            case kCGPathElementAddArc:
+                var cx = element.x,
+                    cy = element.y,
+                    r = element.radius,
+                    start = element.startAngle,
+                    end = element.endAngle,
+                    isClockwise = !!element.isClockwise,
+                    span = isClockwise ? end - start : start - end,
+                    sweep = ((span % PI2) + PI2) % PI2;
+
+                moveOrLineTo(cx + r * COS(start), cy + r * SIN(start));
+
+                if (span >= PI2)
+                {
+                    /* A whole circle: two half arcs, through the opposite point */
+                    arcTo(r, YES, isClockwise, cx - r * COS(start), cy - r * SIN(start));
+                    arcTo(r, YES, isClockwise, cx + r * COS(start), cy + r * SIN(start));
+                }
+                else if (sweep > 0.0)
+                    arcTo(r, sweep > PI, isClockwise, cx + r * COS(end), cy + r * SIN(end));
+                break;
+
+            case kCGPathElementAddArcToPoint:
+                var x0 = current ? current.x : element.p1x,
+                    y0 = current ? current.y : element.p1y,
+                    x1 = element.p1x,
+                    y1 = element.p1y,
+                    x2 = element.p2x,
+                    y2 = element.p2y,
+                    radius = element.radius,
+                    ax = x0 - x1,
+                    ay = y0 - y1,
+                    bx = x2 - x1,
+                    by = y2 - y1,
+                    aLength = SQRT(ax * ax + ay * ay),
+                    bLength = SQRT(bx * bx + by * by),
+                    cross = ax * by - ay * bx;
+
+                /* Without a corner to round, the arc is a line to the first point */
+                if (radius <= 0.0 || aLength === 0.0 || bLength === 0.0 || cross === 0.0)
+                {
+                    moveOrLineTo(x1, y1);
+                    break;
+                }
+
+                var angle = ACOS((ax * bx + ay * by) / (aLength * bLength)),
+                    distance = radius / TAN(angle / 2.0),
+                    t1x = x1 + ax / aLength * distance,
+                    t1y = y1 + ay / aLength * distance,
+                    t2x = x1 + bx / bLength * distance,
+                    t2y = y1 + by / bLength * distance;
+
+                moveOrLineTo(t1x, t1y);
+
+                /* The corner turns clockwise on the screen when the cross product is negative */
+                arcTo(radius, NO, cross < 0.0, t2x, t2y);
+                break;
+        }
+    }
+
+    return data.join("");
+}
+
+/*!
     @}
 */
