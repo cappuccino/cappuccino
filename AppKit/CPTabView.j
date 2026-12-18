@@ -1008,6 +1008,9 @@ var CPTabViewItemsKey               = "CPTabViewItemsKey",
     if (self = [super initWithFrame:aFrame])
     {
         [self setBoxType:CPBoxPrimary];
+
+        /* A new box has a title at the top, as in canonical AppKit; the tab view's box has none */
+        [self setTitlePosition:CPNoTitle];
     }
 
     return self;

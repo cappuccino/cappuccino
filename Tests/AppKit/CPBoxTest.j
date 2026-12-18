@@ -104,8 +104,26 @@
     [self assert:CPAtTop equals:[decodedBox titlePosition]];
 }
 
+/*
+    As in canonical AppKit, a new box has the title "Title" at the top, so a title set in
+    code shows without its position being set.
+*/
+- (void)testANewBoxHasATitleAtTheTop
+{
+    var newBox = [[CPBox alloc] initWithFrame:CGRectMake(0.0, 0.0, 200.0, 100.0)];
+
+    [self assert:@"Title" equals:[newBox title] message:@"the title"];
+    [self assert:CPAtTop equals:[newBox titlePosition] message:@"the position"];
+    [self assert:newBox same:[[newBox titleView] superview] message:@"the title view is shown"];
+
+    [newBox setTitle:@"Settings"];
+
+    [self assert:@"Settings" equals:[[newBox titleView] stringValue] message:@"a title set in code shows"];
+}
+
 - (void)testUntitledBoxDecodesWithoutAWarning
 {
+    [box setTitlePosition:CPNoTitle];
     [self archivedBox];
 
     [self assert:[] equals:warnings];
@@ -295,6 +313,7 @@
 */
 - (void)testACustomBoxsContentViewStandsInsideItsBorder
 {
+    [box setTitlePosition:CPNoTitle];
     [box setBoxType:CPBoxCustom];
     [box setContentViewMargins:CGSizeMake(0.0, 0.0)];
     [box setBorderWidth:10.0];

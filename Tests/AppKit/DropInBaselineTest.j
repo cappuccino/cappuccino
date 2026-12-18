@@ -43,9 +43,13 @@ var fs = require("fs"),
     background colour is the text background colour until one is set, and a
     field has a bezel or a border, not both, so a combo box and a search
     field, which are bezeled, are not bordered.
+
+    2026-12-18: A new box has the title "Title" at the top, as in canonical
+    AppKit, so it holds its title view beside its box view.
 */
 var DropInTextBackgroundColor = "CPColor:rgba(255, 255, 255, 1)",
     DropInConstructionChanges = {
+        "CPBox":                { "subviews": ["CPTextField", "CPView"] },
         "CPComboBox":           { "backgroundColor": DropInTextBackgroundColor, "isBordered": "false" },
         "CPSearchField":        { "backgroundColor": DropInTextBackgroundColor, "isBordered": "false" },
         "CPSecureTextField":    { "backgroundColor": DropInTextBackgroundColor },

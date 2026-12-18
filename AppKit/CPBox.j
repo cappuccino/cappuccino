@@ -289,7 +289,15 @@ function _CPBoxSVGColor(aColor)
         _borderType = CPGrooveBorder; // Was CPBezelBorder but Cocoa default is CPGrooveBorder
         _boxType    = CPBoxPrimary;
 
-        _titlePosition = CPNoTitle;
+        /*
+            2026-12-18: A new box has the title "Title" at the top, as in canonical AppKit, so a
+            title set in code shows without its position being set. Problem: a box made in code
+            showed no title until its position was set, so a title given with setTitle: alone
+            never appeared. Cause: the position defaulted to no title. A box read from a cib is
+            unaffected: Interface Builder writes the position.
+        */
+        _title = @"Title";
+        _titlePosition = CPAtTop;
         _titleView = [CPTextField labelWithTitle:@""];
         [_titleView setFont:[self titleFont]];
         [_titleView setTextColor:[self titleColor]];
@@ -305,7 +313,8 @@ function _CPBoxSVGColor(aColor)
         [_boxView setAutoresizesSubviews:YES];
         [_boxView addSubview:_contentView];
 
-        [self sizeToFit];
+        /* Places the title and sizes the box view and content view round it */
+        [self _manageTitlePositioning];
     }
 
     return self;
@@ -561,7 +570,16 @@ function _CPBoxSVGColor(aColor)
 
     _customCornerRadius = radius;
 
-    [self refreshDisplay];
+    /*
+        2026-12-18: A custom box's title starts past its outer corner, so a new radius places
+        the title again. Problem: a title placed before the radius changed kept its old start
+        and cut into the corner. Cause: only the drawing was refreshed. A box being read by
+        nib2cib has no title view yet; it is placed when made.
+    */
+    if (_titleView)
+        [self _manageTitlePositioning];
+    else
+        [self refreshDisplay];
 }
 
 // See discussion above.
@@ -986,6 +1004,32 @@ function _CPBoxSVGColor(aColor)
         default:
             return [titleHeight, 0.0, 0.0, 0.0];
     }
+}
+
+/*
+    2026-12-18: When the box's theme changes, its title takes the new theme's font and colour
+    and is sized and placed again, and the box view and content view with it. This runs after
+    the subviews have their new theme too, so the title view measures itself under it.
+    Problem: after a theme switch, a titled box kept the title's size and the frames of its
+    box view and content view from the old theme. Cause: only layout and display were asked
+    for, and neither places the title.
+*/
+- (void)_recomputeThemeWithInheritedTheme:(CPTheme)anInheritedTheme
+{
+    var previousTheme = _theme;
+
+    [super _recomputeThemeWithInheritedTheme:anInheritedTheme];
+
+    /*
+        Only a box that shows a title is placed again. An untitled box's content view keeps
+        its frame: a tab view, whose box is a CPBox, sets that frame itself.
+    */
+    if (_theme === previousTheme || !_titleView || ![_titleView superview])
+        return;
+
+    [_titleView setFont:[self titleFont]];
+    [_titleView setTextColor:[self titleColor]];
+    [self _manageTitlePositioning];
 }
 
 - (void)setValue:(id)aValue forKey:(CPString)aKey

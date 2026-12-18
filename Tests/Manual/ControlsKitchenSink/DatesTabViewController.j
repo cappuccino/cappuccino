@@ -172,8 +172,9 @@
     [cContent addSubview:_timeElementsBtn];
     cY += 40.0;
 
-    var sep = [[CPBox alloc] initWithFrame:CGRectMake(cX, cY, innerWidth - (2.0 * cX), 1.0)];
-    [sep setBorderType:CPLineBorder];
+    /* A separator, as Interface Builder makes one: a separator box five points high, with no title */
+    var sep = [[CPBox alloc] initWithFrame:CGRectMake(cX, cY - 2.0, innerWidth - (2.0 * cX), 5.0)];
+    [sep setBoxType:CPBoxSeparator];
     [cContent addSubview:sep];
     cY += 15.0;
 
