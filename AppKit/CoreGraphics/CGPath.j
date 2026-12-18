@@ -156,16 +156,40 @@ function CGPathAddArcToPoint(aPath, aTransform, x1, y1, x2, y2, aRadius)
         If the current point and the first tangent point of the arc (the starting point) are not equal, Quartz appends a straight line segment from the current point to the first tangent point.
 
         The ending point of the arc becomes the new current point of the path.
+
+        2026-12-18: The element itself carries that line: the canvas's arcTo draws a line from
+        the current point to the first tangent point, and so does CGPathCopySVGPathData. The
+        current point becomes the arc's end, the second tangent point. Problem: an arc to a
+        point added after a current point drew a sharp corner with no arc. Cause: a line to the
+        corner point p1 was added first, so the arc started at the corner, where it has no
+        length; and the current point was set to p2, which the arc never reaches.
     */
-    if (aPath.count)
-    {
-        if (aPath.current.x !== p1.x || aPath.current.y !== p1.y)
-            CGPathAddLineToPoint(aPath, aTransform, p1.x, p1.y);
-    }
-    else
+    var current = aPath.count ? aPath.current : nil,
+        end = p1;
+
+    if (!aPath.count)
         aPath.start = p1;
 
-    aPath.current = p2;
+    if (current)
+    {
+        var ax = current.x - p1.x,
+            ay = current.y - p1.y,
+            bx = p2.x - p1.x,
+            by = p2.y - p1.y,
+            aLength = SQRT(ax * ax + ay * ay),
+            bLength = SQRT(bx * bx + by * by);
+
+        /* With a corner to round, the arc ends where it meets the line towards p2 */
+        if (aRadius > 0.0 && aLength > 0.0 && bLength > 0.0 && (ax * by - ay * bx) !== 0.0)
+        {
+            var angle = ACOS((ax * bx + ay * by) / (aLength * bLength)),
+                distance = aRadius / TAN(angle / 2.0);
+
+            end = CGPointMake(p1.x + bx / bLength * distance, p1.y + by / bLength * distance);
+        }
+    }
+
+    aPath.current = end;
     aPath.elements[aPath.count++] = { type:kCGPathElementAddArcToPoint, p1x:p1.x, p1y:p1.y, p2x:p2.x, p2y:p2.y, radius:aRadius };
 }
 

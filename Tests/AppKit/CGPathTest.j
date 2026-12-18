@@ -106,6 +106,25 @@
     [self assert:@"M0 0L20 10A10 10 0 0 1 10 20" equals:CGPathCopySVGPathData(path)];
 }
 
+/*
+    Along the top edge to (10, 0), then down: a corner of radius 5 starts 5 points short of
+    the corner and ends 5 points down, turning clockwise on the screen, and the path goes on
+    from the arc's end.
+*/
+- (void)testAnArcToAPointRoundsTheCorner
+{
+    var path = CGPathCreateMutable();
+
+    CGPathMoveToPoint(path, nil, 0.0, 0.0);
+    CGPathAddArcToPoint(path, nil, 10.0, 0.0, 10.0, 10.0, 5.0);
+
+    [self assert:@"M0 0L5 0A5 5 0 0 1 10 5" equals:CGPathCopySVGPathData(path)];
+    /* The tangent point is computed through trigonometry, so it is compared within a millionth of a point */
+    var current = CGPathGetCurrentPoint(path);
+
+    [self assertTrue:ABS(current.x - 10.0) < 0.000001 && ABS(current.y - 5.0) < 0.000001 message:@"the current point is the arc's end, (10, 5), not " + CGStringFromPoint(current)];
+}
+
 - (void)testTwoSubpathsKeepTheirOwnStarts
 {
     var path = CGPathCreateMutable();
