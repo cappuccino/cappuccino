@@ -43,10 +43,16 @@
 
         [self _adjustNib2CibSize];
 
-        if (_boxType !== CPBoxPrimary && _boxType !== CPBoxSecondary)
+        /*
+            2026-12-18: The fill colour, border colour, corner radius and border width go to a
+            custom box only: canonical AppKit makes them valid for NSBoxCustom alone, and CPBox
+            refuses them, with a warning, for any other type. Problem: converting an old-style
+            box logged four warnings. Cause: the values went to every box that was not primary
+            or secondary. The content margins go, as before, to every box but a primary or
+            secondary one, whose margins the theme gives.
+        */
+        if (_boxType === CPBoxCustom)
         {
-            // Primary and secondary boxes have a fixed look that can't be customised, but for a CPBoxCustom
-            // all of these parameters can be changed.
             if (borderColor)
                 [self setBorderColor:borderColor];
 
@@ -55,8 +61,10 @@
 
             [self setCornerRadius:cornerRadius];
             [self setBorderWidth:borderWidth];
-            [self setContentViewMargins:contentMargin];
         }
+
+        if (_boxType !== CPBoxPrimary && _boxType !== CPBoxSecondary)
+            [self setContentViewMargins:contentMargin];
 
         _title         = [[aCoder decodeObjectForKey:@"NSTitleCell"] objectValue] || @"";
         _titlePosition = [aCoder decodeObjectForKey:@"NSTitlePosition"];
