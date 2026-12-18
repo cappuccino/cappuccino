@@ -50,6 +50,7 @@
 @import "TextFieldsTabViewController.j"
 @import "SlidersAndIndicatorsTabViewController.j"
 @import "ColorWellsTabViewController.j"
+@import "BoxesTabViewController.j"
 @import "SegmentedTabViewController.j"
 @import "SizesTabViewController.j"
 @import "FilteringTabViewController.j"
@@ -152,6 +153,7 @@ var KitchenSinkSelectedTabKey           = @"KitchenSinkSelectedTab",
         [[TextFieldsTabViewController alloc] init],
         [[SlidersAndIndicatorsTabViewController alloc] init],
         [[ColorWellsTabViewController alloc] init],
+        [[BoxesTabViewController alloc] init],
         [[SegmentedTabViewController alloc] init],
         [[SizesTabViewController alloc] init],
         [[FilteringTabViewController alloc] init],

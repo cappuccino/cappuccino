@@ -49,6 +49,12 @@ CPAboveBottom = 4;
 CPAtBottom    = 5;
 CPBelowBottom = 6;
 
+/*
+    The gap between a custom box's title and its border, or between the title and the
+    content view.
+*/
+var CPBoxTitleGap = 3.0;
+
 
 /*!
     @ingroup appkit
@@ -69,6 +75,15 @@ CPBelowBottom = 6;
     CPTextField     _titleView;
 
     BOOL            _cachedAutoresizesSubviews;
+
+    /*
+        The values of a custom box, as canonical AppKit keeps them: properties of the box,
+        drawn only while it is custom. Each is nil until set.
+    */
+    CPColor         _customFillColor;
+    CPColor         _customBorderColor;
+    CPNumber        _customBorderWidth;
+    CPNumber        _customCornerRadius;
 }
 
 + (Class)_binderClassForBinding:(CPString)aBinding
@@ -251,7 +266,19 @@ CPBelowBottom = 6;
 
     _boxType = aBoxType;
 
-    [self refreshDisplay];
+    /*
+        2026-12-17: A change of type both lays out and draws the box. Problem: a box turned
+        from custom to primary kept the custom box's drawing in its canvas, and one turned
+        from primary to custom kept the primary box's background view over its drawing.
+        Cause: only the new type's way of showing itself was refreshed, layout for a primary
+        box and drawing for a custom one, so the old type's remained.
+
+        The border width can change with the type, the custom box's own or the theme's, so the
+        title and the content view are placed again.
+    */
+    [self _manageTitlePositioning];
+    [self setNeedsLayout:YES];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)setTransparent:(BOOL)shouldBeTransparent
@@ -268,23 +295,39 @@ CPBelowBottom = 6;
 // MARK: Style properties which override theme values
 /*!
     The borderColor, borderWidth, cornerRadius and fillColor properties for the receiver
-    are only supported for boxes with boxType === CPBoxCustom and borderType === CPLineBorder.
-    Boxes with the Primary boxType have fixed values which are defined by the system theme.
-    Apple does support lineTypes of Groove and Bezel for boxes of type CPBoxCustom, CPBoxSecondary and CPBoxOldStyle,
-    but they are deprecated as of macOS 10.15.
+    are only supported for boxes with boxType === CPBoxCustom, as in canonical AppKit, where
+    they are valid only for NSBoxCustom. Boxes with the Primary boxType have fixed values which
+    are defined by the system theme. Boxes with boxType === CPBoxSeparator (horizontal and
+    vertical lines) have never allowed changing these values; no warnings are generated for
+    them.
 
-    Cappuccino has supported these in the past but no longer does so - both to simplify CSS-based theming and
-    to avoid the effort needed for supporting something which will be very short-lived.
-
-    These styles can be recreated as custom theme elements by developers, as needed.
-    Additionally, boxes with boxType === CPBoxSeparator (horizontal and vertical lines) have never allowed changing these values.
-    No warnings are generated for separator boxes.
+    Apple supports border types of Groove and Bezel for boxes of type CPBoxCustom,
+    CPBoxSecondary and CPBoxOldStyle, but they are deprecated as of macOS 10.15. Cappuccino
+    draws a custom box with either of them as it draws one with a line border.
+*/
+/*
+    2026-12-17: A custom box takes these values whatever its border type. Problem: a custom
+    box whose border was not a line, such as one made in code, which has the groove border by
+    default, ignored its fill colour, border colour, border width and corner radius with a
+    warning. Cause: the setters also required a line border, which canonical AppKit does not;
+    the box draws these values for every border type.
+*/
+/*
+    2026-12-17: The values of a custom box are properties of the box, given back by the
+    getters and drawn only while the box is custom; a box of another type takes its values
+    from the theme. Problem: a custom box turned primary drew the custom box's fill. Cause:
+    the setters stored the values as overrides of the box's own theme attributes, which the
+    drawing of every type reads. A box from an older cib, whose values were stored that way,
+    still gives them while it is custom: each getter falls back to the box's own theme value.
 */
 
 // See discussion above.
 // MARK: borderColor
 - (CPColor)borderColor
 {
+    if (_boxType === CPBoxCustom && _customBorderColor)
+        return _customBorderColor;
+
     return [self currentValueForThemeAttribute:@"border-color"];
 }
 
@@ -295,22 +338,27 @@ CPBelowBottom = 6;
         return;
     }
     
-    if ((_boxType !== CPBoxCustom) || (_borderType !== CPLineBorder))
+    if (_boxType !== CPBoxCustom)
     {
-        CPLog.warn("CPBox setBorderColor: the box must be of type CPBoxCustom AND border of type CPLineBorder in order to use setBorderColor. Property is ignored.");
+        CPLog.warn("CPBox setBorderColor: the box must be of type CPBoxCustom in order to use setBorderColor. Property is ignored.");
         return;
     }
 
     if ([color isEqual:[self borderColor]])
         return;
 
-    [self setValue:color forThemeAttribute:@"border-color"];
+    _customBorderColor = color;
+
+    [self refreshDisplay];
 }
 
 // See discussion above.
 // MARK: borderWidth
 - (float)borderWidth
 {
+    if (_boxType === CPBoxCustom && _customBorderWidth != nil)
+        return _customBorderWidth;
+
     return [self valueForThemeAttribute:@"border-width"];
 }
 
@@ -321,22 +369,34 @@ CPBelowBottom = 6;
         return;
     }
     
-    if ((_boxType !== CPBoxCustom) || (_borderType !== CPLineBorder))
+    if (_boxType !== CPBoxCustom)
     {
-        CPLog.warn("CPBox setBorderWidth: the box must be of type CPBoxCustom AND border of type CPLineBorder in order to use setBorderWidth. Property is ignored.");
+        CPLog.warn("CPBox setBorderWidth: the box must be of type CPBoxCustom in order to use setBorderWidth. Property is ignored.");
         return;
     }
 
     if (width === [self borderWidth])
         return;
 
-    [self setValue:width forThemeAttribute:@"border-width"];
+    _customBorderWidth = width;
+
+    /*
+        The content view, and a title inside the border, stand inside it, so a new width moves
+        them. A box being read by nib2cib has no title view yet; it is placed when made.
+    */
+    if (_titleView)
+        [self _manageTitlePositioning];
+    else
+        [self refreshDisplay];
 }
 
 // See discussion above.
 // MARK: cornerRadius
 - (float)cornerRadius
 {
+    if (_boxType === CPBoxCustom && _customCornerRadius != nil)
+        return _customCornerRadius;
+
     return [self valueForThemeAttribute:@"corner-radius"];
 }
 
@@ -347,16 +407,18 @@ CPBelowBottom = 6;
         return;
     }
     
-    if ((_boxType !== CPBoxCustom) || (_borderType !== CPLineBorder))
+    if (_boxType !== CPBoxCustom)
     {
-        CPLog.warn("CPBox setCornerRadius: the box must be of type CPBoxCustom AND border of type CPLineBorder in order to use setCornerRadius. Property is ignored.");
+        CPLog.warn("CPBox setCornerRadius: the box must be of type CPBoxCustom in order to use setCornerRadius. Property is ignored.");
         return;
     }
 
     if (radius === [self cornerRadius])
         return;
 
-    [self setValue:radius forThemeAttribute:@"corner-radius"];
+    _customCornerRadius = radius;
+
+    [self refreshDisplay];
 }
 
 // See discussion above.
@@ -369,8 +431,14 @@ CPBelowBottom = 6;
         boxes. Aristo3 gives that fill as a CSS colour, which the canvas of a custom box cannot
         paint, so the box filled black. 2026-11-25
     */
-    if (_boxType === CPBoxCustom && ![self _hasOwnValueForThemeAttribute:@"background-color"])
-        return [CPColor clearColor];
+    if (_boxType === CPBoxCustom)
+    {
+        if (_customFillColor)
+            return _customFillColor;
+
+        if (![self _hasOwnValueForThemeAttribute:@"background-color"])
+            return [CPColor clearColor];
+    }
 
     return [self valueForThemeAttribute:@"background-color"];
 }
@@ -382,16 +450,18 @@ CPBelowBottom = 6;
         return;
     }
     
-    if ((_boxType !== CPBoxCustom) || (_borderType !== CPLineBorder))
+    if (_boxType !== CPBoxCustom)
     {
-        CPLog.warn("CPBox setFillColor: the box must be of type CPBoxCustom AND border of type CPLineBorder in order to use setFillColor. Property is ignored.");
+        CPLog.warn("CPBox setFillColor: the box must be of type CPBoxCustom in order to use setFillColor. Property is ignored.");
         return;
     }
 
     if ([color isEqual:[self fillColor]])
         return;
 
-    [self setValue:color forThemeAttribute:@"background-color"];
+    _customFillColor = color;
+
+    [self refreshDisplay];
 }
 
 - (CPView)contentView
@@ -436,15 +506,16 @@ CPBelowBottom = 6;
 - (void)setFrameFromContentFrame:(CGRect)aRect
 {
     var offset = [self _titleHeightOffset],
-        borderWidth = [self borderWidth],
+        borderInset = [self _contentBorderInset],
+        borderShrink = [self _contentBorderShrink],
         contentMargin = [self valueForThemeAttribute:@"content-margin"],
         contentAdjustment = [self valueForThemeAttribute:@"content-adjustment"],
         minYCorrection = [self valueForThemeAttribute:(_titlePosition === CPNoTitle ? @"min-y-correction-no-title" : @"min-y-correction-title")];
 
-    [self setFrame:CGRectMake(aRect.origin.x - contentAdjustment.origin.x - contentMargin.width  + borderWidth,
-                              aRect.origin.y - contentAdjustment.origin.y - contentMargin.height + borderWidth - minYCorrection,
-                              aRect.size.width  + 2 * contentMargin.width  - contentAdjustment.size.width,
-                              aRect.size.height + 2 * contentMargin.height - contentAdjustment.size.height)];
+    [self setFrame:CGRectMake(aRect.origin.x - contentAdjustment.origin.x - contentMargin.width  - borderInset,
+                              aRect.origin.y - contentAdjustment.origin.y - contentMargin.height - borderInset - minYCorrection,
+                              aRect.size.width  + 2 * contentMargin.width  - contentAdjustment.size.width + borderShrink,
+                              aRect.size.height + 2 * contentMargin.height - contentAdjustment.size.height + borderShrink)];
 }
 
 - (void)setTitle:(CPString)aTitle
@@ -525,7 +596,12 @@ CPBelowBottom = 6;
 
 - (void)_manageTitlePositioning
 {
-    if ((_titlePosition == CPNoTitle) || _transparent)
+    /*
+        2026-12-18: A separator has no title, as in canonical AppKit. Problem: a box turned
+        into a separator kept showing its title. Cause: only a separator read from a cib had
+        its title position cleared.
+    */
+    if ((_titlePosition == CPNoTitle) || _transparent || _boxType === CPBoxSeparator)
     {
         [_titleView removeFromSuperview];
 
@@ -539,26 +615,10 @@ CPBelowBottom = 6;
     [_titleView setStringValue:_title];
     [_titleView sizeToFit];
 
-    var titleLeftOffset = [self valueForThemeAttribute:@"title-left-offset"],
-        titleTopOffset  = [self valueForThemeAttribute:@"title-top-offset"];
+    var isAtBottom = _titlePosition === CPAboveBottom || _titlePosition === CPAtBottom || _titlePosition === CPBelowBottom;
 
-    switch (_titlePosition)
-    {
-        case CPAtTop:
-        case CPAboveTop:
-        case CPBelowTop:
-            [_titleView setFrameOrigin:CGPointMake(titleLeftOffset, titleTopOffset)]; // FIXME: was 0.0
-            [_titleView setAutoresizingMask:CPViewNotSizable];
-            break;
-
-        case CPAboveBottom:
-        case CPAtBottom:
-        case CPBelowBottom:
-            var h = [_titleView frameSize].height;
-            [_titleView setFrameOrigin:CGPointMake(titleLeftOffset, [self frameSize].height - h - titleTopOffset)];
-            [_titleView setAutoresizingMask:CPViewMinYMargin];
-            break;
-    }
+    [_titleView setFrameOrigin:CGPointMake([self _titleOriginX], [self _titleOriginY])];
+    [_titleView setAutoresizingMask:isAtBottom ? CPViewMinYMargin : CPViewNotSizable];
 
     if (!_transparent)
         [self addSubview:_titleView];
@@ -580,29 +640,181 @@ CPBelowBottom = 6;
     var boxSize = [_boxView frameSize],
         contentMargin = [self valueForThemeAttribute:@"content-margin"],
         contentAdjustment = [self valueForThemeAttribute:@"content-adjustment"],
-        borderWidth = [self valueForThemeAttribute:@"border-width"],
-        minYCorrection = [self valueForThemeAttribute:(_titlePosition === CPNoTitle ? @"min-y-correction-no-title" : @"min-y-correction-title")];
+        minYCorrection = [self valueForThemeAttribute:(_titlePosition === CPNoTitle ? @"min-y-correction-no-title" : @"min-y-correction-title")],
+        contentTopInset = offset[2],
+        contentBottomInset = offset[3],
+        borderInset = [self _contentBorderInset],
+        borderShrink = [self _contentBorderShrink];
 
-    [_contentView setFrame:CGRectMake(contentAdjustment.origin.x + contentMargin.width  - borderWidth,
-                                      contentAdjustment.origin.y + contentMargin.height - borderWidth + minYCorrection,
-                                      boxSize.width  - 2 * contentMargin.width  + contentAdjustment.size.width,
-                                      boxSize.height - 2 * contentMargin.height + contentAdjustment.size.height)];
+    [_contentView setFrame:CGRectMake(contentAdjustment.origin.x + contentMargin.width  + borderInset,
+                                      contentAdjustment.origin.y + contentMargin.height + borderInset + minYCorrection + contentTopInset,
+                                      boxSize.width  - 2 * contentMargin.width  + contentAdjustment.size.width - borderShrink,
+                                      boxSize.height - 2 * contentMargin.height + contentAdjustment.size.height - contentTopInset - contentBottomInset - borderShrink)];
 }
 
+/*
+    Returns how far the border moves the content view in from each edge of the box view, and
+    how much narrower and shorter it makes it.
+
+    2026-12-17: A custom box's content view stands inside its border, as in canonical AppKit,
+    where the content view is inset by the border width and the content view margins. Problem:
+    a custom box with a wide border drew the border over its content view. Cause: the border
+    width was subtracted from the inset, so a wider border moved the content view out, towards
+    the border, not in, away from it. The theme draws the other types of box, and its content
+    margins were set with the border width subtracted; for them the inset is unchanged.
+*/
+- (float)_contentBorderInset
+{
+    return _boxType === CPBoxCustom ? [self borderWidth] : -[self borderWidth];
+}
+
+- (float)_contentBorderShrink
+{
+    return _boxType === CPBoxCustom ? 2.0 * [self borderWidth] : 0.0;
+}
+
+/*
+    2026-12-18: Each title position places the title against the border as canonical AppKit's
+    NSTitlePosition names it, and takes the room it needs. Above the top, the title stands
+    over the border, clear of it; at the top, it is centred on the top border line; below
+    the top, it stands inside the border, above the content view. The positions at the
+    bottom mirror these. Problem: a custom box drew its title at the top exactly as above the
+    top, and at the bottom exactly as below the bottom, and a title above the top, below the
+    top, above the bottom or below the bottom overlapped the border or the content view.
+    Cause: every position at the top took the same origin, every position at the bottom took
+    the same origin, and only the positions at the top and at the bottom took room.
+
+    A box of another type is drawn by the theme, which draws its title above the box at the
+    top and below it at the bottom, as modern macOS does for a primary box; those keep the
+    theme's title offset. A custom box's border stops short of a title on the border line,
+    by clipping the stroke round the title, until borders are drawn in SVG.
+*/
+- (BOOL)_placesTitleAgainstItsOwnBorder
+{
+    return _boxType === CPBoxCustom;
+}
+
+/*
+    Returns how far a title on the border line moves the border: half the title's height,
+    less half the border's width, so that the line runs through the title's middle.
+*/
+- (float)_titleBorderLineOffset
+{
+    return MAX(ROUND(([_titleView frameSize].height - [self borderWidth]) / 2.0), 0.0);
+}
+
+- (float)_titleOriginX
+{
+    var leftOffset = [self valueForThemeAttribute:@"title-left-offset"];
+
+    return [self _placesTitleAgainstItsOwnBorder] ? [self borderWidth] + leftOffset : leftOffset;
+}
+
+- (float)_titleOriginY
+{
+    var titleHeight = [_titleView frameSize].height,
+        boxHeight = [self frameSize].height,
+        borderWidth = [self borderWidth];
+
+    if ([self _placesTitleAgainstItsOwnBorder])
+    {
+        switch (_titlePosition)
+        {
+            case CPAboveTop:
+            case CPAtTop:
+                return 0.0;
+
+            case CPBelowTop:
+                return borderWidth + CPBoxTitleGap;
+
+            case CPAboveBottom:
+                return boxHeight - titleHeight - borderWidth - CPBoxTitleGap;
+
+            default:
+                return boxHeight - titleHeight;
+        }
+    }
+
+    /*
+        The theme's title offset places a title above the box; Aristo3's pulls it up, snug
+        against the box. It does not apply at the bottom, where it pushed the title out of the
+        box's frame and clipped it, nor inside the box, where it put the title against the
+        edge: there a title takes the gap, as in a custom box.
+    */
+    switch (_titlePosition)
+    {
+        case CPAboveTop:
+        case CPAtTop:
+            return [self valueForThemeAttribute:@"title-top-offset"];
+
+        case CPBelowTop:
+            return borderWidth + CPBoxTitleGap;
+
+        case CPAboveBottom:
+            return boxHeight - titleHeight - borderWidth - CPBoxTitleGap;
+
+        default:
+            return boxHeight - titleHeight;
+    }
+}
+
+/*
+    Returns the room the title takes: how much shorter the box view is, how far down it
+    starts, and how far the content view stands in from the box view's top and bottom.
+*/
 - (CPArray)_titleHeightOffset
 {
-    var titleTopOffset = [self valueForThemeAttribute:@"title-top-offset"];
+    var titleHeight = [_titleView frameSize].height;
+
+    if (_titlePosition === CPNoTitle || _boxType === CPBoxSeparator)
+        return [0.0, 0.0, 0.0, 0.0];
+
+    if ([self _placesTitleAgainstItsOwnBorder])
+    {
+        var outside = titleHeight + CPBoxTitleGap,
+            lineOffset = [self _titleBorderLineOffset],
+            /* The content view clears a title on the line by the gap, from the border's inner edge */
+            pastLine = MAX(titleHeight - lineOffset + CPBoxTitleGap - [self borderWidth], 0.0);
+
+        switch (_titlePosition)
+        {
+            case CPAboveTop:
+                return [outside, outside, 0.0, 0.0];
+
+            case CPAtTop:
+                return [lineOffset, lineOffset, pastLine, 0.0];
+
+            case CPBelowTop:
+                return [0.0, 0.0, outside, 0.0];
+
+            case CPAboveBottom:
+                return [0.0, 0.0, 0.0, outside];
+
+            case CPAtBottom:
+                return [lineOffset, 0.0, 0.0, pastLine];
+
+            case CPBelowBottom:
+                return [outside, 0.0, 0.0, 0.0];
+        }
+    }
+
+    var above = titleHeight + [self valueForThemeAttribute:@"title-top-offset"],
+        inside = titleHeight + CPBoxTitleGap;
 
     switch (_titlePosition)
     {
+        case CPAboveTop:
         case CPAtTop:
-            return [[_titleView frameSize].height + titleTopOffset, [_titleView frameSize].height + titleTopOffset];
+            return [above, above, 0.0, 0.0];
 
-        case CPAtBottom:
-            return [[_titleView frameSize].height + titleTopOffset, 0.0];
+        case CPBelowTop:
+            return [0.0, 0.0, inside, 0.0];
+
+        case CPAboveBottom:
+            return [0.0, 0.0, 0.0, inside];
 
         default:
-            return [0.0, 0.0];
+            return [titleHeight, 0.0, 0.0, 0.0];
     }
 }
 
@@ -634,15 +846,11 @@ CPBelowBottom = 6;
     if (_transparent)
         return;
 
-    if (_titlePosition == CPAtTop)
-    {
-        bounds.origin.y += [_titleView frameSize].height;
-        bounds.size.height -= [_titleView frameSize].height;
-    }
-    if (_titlePosition == CPAtBottom)
-    {
-        bounds.size.height -= [_titleView frameSize].height;
-    }
+    /* The border goes round the box view, which leaves room for a title outside the border */
+    var offset = [self _titleHeightOffset];
+
+    bounds.origin.y += offset[1];
+    bounds.size.height -= offset[0];
 
     // Primary or secondary type boxes always draw the same way, unless they are CPNoBorder.
     if ((_boxType === CPBoxPrimary || _boxType === CPBoxSecondary) && _borderType !== CPNoBorder)
@@ -691,9 +899,17 @@ CPBelowBottom = 6;
 
 - (void)_drawLineBorderInRect:(CGRect)aRect
 {
+    /*
+        2026-12-18: The corner radius is the radius of the border's outer edge, as in canonical
+        AppKit; the inner edge is concentric with it, its radius the outer less the border
+        width, square once the border is as wide as the radius. The border is stroked along its
+        middle, half its width in, so the path takes the radius less half the width. Problem:
+        the outer corners were rounder than the radius, by half the border width. Cause: the
+        path along the middle of the border took the whole radius.
+    */
     var context = [[CPGraphicsContext currentContext] graphicsPort],
-        cornerRadius = [self cornerRadius],
-        borderWidth = [self borderWidth];
+        borderWidth = [self borderWidth],
+        cornerRadius = MAX([self cornerRadius] - borderWidth / 2.0, 0.0);
 
     aRect = CGRectInset(aRect, borderWidth / 2.0, borderWidth / 2.0);
 
@@ -702,7 +918,51 @@ CPBelowBottom = 6;
 
     CGContextSetLineWidth(context, borderWidth);
     CGContextFillRoundedRectangleInRect(context, aRect, cornerRadius, YES, YES, YES, YES);
+
+    /*
+        A title on the border line interrupts the border: the stroke is clipped to the four
+        rectangles round the title and its gap, so the line stops short of the title on either
+        side. The fill is not clipped.
+    */
+    var gapRects = [self _titleBorderGapRects];
+
+    if (gapRects)
+    {
+        CGContextSaveGState(context);
+        CGContextClipToRects(context, gapRects, gapRects.length);
+    }
+
     CGContextStrokeRoundedRectangleInRect(context, aRect, cornerRadius, YES, YES, YES, YES);
+
+    if (gapRects)
+        CGContextRestoreGState(context);
+}
+
+/*
+    Returns the four rectangles round a title on the border line, with the title gap either
+    side of it, that together cover the box but for the title; nil when the title is not on
+    the border line.
+*/
+- (CPArray)_titleBorderGapRects
+{
+    if (![self _placesTitleAgainstItsOwnBorder] || (_titlePosition !== CPAtTop && _titlePosition !== CPAtBottom) || ![_titleView superview])
+        return nil;
+
+    var bounds = [self bounds],
+        width = CGRectGetWidth(bounds),
+        height = CGRectGetHeight(bounds),
+        gap = CGRectInset([_titleView frame], -CPBoxTitleGap, 0.0),
+        minX = MAX(CGRectGetMinX(gap), 0.0),
+        maxX = MIN(CGRectGetMaxX(gap), width),
+        minY = MAX(CGRectGetMinY(gap), 0.0),
+        maxY = MIN(CGRectGetMaxY(gap), height);
+
+    return [
+        CGRectMake(0.0, 0.0, minX, height),
+        CGRectMake(maxX, 0.0, width - maxX, height),
+        CGRectMake(minX, 0.0, maxX - minX, minY),
+        CGRectMake(minX, maxY, maxX - minX, height - maxY)
+    ];
 }
 
 - (void)_drawBezelBorderInRect:(CGRect)aRect
@@ -776,8 +1036,15 @@ CPBelowBottom = 6;
 
 - (void)layoutSubviews
 {
-    if (![self isCSSBased] || (_boxType === CPBoxCustom))
+    if (![self isCSSBased])
         return;
+
+    /* A custom box draws itself; the background of a box view left from another type would cover it */
+    if (_boxType === CPBoxCustom)
+    {
+        [_boxView setBackgroundColor:nil];
+        return;
+    }
 
     var bounds = [self bounds];
 
@@ -846,7 +1113,11 @@ var CPBoxTypeKey          = @"CPBoxTypeKey",
     CPBoxTitlePositionKey = @"CPBoxTitlePositionKey",
     CPBoxTitleViewKey     = @"CPBoxTitleViewKey",
     CPBoxContentViewKey   = @"CPBoxContentViewKey",
-    CPBoxBoxViewKey       = @"CPBoxBoxViewKey";
+    CPBoxBoxViewKey       = @"CPBoxBoxViewKey",
+    CPBoxCustomFillColorKey    = @"CPBoxCustomFillColorKey",
+    CPBoxCustomBorderColorKey  = @"CPBoxCustomBorderColorKey",
+    CPBoxCustomBorderWidthKey  = @"CPBoxCustomBorderWidthKey",
+    CPBoxCustomCornerRadiusKey = @"CPBoxCustomCornerRadiusKey";
 
 @implementation CPBox (CPCoding)
 
@@ -861,6 +1132,15 @@ var CPBoxTypeKey          = @"CPBoxTypeKey",
 
         _title         = [aCoder decodeObjectForKey:CPBoxTitleKey];
         _titlePosition = [aCoder decodeIntForKey:CPBoxTitlePositionKey];
+
+        /*
+            The values of a custom box. A box from an older cib has none of these keys: its
+            values are among its own theme values, which the getters fall back to.
+        */
+        _customFillColor    = [aCoder decodeObjectForKey:CPBoxCustomFillColorKey];
+        _customBorderColor  = [aCoder decodeObjectForKey:CPBoxCustomBorderColorKey];
+        _customBorderWidth  = [aCoder decodeObjectForKey:CPBoxCustomBorderWidthKey];
+        _customCornerRadius = [aCoder decodeObjectForKey:CPBoxCustomCornerRadiusKey];
 
         // Important : see comment on encodeWithCoder below
 
@@ -964,6 +1244,19 @@ var CPBoxTypeKey          = @"CPBoxTypeKey",
     [aCoder encodeObject:_contentView forKey:CPBoxContentViewKey];
     [aCoder encodeObject:_titleView forKey:CPBoxTitleViewKey];
     [aCoder encodeObject:_boxView forKey:CPBoxBoxViewKey];
+
+    /* The values of a custom box, those that were set */
+    if (_customFillColor)
+        [aCoder encodeObject:_customFillColor forKey:CPBoxCustomFillColorKey];
+
+    if (_customBorderColor)
+        [aCoder encodeObject:_customBorderColor forKey:CPBoxCustomBorderColorKey];
+
+    if (_customBorderWidth != nil)
+        [aCoder encodeObject:_customBorderWidth forKey:CPBoxCustomBorderWidthKey];
+
+    if (_customCornerRadius != nil)
+        [aCoder encodeObject:_customCornerRadius forKey:CPBoxCustomCornerRadiusKey];
 }
 
 @end
