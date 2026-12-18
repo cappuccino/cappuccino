@@ -60,7 +60,26 @@
 
 @implementation ButtonsTabViewController : KitchenSinkTabViewController
 {
-    CPPopover _popover;
+    CPPopover           _popover;
+    CPCheckBox          _mixedCheckBox;
+    CPSegmentedControl  _mixedStateControl;
+}
+
+/*
+    An independent control sets the mixed check box's state, Off, On or Mixed, so that each
+    state's drawing can be checked by eye against the state that was set; the check box's own
+    clicks move the control's selection to the state they reach.
+*/
+- (void)setMixedCheckBoxState:(id)sender
+{
+    [_mixedCheckBox setState:[CPOffState, CPOnState, CPMixedState][[sender selectedSegment]]];
+}
+
+- (void)mixedCheckBoxClicked:(id)sender
+{
+    var state = [sender state];
+
+    [_mixedStateControl setSelectedSegment:state === CPMixedState ? 2 : state === CPOnState ? 1 : 0];
 }
 
 - (CPString)tabIdentifier
@@ -132,23 +151,36 @@
     var choiceContent = [choiceBox contentView];
     currentY = startY;
 
-    var cbOn = [CPCheckBox checkBoxWithTitle:@"On"];
-    [cbOn setFrameOrigin:CGPointMake(innerX, currentY)];
-    [cbOn setState:CPOnState];
-    [cbOn setToolTip:@"This checkbox is currently checked."];
-    [choiceContent addSubview:cbOn];
-
-    var cbOff = [CPCheckBox checkBoxWithTitle:@"Off"];
-    [cbOff setFrameOrigin:CGPointMake(innerX + 50.0, currentY)];
-    [cbOff setState:CPOffState];
-    [cbOff setToolTip:@"This checkbox is unchecked."];
-    [choiceContent addSubview:cbOff];
-
-    var cbBoth = [CPCheckBox checkBoxWithTitle:@"Mixed"];
-    [cbBoth setFrameOrigin:CGPointMake(innerX + 100.0, currentY)];
+    /*
+        One check box shows all three states. It allows the mixed state, so that a click cycles
+        it from mixed to on, off and mixed again, as in canonical AppKit, and the segmented
+        control beside it sets each state directly. Without allowsMixedState it was put in the
+        mixed state but toggled between on and off once clicked; two further check boxes showed
+        on and off fixed in place, which the control now covers.
+    */
+    var cbBoth = [CPCheckBox checkBoxWithTitle:@"Check box"];
+    [cbBoth setFrameOrigin:CGPointMake(innerX, currentY)];
+    [cbBoth setAllowsMixedState:YES];
     [cbBoth setState:CPMixedState];
-    [cbBoth setToolTip:@"This checkbox is in a mixed state."];
+    [cbBoth setToolTip:@"A checkbox that allows the mixed state: a click cycles it through mixed, on and off."];
+    [cbBoth setTarget:self];
+    [cbBoth setAction:@selector(mixedCheckBoxClicked:)];
     [choiceContent addSubview:cbBoth];
+    _mixedCheckBox = cbBoth;
+
+    /* The independent control that sets the check box's state, on the check box's row, beside it */
+    _mixedStateControl = [[CPSegmentedControl alloc] initWithFrame:CGRectMake(CGRectGetMaxX([cbBoth frame]) + 12.0, currentY, 0.0, 24.0)];
+    [_mixedStateControl setSegmentCount:3];
+    [_mixedStateControl setLabel:@"Off" forSegment:0];
+    [_mixedStateControl setLabel:@"On" forSegment:1];
+    [_mixedStateControl setLabel:@"Mixed" forSegment:2];
+    [_mixedStateControl setTarget:self];
+    [_mixedStateControl setAction:@selector(setMixedCheckBoxState:)];
+    [_mixedStateControl setToolTip:@"Sets the checkbox's state: off, on or mixed."];
+    [_mixedStateControl sizeToFit];
+    [_mixedStateControl setFrameOrigin:CGPointMake(CGRectGetMinX([_mixedStateControl frame]), ROUND(CGRectGetMidY([cbBoth frame]) - CGRectGetHeight([_mixedStateControl frame]) / 2.0))];
+    [choiceContent addSubview:_mixedStateControl];
+    [self mixedCheckBoxClicked:cbBoth];
     currentY += gapY;
 
     var radio1 = [CPRadio radioWithTitle:@"Radio A"];
