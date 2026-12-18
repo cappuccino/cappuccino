@@ -342,12 +342,18 @@ function _CPBoxSVGColor(aColor)
     CPGrooveBorder
     </pre>
 
+    Deprecated in canonical AppKit since macOS 10.15, where it still works.
+
     @return the border type of the box
+*/
+/*
+    2026-12-18: The getter returns the border type without a warning. Problem: every read
+    logged "CPBox borderType is deprecated.", so code that read it, or a tool that read every
+    property, filled the console. Cause: a run-time warning stood for canonical AppKit's
+    compile-time deprecation, which logs nothing when the getter runs.
 */
 - (CPBorderType)borderType
 {
-    CPLog.warn("CPBox borderType is deprecated.");
-
     return _borderType;
 }
 

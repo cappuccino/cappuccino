@@ -229,8 +229,8 @@
 
 /*
     A box made in code has the groove border by default, so a custom box made in code takes its
-    style without its border type being set. The border type is not read here: its getter logs
-    a deprecation warning.
+    style without its border type being set. Reading the border type logs nothing, as in
+    canonical AppKit, where its deprecation is reported only at compile time.
 */
 - (void)testACustomBoxMadeInCodeKeepsItsStyle
 {
@@ -239,6 +239,7 @@
     [newBox setBoxType:CPBoxCustom];
     [newBox setFillColor:[CPColor redColor]];
 
+    [self assert:CPGrooveBorder equals:[newBox borderType] message:@"the default border type"];
     [self assertTrue:[[newBox fillColor] isEqual:[CPColor redColor]] message:@"fill colour"];
     [self assert:[] equals:warnings message:@"no warning"];
 }
