@@ -55,6 +55,147 @@ CPBelowBottom = 6;
 */
 var CPBoxTitleGap = 3.0;
 
+var CPBoxSVGNamespace = "http://www.w3.org/2000/svg";
+
+/*
+    The smoothing of a custom box's continuous corners, from 0, a circular arc, to 1. 0.6
+    matches the corners macOS draws.
+*/
+var CPBoxCornerSmoothing = 0.6;
+
+/*
+    Returns the geometry of a continuous corner of aRadius and aSmoothing within aBudget, the
+    most a corner may take along each edge (half the rectangle's shorter side): the radius
+    and smoothing after limiting, the distance p from the corner where the curve starts along
+    each edge, and the lengths of its parts.
+
+    2026-12-18: A circular arc meets a straight edge with an abrupt change of curvature, which
+    the eye reads as the corner starting too suddenly. A continuous corner, as canonical
+    AppKit draws with CALayer's continuous corner curve, eases the curvature in: the curve
+    starts earlier, (1 + smoothing) times the radius from the corner, with a cubic Bezier
+    leading into a shorter circular arc and another leading out of it. The construction is
+    the published one for corner smoothing (Figma's), in which the arc spans 90 degrees times
+    (1 - smoothing), and a smoothing of 0 gives the plain circular arc.
+*/
+function _CPBoxContinuousCorner(aRadius, aSmoothing, aBudget)
+{
+    var radius = MIN(aRadius, aBudget),
+        smoothing = aSmoothing;
+
+    /* A corner that would run past the budget loses smoothing first, then radius */
+    if ((1.0 + smoothing) * radius > aBudget)
+        smoothing = MAX(0.0, MIN(smoothing, aBudget / radius - 1.0));
+
+    var p = MIN((1.0 + smoothing) * radius, aBudget),
+        arcMeasure = 90.0 * (1.0 - smoothing),
+        arcSectionLength = SIN((arcMeasure / 2.0) * PI / 180.0) * radius * SQRT2,
+        angleAlpha = (90.0 - arcMeasure) / 2.0,
+        p3ToP4Distance = radius * TAN((angleAlpha / 2.0) * PI / 180.0),
+        angleBeta = 45.0 * smoothing,
+        c = p3ToP4Distance * COS(angleBeta * PI / 180.0),
+        d = c * TAN(angleBeta * PI / 180.0),
+        b = (p - arcSectionLength - c - d) / 3.0,
+        a = 2.0 * b;
+
+    return { radius:radius, smoothing:smoothing, p:p, a:a, b:b, c:c, d:d, arcSectionLength:arcSectionLength };
+}
+
+/*
+    Adds to aPath a rectangle with continuous corners of aRadius and aSmoothing, traced
+    clockwise from the top edge; a plain rectangle when the radius is not positive. Each
+    corner is drawn in its own frame, along the edge coming in (u) and towards the edge going
+    out (v), so that one construction serves all four. Returns aPath.
+*/
+function _CPBoxAddRoundedRect(aPath, aRect, aRadius, aSmoothing)
+{
+    var path = aPath,
+        width = CGRectGetWidth(aRect),
+        height = CGRectGetHeight(aRect);
+
+    if (width <= 0.0 || height <= 0.0)
+        return path;
+
+    if (!(aRadius > 0.0))
+    {
+        CGPathAddRect(path, nil, aRect);
+        return path;
+    }
+
+    var minX = CGRectGetMinX(aRect),
+        minY = CGRectGetMinY(aRect),
+        maxX = CGRectGetMaxX(aRect),
+        maxY = CGRectGetMaxY(aRect),
+        corner = _CPBoxContinuousCorner(aRadius, aSmoothing || 0.0, MIN(width, height) / 2.0),
+        p = corner.p,
+        r = corner.radius,
+        a = corner.a,
+        b = corner.b,
+        c = corner.c,
+        d = corner.d,
+        s = corner.arcSectionLength,
+        corners = [
+            { x:maxX, y:minY, ux:1.0, uy:0.0, vx:0.0, vy:1.0 },
+            { x:maxX, y:maxY, ux:0.0, uy:1.0, vx:-1.0, vy:0.0 },
+            { x:minX, y:maxY, ux:-1.0, uy:0.0, vx:0.0, vy:-1.0 },
+            { x:minX, y:minY, ux:0.0, uy:-1.0, vx:1.0, vy:0.0 }
+        ];
+
+    CGPathMoveToPoint(path, nil, minX + p, minY);
+
+    /*
+        Returns the point at x along aCorner's edge coming in and y towards its edge going
+        out, measured from where its curve starts, p from the corner.
+    */
+    var at = function(aCorner, x, y)
+    {
+        var startX = aCorner.x - aCorner.ux * p,
+            startY = aCorner.y - aCorner.uy * p;
+
+        return CGPointMake(startX + aCorner.ux * x + aCorner.vx * y, startY + aCorner.uy * x + aCorner.vy * y);
+    };
+
+    for (var i = 0; i < 4; i++)
+    {
+        var k = corners[i],
+            lineEnd = at(k, 0.0, 0.0),
+            cp1 = at(k, a, 0.0),
+            cp2 = at(k, a + b, 0.0),
+            arcStart = at(k, a + b + c, d),
+            arcEnd = at(k, a + b + c + s, d + s),
+            cp3 = at(k, a + b + c + s + d, d + s + c),
+            cp4 = at(k, a + b + c + s + d, d + s + b + c),
+            curveEnd = at(k, p, p),
+            centre = at(k, p - r, r);
+
+        CGPathAddLineToPoint(path, nil, lineEnd.x, lineEnd.y);
+        CGPathAddCurveToPoint(path, nil, cp1.x, cp1.y, cp2.x, cp2.y, arcStart.x, arcStart.y);
+        CGPathAddArc(path, nil, centre.x, centre.y, r, ATAN2(arcStart.y - centre.y, arcStart.x - centre.x), ATAN2(arcEnd.y - centre.y, arcEnd.x - centre.x), YES);
+        CGPathAddCurveToPoint(path, nil, cp3.x, cp3.y, cp4.x, cp4.y, curveEnd.x, curveEnd.y);
+    }
+
+    CGPathCloseSubpath(path);
+
+    return path;
+}
+
+/*
+    Returns how far from the corner a custom box's corner curve starts along each edge, for
+    a corner of aRadius on a rectangle aRect.
+*/
+function _CPBoxCornerExtent(aRect, aRadius)
+{
+    if (!(aRadius > 0.0))
+        return 0.0;
+
+    return _CPBoxContinuousCorner(aRadius, CPBoxCornerSmoothing, MIN(CGRectGetWidth(aRect), CGRectGetHeight(aRect)) / 2.0).p;
+}
+
+/* Returns a colour as an SVG paint: its CSS string, or none */
+function _CPBoxSVGColor(aColor)
+{
+    return (aColor && [aColor cssString]) || "none";
+}
+
 
 /*!
     @ingroup appkit
@@ -84,6 +225,9 @@ var CPBoxTitleGap = 3.0;
     CPColor         _customBorderColor;
     CPNumber        _customBorderWidth;
     CPNumber        _customCornerRadius;
+
+    /* The inline SVG a custom box draws its fill and border with in a CSS theme; nil until drawn */
+    DOMElement      _customBorderSVGElement;
 }
 
 + (Class)_binderClassForBinding:(CPString)aBinding
@@ -267,18 +411,17 @@ var CPBoxTitleGap = 3.0;
     _boxType = aBoxType;
 
     /*
-        2026-12-17: A change of type both lays out and draws the box. Problem: a box turned
-        from custom to primary kept the custom box's drawing in its canvas, and one turned
-        from primary to custom kept the primary box's background view over its drawing.
-        Cause: only the new type's way of showing itself was refreshed, layout for a primary
-        box and drawing for a custom one, so the old type's remained.
+        2026-12-17: A change of type lays the box out again, and layout removes what the old
+        type showed: a custom box clears the box view's background, any other type removes the
+        custom box's SVG. Problem: a box turned from custom to primary kept the custom box's
+        drawing, and one turned from primary to custom kept the primary box's background view
+        over its drawing.
 
         The border width can change with the type, the custom box's own or the theme's, so the
         title and the content view are placed again.
     */
     [self _manageTitlePositioning];
     [self setNeedsLayout:YES];
-    [self setNeedsDisplay:YES];
 }
 
 - (void)setTransparent:(BOOL)shouldBeTransparent
@@ -686,8 +829,8 @@ var CPBoxTitleGap = 3.0;
 
     A box of another type is drawn by the theme, which draws its title above the box at the
     top and below it at the bottom, as modern macOS does for a primary box; those keep the
-    theme's title offset. A custom box's border stops short of a title on the border line,
-    by clipping the stroke round the title, until borders are drawn in SVG.
+    theme's title offset. A custom box's border stops short of a title on the border line:
+    its SVG clips the border round the title and its gap.
 */
 - (BOOL)_placesTitleAgainstItsOwnBorder
 {
@@ -703,11 +846,21 @@ var CPBoxTitleGap = 3.0;
     return MAX(ROUND(([_titleView frameSize].height - [self borderWidth]) / 2.0), 0.0);
 }
 
+/*
+    A custom box's title starts the theme's offset in from the border's inner edge, and never
+    before the outer corner's curve ends and the title gap after it, so that a title on the
+    border line does not cut into the corner.
+*/
 - (float)_titleOriginX
 {
     var leftOffset = [self valueForThemeAttribute:@"title-left-offset"];
 
-    return [self _placesTitleAgainstItsOwnBorder] ? [self borderWidth] + leftOffset : leftOffset;
+    if (![self _placesTitleAgainstItsOwnBorder])
+        return leftOffset;
+
+    var cornerEnd = _CPBoxCornerExtent([self _customBorderRect], [self _customOuterCornerRadius]);
+
+    return MAX([self borderWidth] + leftOffset, cornerEnd + CPBoxTitleGap);
 }
 
 - (float)_titleOriginY
@@ -826,207 +979,13 @@ var CPBoxTitleGap = 3.0;
         [super setValue:aValue forKey:aKey];
 }
 
-- (void)drawRect:(CGRect)rect
-{
-    if ([self isCSSBased] && (_boxType !== CPBoxCustom))
-        return;
-
-    var bounds = [self bounds];
-
-    if (_boxType === CPBoxSeparator)
-    {
-        // NSBox does not include a horizontal flag for the separator type. We have to determine
-        // the type of separator to draw by the width and height of the frame.
-        if (CGRectGetWidth(bounds) === 5.0)
-            return [self _drawVerticalSeparatorInRect:bounds];
-        else if (CGRectGetHeight(bounds) === 5.0)
-            return [self _drawHorizontalSeparatorInRect:bounds];
-    }
-
-    if (_transparent)
-        return;
-
-    /* The border goes round the box view, which leaves room for a title outside the border */
-    var offset = [self _titleHeightOffset];
-
-    bounds.origin.y += offset[1];
-    bounds.size.height -= offset[0];
-
-    // Primary or secondary type boxes always draw the same way, unless they are CPNoBorder.
-    if ((_boxType === CPBoxPrimary || _boxType === CPBoxSecondary) && _borderType !== CPNoBorder)
-    {
-        [self _drawPrimaryBorderInRect:bounds];
-        return;
-    }
-
-    switch (_borderType)
-    {
-        case CPBezelBorder:
-        case CPGrooveBorder:
-        case CPLineBorder:
-            [self _drawLineBorderInRect:bounds];
-            break;
-
-        case CPNoBorder:
-            [self _drawNoBorderInRect:bounds];
-            break;
-    }
-}
-
-- (void)_drawHorizontalSeparatorInRect:(CGRect)aRect
-{
-    var context = [[CPGraphicsContext currentContext] graphicsPort];
-
-    CGContextSetStrokeColor(context, [self borderColor]);
-    CGContextSetLineWidth(context, 1.0);
-
-    CGContextMoveToPoint(context, CGRectGetMinX(aRect), CGRectGetMidY(aRect));
-    CGContextAddLineToPoint(context, CGRectGetWidth(aRect), CGRectGetMidY(aRect));
-    CGContextStrokePath(context);
-}
-
-- (void)_drawVerticalSeparatorInRect:(CGRect)aRect
-{
-    var context = [[CPGraphicsContext currentContext] graphicsPort];
-
-    CGContextSetStrokeColor(context, [self borderColor]);
-    CGContextSetLineWidth(context, 1.0);
-
-    CGContextMoveToPoint(context, CGRectGetMidX(aRect), CGRectGetMinY(aRect));
-    CGContextAddLineToPoint(context, CGRectGetMidX(aRect), CGRectGetHeight(aRect));
-    CGContextStrokePath(context);
-}
-
-- (void)_drawLineBorderInRect:(CGRect)aRect
-{
-    /*
-        2026-12-18: The corner radius is the radius of the border's outer edge, as in canonical
-        AppKit; the inner edge is concentric with it, its radius the outer less the border
-        width, square once the border is as wide as the radius. The border is stroked along its
-        middle, half its width in, so the path takes the radius less half the width. Problem:
-        the outer corners were rounder than the radius, by half the border width. Cause: the
-        path along the middle of the border took the whole radius.
-    */
-    var context = [[CPGraphicsContext currentContext] graphicsPort],
-        borderWidth = [self borderWidth],
-        cornerRadius = MAX([self cornerRadius] - borderWidth / 2.0, 0.0);
-
-    aRect = CGRectInset(aRect, borderWidth / 2.0, borderWidth / 2.0);
-
-    CGContextSetFillColor(context, [self fillColor]);
-    CGContextSetStrokeColor(context, [self borderColor]);
-
-    CGContextSetLineWidth(context, borderWidth);
-    CGContextFillRoundedRectangleInRect(context, aRect, cornerRadius, YES, YES, YES, YES);
-
-    /*
-        A title on the border line interrupts the border: the stroke is clipped to the four
-        rectangles round the title and its gap, so the line stops short of the title on either
-        side. The fill is not clipped.
-    */
-    var gapRects = [self _titleBorderGapRects];
-
-    if (gapRects)
-    {
-        CGContextSaveGState(context);
-        CGContextClipToRects(context, gapRects, gapRects.length);
-    }
-
-    CGContextStrokeRoundedRectangleInRect(context, aRect, cornerRadius, YES, YES, YES, YES);
-
-    if (gapRects)
-        CGContextRestoreGState(context);
-}
-
 /*
-    Returns the four rectangles round a title on the border line, with the title gap either
-    side of it, that together cover the box but for the title; nil when the title is not on
-    the border line.
+    2026-12-18: CPBox draws nothing in -drawRect:. Every supported theme is CSS-based: a
+    primary, secondary or old-style box shows the theme's look through its box view, a
+    separator through a line-sized box view, and a custom box through an inline SVG (see
+    CSSTheming below). The canvas drawing for themes that are not CSS-based is removed with
+    the support for such themes.
 */
-- (CPArray)_titleBorderGapRects
-{
-    if (![self _placesTitleAgainstItsOwnBorder] || (_titlePosition !== CPAtTop && _titlePosition !== CPAtBottom) || ![_titleView superview])
-        return nil;
-
-    var bounds = [self bounds],
-        width = CGRectGetWidth(bounds),
-        height = CGRectGetHeight(bounds),
-        gap = CGRectInset([_titleView frame], -CPBoxTitleGap, 0.0),
-        minX = MAX(CGRectGetMinX(gap), 0.0),
-        maxX = MIN(CGRectGetMaxX(gap), width),
-        minY = MAX(CGRectGetMinY(gap), 0.0),
-        maxY = MIN(CGRectGetMaxY(gap), height);
-
-    return [
-        CGRectMake(0.0, 0.0, minX, height),
-        CGRectMake(maxX, 0.0, width - maxX, height),
-        CGRectMake(minX, 0.0, maxX - minX, minY),
-        CGRectMake(minX, maxY, maxX - minX, height - maxY)
-    ];
-}
-
-- (void)_drawBezelBorderInRect:(CGRect)aRect
-{
-    var context = [[CPGraphicsContext currentContext] graphicsPort],
-        cornerRadius = [self cornerRadius],
-        borderWidth = [self borderWidth],
-        shadowOffset = [self valueForThemeAttribute:@"inner-shadow-offset"],
-        shadowSize = [self valueForThemeAttribute:@"inner-shadow-size"],
-        shadowColor = [self valueForThemeAttribute:@"inner-shadow-color"];
-
-    var baseRect = aRect;
-    aRect = CGRectInset(aRect, borderWidth / 2.0, borderWidth / 2.0);
-
-    CGContextSaveGState(context);
-
-    CGContextSetStrokeColor(context, [self borderColor]);
-    CGContextSetLineWidth(context, borderWidth);
-    CGContextSetFillColor(context, [self fillColor]);
-    CGContextFillRoundedRectangleInRect(context, aRect, cornerRadius, YES, YES, YES, YES);
-    CGContextStrokeRoundedRectangleInRect(context, aRect, cornerRadius, YES, YES, YES, YES);
-
-    CGContextRestoreGState(context);
-}
-
-- (void)_drawPrimaryBorderInRect:(CGRect)aRect
-{
-    // Draw the "primary" style CPBox.
-
-    var context = [[CPGraphicsContext currentContext] graphicsPort],
-        cornerRadius = [self cornerRadius],
-        borderWidth = [self borderWidth],
-        shadowOffset = [self valueForThemeAttribute:@"inner-shadow-offset"],
-        shadowSize = [self valueForThemeAttribute:@"inner-shadow-size"],
-        shadowColor = [self valueForThemeAttribute:@"inner-shadow-color"],
-        baseRect = aRect;
-
-    aRect = CGRectInset(aRect, borderWidth / 2.0, borderWidth / 2.0);
-
-    CGContextSaveGState(context);
-
-    CGContextSetStrokeColor(context, [self borderColor]);
-    CGContextSetLineWidth(context, borderWidth);
-    CGContextSetFillColor(context, [self fillColor]);
-    CGContextFillRoundedRectangleInRect(context, aRect, cornerRadius, YES, YES, YES, YES);
-
-    CGContextBeginPath(context);
-    // Note we can't use the 0.5 inset rectangle when setting up clipping. The clipping has to be
-    // on integer coordinates for this to look right in Chrome.
-    CGContextAddPath(context, CGPathWithRoundedRectangleInRect(baseRect, cornerRadius, cornerRadius, YES, YES, YES, YES));
-    CGContextClip(context);
-    CGContextSetShadowWithColor(context, shadowOffset, shadowSize, shadowColor);
-    CGContextStrokeRoundedRectangleInRect(context, aRect, cornerRadius, YES, YES, YES, YES);
-
-    CGContextRestoreGState(context);
-}
-
-- (void)_drawNoBorderInRect:(CGRect)aRect
-{
-    var context = [[CPGraphicsContext currentContext] graphicsPort];
-
-    CGContextSetFillColor(context, [self fillColor]);
-    CGContextFillRect(context, aRect);
-}
 
 @end
 
@@ -1036,15 +995,23 @@ var CPBoxTitleGap = 3.0;
 
 - (void)layoutSubviews
 {
-    if (![self isCSSBased])
-        return;
-
-    /* A custom box draws itself; the background of a box view left from another type would cover it */
+    /*
+        A custom box draws its fill and border as inline SVG in the box view. The background
+        of a box view left from another type would cover it.
+    */
     if (_boxType === CPBoxCustom)
     {
         [_boxView setBackgroundColor:nil];
+
+        if (_transparent)
+            [self _removeCustomBorderSVG];
+        else
+            [self _updateCustomBorderSVG];
+
         return;
     }
+
+    [self _removeCustomBorderSVG];
 
     var bounds = [self bounds];
 
@@ -1077,17 +1044,159 @@ var CPBoxTitleGap = 3.0;
     [_boxView setBackgroundColor:nil];
 }
 
-- (BOOL)isCSSBased
+/*
+    2026-12-18: In a CSS theme, a custom box draws its fill and border as an inline SVG in its
+    box view, beneath the content view. The border is the band between the outer rounded
+    rectangle and the inner one, inset by the border width, filled by the even-odd rule; the
+    fill is the inner rectangle. The corners are continuous, as macOS draws them, and their
+    curves start at the same points inside and out, with the box's corner radius on the inner
+    edge and the outer radius worked back from that, so the inner corner never goes square,
+    as it does with a CSS border, which puts the radius on the outer edge. The colours are
+    CSS colour strings, so CSS variables and the appearance reach them, which a canvas
+    drawing does not. A title on the border line clips the band round the title and its gap.
+
+    This is the first case of drawing a view's decoration as SVG; the drawing is expected to
+    move to CALayer's border and radius properties, which CPBox would then use.
+*/
+- (CGRect)_customBorderRect
 {
-    return [[self theme] isCSSBased];
+    var size = [_boxView frameSize];
+
+    return CGRectMake(0.0, 0.0, size.width, size.height);
+}
+
+- (CPString)_customBorderPathData
+{
+    var borderWidth = [self borderWidth];
+
+    if (borderWidth <= 0.0)
+        return @"";
+
+    var outer = [self _customBorderRect],
+        path = _CPBoxAddRoundedRect(CGPathCreateMutable(), outer, [self _customOuterCornerRadius], CPBoxCornerSmoothing);
+
+    _CPBoxAddRoundedRect(path, CGRectInset(outer, borderWidth, borderWidth), [self cornerRadius], CPBoxCornerSmoothing);
+
+    return CGPathCopySVGPathData(path);
+}
+
+- (CPString)_customFillPathData
+{
+    var borderWidth = MAX([self borderWidth], 0.0);
+
+    return CGPathCopySVGPathData(_CPBoxAddRoundedRect(CGPathCreateMutable(), CGRectInset([self _customBorderRect], borderWidth, borderWidth), [self cornerRadius], CPBoxCornerSmoothing));
+}
+
+/*
+    Returns the radius of a custom box's outer corners. Each corner's curve starts at the same
+    point along the edge inside and out, and the inner edge keeps the box's corner radius, so
+    the inner corner never goes square however wide the border. A continuous corner's curve
+    starts (1 + smoothing) times its radius from the corner, so the outer radius is worked
+    back from that: the radius plus the border width divided by (1 + smoothing). With no
+    smoothing it is the radius plus the border width, the concentric circular corner.
+*/
+- (float)_customOuterCornerRadius
+{
+    var cornerRadius = [self cornerRadius];
+
+    if (!(cornerRadius > 0.0))
+        return 0.0;
+
+    return cornerRadius + MAX([self borderWidth], 0.0) / (1.0 + CPBoxCornerSmoothing);
+}
+
+/*
+    Returns the rectangle a title on the border line, with its gap either side, takes out of
+    the border, in the box view; nil when the title is not on the border line.
+*/
+- (CGRect)_customBorderTitleGapRect
+{
+    if (![self _placesTitleAgainstItsOwnBorder] || (_titlePosition !== CPAtTop && _titlePosition !== CPAtBottom) || ![_titleView superview])
+        return nil;
+
+    var gap = CGRectInset([_titleView frame], -CPBoxTitleGap, 0.0);
+
+    gap.origin.y -= CGRectGetMinY([_boxView frame]);
+
+    return gap;
+}
+
+- (void)_updateCustomBorderSVG
+{
+    var parentElement = _boxView && _boxView._DOMElement;
+
+    if (!CPDOMAvailable || !parentElement)
+        return;
+
+    var size = [_boxView frameSize],
+        svg = _customBorderSVGElement;
+
+    if (!svg)
+    {
+        svg = document.createElementNS(CPBoxSVGNamespace, "svg");
+        svg.style.position = "absolute";
+        svg.style.left = "0px";
+        svg.style.top = "0px";
+        svg.style.overflow = "visible";
+        svg.style.pointerEvents = "none";
+
+        var defs = document.createElementNS(CPBoxSVGNamespace, "defs"),
+            clip = document.createElementNS(CPBoxSVGNamespace, "clipPath"),
+            clipShape = document.createElementNS(CPBoxSVGNamespace, "path");
+
+        clip.setAttribute("id", "CPBoxBorderClip" + [self UID]);
+        clip.appendChild(clipShape);
+        defs.appendChild(clip);
+        svg.appendChild(defs);
+        svg.appendChild(document.createElementNS(CPBoxSVGNamespace, "path"));
+        svg.appendChild(document.createElementNS(CPBoxSVGNamespace, "path"));
+
+        _customBorderSVGElement = svg;
+    }
+
+    /* Beneath the content view and any other subview of the box view */
+    if (svg.parentNode !== parentElement || parentElement.firstChild !== svg)
+        parentElement.insertBefore(svg, parentElement.firstChild);
+
+    svg.setAttribute("width", String(size.width));
+    svg.setAttribute("height", String(size.height));
+
+    var clipShape = svg.firstChild.firstChild.firstChild,
+        fillShape = svg.childNodes[1],
+        borderShape = svg.childNodes[2],
+        gap = [self _customBorderTitleGapRect];
+
+    fillShape.setAttribute("d", [self _customFillPathData]);
+    fillShape.setAttribute("fill", _CPBoxSVGColor([self fillColor]));
+
+    borderShape.setAttribute("d", [self _customBorderPathData]);
+    borderShape.setAttribute("fill", _CPBoxSVGColor([self borderColor]));
+    borderShape.setAttribute("fill-rule", "evenodd");
+
+    if (gap)
+    {
+        var clipPath = CGPathCreateMutable();
+
+        CGPathAddRect(clipPath, nil, CGRectMake(-size.width, -size.height, 3.0 * size.width, 3.0 * size.height));
+        CGPathAddRect(clipPath, nil, gap);
+
+        clipShape.setAttribute("d", CGPathCopySVGPathData(clipPath));
+        clipShape.setAttribute("clip-rule", "evenodd");
+        borderShape.setAttribute("clip-path", "url(#CPBoxBorderClip" + [self UID] + ")");
+    }
+    else
+        borderShape.removeAttribute("clip-path");
+}
+
+- (void)_removeCustomBorderSVG
+{
+    if (_customBorderSVGElement && _customBorderSVGElement.parentNode)
+        _customBorderSVGElement.parentNode.removeChild(_customBorderSVGElement);
 }
 
 - (void)refreshDisplay
 {
-    if ([self isCSSBased] && (_boxType !== CPBoxCustom))
-        [self setNeedsLayout:YES];
-    else
-        [self setNeedsDisplay:YES];
+    [self setNeedsLayout:YES];
 }
 
 - (void)setAutoresizesSubviews:(BOOL)flag

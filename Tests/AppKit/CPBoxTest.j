@@ -308,6 +308,93 @@
     [self assert:boxViewSize.height - 20.0 equals:CGRectGetHeight(frame) message:@"height"];
 }
 
+// MARK: - Drawing of a custom box
+
+/*
+    A custom box 200 by 100 points, with no title, a border 10 points wide and a corner
+    radius of 9. Its corners are continuous, with a smoothing of 0.6, so a corner's curve
+    starts 1.6 times its radius from the corner: the inner corner, of radius 9, starts 14.4
+    points from the inner corner, which is 10 points in, so at 24.4. The outer corner's
+    radius is worked back so that its curve starts there too: 9 + 10 / 1.6 = 15.25.
+*/
+- (void)customBoxWithAWideBorder
+{
+    [box setBoxType:CPBoxCustom];
+    [box setTitlePosition:CPNoTitle];
+    [box setBorderWidth:10.0];
+    [box setCornerRadius:9.0];
+}
+
+/* Returns the point each subpath of SVG path data starts at, as "x y" */
+- (CPArray)subpathStartsIn:(CPString)aPathData
+{
+    return aPathData.split("M").filter(function(aPart) { return aPart.length > 0; }).map(function(aPart)
+    {
+        return aPart.match(/^[-0-9.]+ [-0-9.]+/)[0];
+    });
+}
+
+- (void)testACustomBoxsCornerCurvesStartAtTheSamePointsInsideAndOut
+{
+    [self customBoxWithAWideBorder];
+
+    [self assert:15.25 equals:[box _customOuterCornerRadius] message:@"the outer radius"];
+    [self assert:[@"24.4 0", @"24.4 10"] equals:[self subpathStartsIn:[box _customBorderPathData]] message:@"the border's outer and inner edges"];
+    [self assert:[@"24.4 10"] equals:[self subpathStartsIn:[box _customFillPathData]] message:@"the fill"];
+}
+
+- (void)testACustomBoxsCornersAreContinuous
+{
+    [self customBoxWithAWideBorder];
+
+    var fill = [box _customFillPathData];
+
+    [self assertTrue:fill.indexOf("C") !== -1 message:@"Bezier curves lead into and out of each corner's arc"];
+    [self assertTrue:fill.indexOf("A9 9 ") !== -1 message:@"each corner's arc has the box's radius"];
+}
+
+- (void)testACustomBoxWithoutABorderDrawsNoBorder
+{
+    [self customBoxWithAWideBorder];
+    [box setBorderWidth:0.0];
+
+    [self assert:@"" equals:[box _customBorderPathData]];
+}
+
+/*
+    A radius larger than half the shorter side is limited to it, and a corner that would run
+    past half the side loses its smoothing, so the corners never cross: with a radius of 80 on
+    a box 100 points high, each corner is a circular arc of radius 50, starting 50 points from
+    the corner.
+*/
+- (void)testACustomBoxsRadiusIsLimitedToHalfItsShorterSide
+{
+    [self customBoxWithAWideBorder];
+    [box setBorderWidth:0.0];
+    [box setCornerRadius:80.0];
+
+    var fill = [box _customFillPathData];
+
+    [self assert:[@"50 0"] equals:[self subpathStartsIn:fill] message:@"the curve starts halfway along"];
+    [self assertTrue:fill.indexOf("A50 50 ") !== -1 message:@"the arc has half the shorter side as its radius"];
+}
+
+/*
+    A title on the border line starts past the outer corner's curve and the title gap, so it
+    does not cut into the corner: with a border 10 points wide and a radius of 8, the outer
+    curve ends 1.6 × (8 + 10 / 1.6) = 22.8 points from the corner.
+*/
+- (void)testATitleOnTheBorderLineStartsPastTheCorner
+{
+    [box setBoxType:CPBoxCustom];
+    [box setBorderWidth:10.0];
+    [box setCornerRadius:8.0];
+    [box setTitle:@"Title"];
+    [box setTitlePosition:CPAtTop];
+
+    [self assertTrue:CGRectGetMinX([box titleRect]) >= 22.8 + 3.0 - 0.001 message:@"the title starts past the corner and its gap"];
+}
+
 // MARK: - Title and content
 
 /*
