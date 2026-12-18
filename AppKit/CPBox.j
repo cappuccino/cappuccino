@@ -838,8 +838,9 @@ function _CPBoxSVGColor(aColor)
 }
 
 /*
-    Returns how far a title on the border line moves the border: half the title's height,
-    less half the border's width, so that the line runs through the title's middle.
+    Returns how far a title on the border line moves the border in from the box's edge: half
+    the title's height less half the border's width, so that the line runs through the title's
+    middle; nothing when the border is the thicker.
 */
 - (float)_titleBorderLineOffset
 {
@@ -850,6 +851,10 @@ function _CPBoxSVGColor(aColor)
     A custom box's title starts the theme's offset in from the border's inner edge, and never
     before the outer corner's curve ends and the title gap after it, so that a title on the
     border line does not cut into the corner.
+
+    What the break round a title looks like beyond that, the title's font and any finish of
+    the break, is the developer's, as in canonical AppKit: a custom box hands its look to the
+    developer, who has titleFont, the box's own drawing and the view's layer for it.
 */
 - (float)_titleOriginX
 {
@@ -871,17 +876,29 @@ function _CPBoxSVGColor(aColor)
 
     if ([self _placesTitleAgainstItsOwnBorder])
     {
+        /*
+            2026-12-18: A title on the line is centred on the band, which starts the line offset
+            in. Problem: on a band thicker than the title, the title sat at the band's outer
+            edge. Cause: the title's origin assumed the title was the taller.
+        */
+        var onLine = [self _titleBorderLineOffset] + borderWidth / 2.0 - titleHeight / 2.0;
+
         switch (_titlePosition)
         {
             case CPAboveTop:
-            case CPAtTop:
                 return 0.0;
+
+            case CPAtTop:
+                return ROUND(onLine);
 
             case CPBelowTop:
                 return borderWidth + CPBoxTitleGap;
 
             case CPAboveBottom:
                 return boxHeight - titleHeight - borderWidth - CPBoxTitleGap;
+
+            case CPAtBottom:
+                return boxHeight - titleHeight - ROUND(onLine);
 
             default:
                 return boxHeight - titleHeight;
@@ -926,8 +943,8 @@ function _CPBoxSVGColor(aColor)
     {
         var outside = titleHeight + CPBoxTitleGap,
             lineOffset = [self _titleBorderLineOffset],
-            /* The content view clears a title on the line by the gap, from the border's inner edge */
-            pastLine = MAX(titleHeight - lineOffset + CPBoxTitleGap - [self borderWidth], 0.0);
+            /* The content view clears a title on the line by the gap, past the band's inner edge */
+            pastLine = MAX(titleHeight / 2.0 - [self borderWidth] / 2.0 + CPBoxTitleGap, 0.0);
 
         switch (_titlePosition)
         {
@@ -1114,11 +1131,34 @@ function _CPBoxSVGColor(aColor)
     if (![self _placesTitleAgainstItsOwnBorder] || (_titlePosition !== CPAtTop && _titlePosition !== CPAtBottom) || ![_titleView superview])
         return nil;
 
-    var gap = CGRectInset([_titleView frame], -CPBoxTitleGap, 0.0);
+    var gap = CGRectInset([_titleView frame], -CPBoxTitleGap, 0.0),
+        band = [self _customTitleBandExtent],
+        top,
+        bottom;
 
     gap.origin.y -= CGRectGetMinY([_boxView frame]);
 
-    return gap;
+    /*
+        2026-12-18: The break cuts through the band's whole thickness. Problem: on a band
+        thicker than the title, band was left above and below the title. Cause: the break was
+        only as tall as the title.
+    */
+    top = MIN(CGRectGetMinY(gap), band.top);
+    bottom = MAX(CGRectGetMaxY(gap), band.bottom);
+
+    return CGRectMake(CGRectGetMinX(gap), top, CGRectGetWidth(gap), bottom - top);
+}
+
+/* Returns the top and bottom, in the box view, of the band a title on the line breaks */
+- (JSObject)_customTitleBandExtent
+{
+    var borderWidth = [self borderWidth],
+        height = [_boxView frameSize].height;
+
+    if (_titlePosition === CPAtBottom)
+        return { top:height - borderWidth, bottom:height };
+
+    return { top:0.0, bottom:borderWidth };
 }
 
 - (void)_updateCustomBorderSVG

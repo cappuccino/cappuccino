@@ -395,6 +395,27 @@
     [self assertTrue:CGRectGetMinX([box titleRect]) >= 22.8 + 3.0 - 0.001 message:@"the title starts past the corner and its gap"];
 }
 
+/*
+    On a band thicker than the title, a 40-point border, a title on the line is centred on the
+    band, and the break cuts through the band's whole thickness, not only the title's height.
+*/
+- (void)testATitleOnABandThickerThanItselfIsCentredAndBreaksTheWholeBand
+{
+    [box setBoxType:CPBoxCustom];
+    [box setBorderWidth:40.0];
+    [box setCornerRadius:8.0];
+    [box setTitle:@"Title"];
+    [box setTitlePosition:CPAtTop];
+
+    var titleRect = [box titleRect],
+        bandTop = CGRectGetMinY([[contentView superview] frame]),
+        gap = [box _customBorderTitleGapRect];
+
+    [self assertTrue:CGRectGetHeight(titleRect) < 40.0 message:@"the title is thinner than the band"];
+    [self assertTrue:ABS(CGRectGetMidY(titleRect) - (bandTop + 20.0)) <= 0.5 message:@"the title is centred on the band"];
+    [self assertTrue:CGRectGetMinY(gap) <= 0.0 && CGRectGetMaxY(gap) >= 40.0 message:@"the break cuts the whole band"];
+}
+
 // MARK: - Title and content
 
 /*
