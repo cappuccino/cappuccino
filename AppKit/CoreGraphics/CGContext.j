@@ -1023,12 +1023,21 @@ function CGContextDrawPath(aContext, aMode)
     if (!aContext.hasPath)
         return;
 
+    /*
+        2026-12-18: Each mode draws as Quartz documents: the fill modes fill, by the nonzero
+        winding rule or, for the even-odd modes, by the even-odd rule, which the canvas takes
+        as an argument to fill(); the modes that also stroke stroke after filling. Problem: an
+        even-odd fill drew nothing but a warning, an even-odd fill and stroke only stroked, and
+        a fill and stroke only filled. Cause: the even-odd modes were left unimplemented, and
+        the branch that strokes could not be reached once the fill branch had taken a mode.
+    */
     if (aMode === kCGPathFill || aMode === kCGPathFillStroke)
         aContext.fill();
-    else if (aMode === kCGPathStroke || aMode === kCGPathFillStroke || aMode === kCGPathEOFillStroke)
-        aContext.stroke();
     else if (aMode === kCGPathEOFill || aMode === kCGPathEOFillStroke)
-        CPLog.warn("Unimplemented fill mode in CGContextDrawPath: %d", aMode);
+        aContext.fill("evenodd");
+
+    if (aMode === kCGPathStroke || aMode === kCGPathFillStroke || aMode === kCGPathEOFillStroke)
+        aContext.stroke();
 
     aContext.hasPath = NO;
 }
